@@ -60,12 +60,20 @@ def _taps(branch: np.ndarray) -> np.ndarray:
     return tap
 
 
+def _in_service(bus, branch):
+    """Keep matrix indexing intact while disconnecting MATPOWER type-4 buses."""
+    isolated = bus[bus[:, BUS_TYPE] == NONE, BUS_I]
+    incident = np.isin(branch[:, F_BUS], isolated) | np.isin(branch[:, T_BUS], isolated)
+    return (branch[:, BR_STATUS] > 0) & ~incident
+
+
 def make_ybus(case: Case, bus: np.ndarray | None = None, branch: np.ndarray | None = None) -> sp.csr_matrix:
     """Bus admittance matrix in per unit."""
     bus = case.bus if bus is None else bus
     branch = case.branch if branch is None else branch
-    stat = branch[:, BR_STATUS]
-    Ys = stat / (branch[:, BR_R] + 1j * branch[:, BR_X])
+    stat = _in_service(bus, branch)
+    impedance = branch[:, BR_R] + 1j * branch[:, BR_X]
+    Ys = np.divide(1., impedance, where=stat, out=np.zeros_like(impedance))
     Bc = stat * branch[:, BR_B]
     tap = _taps(branch) * np.exp(1j * np.pi / 180.0 * branch[:, SHIFT])
     Ytt = Ys + 1j * Bc / 2
@@ -73,6 +81,7 @@ def make_ybus(case: Case, bus: np.ndarray | None = None, branch: np.ndarray | No
     Yft = -Ys / np.conj(tap)
     Ytf = -Ys / tap
     Ysh = (bus[:, GS] + 1j * bus[:, BS]) / case.base_mva
+    Ysh[bus[:, BUS_TYPE] == NONE] = 0.
     Cf, Ct = _incidence(case)
     Yf = sp.diags(Yff) @ Cf + sp.diags(Yft) @ Ct
     Yt = sp.diags(Ytf) @ Cf + sp.diags(Ytt) @ Ct
@@ -102,7 +111,8 @@ def make_b_xb(case: Case) -> tuple[sp.csr_matrix, sp.csr_matrix]:
 def make_bdc(case: Case) -> tuple[sp.csr_matrix, np.ndarray]:
     """DC power flow matrix ``Bbus`` and the bus injections caused by phase shifters (per unit)."""
     branch = case.branch
-    b = branch[:, BR_STATUS] / branch[:, BR_X] / _taps(branch)
+    stat = _in_service(case.bus, branch)
+    b = np.divide(1., branch[:, BR_X], where=stat, out=np.zeros(len(branch))) / _taps(branch)
     Cf, Ct = _incidence(case)
     Cft = Cf - Ct
     Bf = sp.diags(b) @ Cft
@@ -118,6 +128,7 @@ def make_sbus(case: Case) -> np.ndarray:
     for g in case.gen:
         if g[GEN_STATUS] > 0:
             s[idx[int(g[GEN_BUS])]] += g[PG] + 1j * g[QG]
+    s[case.bus[:, BUS_TYPE] == NONE] = 0.
     return s / case.base_mva
 
 

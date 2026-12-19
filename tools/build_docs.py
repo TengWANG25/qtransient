@@ -22,10 +22,19 @@ from line_energization import build_circuit
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
     "benchmarks/emt_accuracy.csv",
+    "benchmarks/scaling.csv",
+    "benchmarks/validation.csv",
+    "benchmarks/power_flow.csv",
     "docs/accuracy.md",
+    "docs/benchmarking.md",
+    "docs/validation.md",
+    "docs/measurement.md",
+    "docs/switching.md",
+    "docs/power_flow.md",
     "notebooks/01_line.ipynb",
     "notebooks/02_accuracy.ipynb",
     "notebooks/03_power_flow.ipynb",
+    "notebooks/04_solver_study.ipynb",
     "CITATION.cff",
     "CONTRIBUTING.md",
     "ROADMAP.md",
@@ -101,9 +110,30 @@ def line_traces(rows):
     return traces
 
 
+def scaling_rows(rows):
+    """Select the two adaptive strategies for every visible configuration."""
+    expected = {(r["case"], r["dt_s"], r["clock_qubits"], scaling)
+                for r in rows for scaling in ("none", "diagonal")}
+    result = []
+    with (ROOT / "benchmarks/scaling.csv").open(encoding="utf-8", newline="") as stream:
+        for r in csv.DictReader(stream):
+            if r["method"] != "adaptive":
+                continue
+            key = r["case"], float(r["dt_s"]), int(r["clock_qubits"]), r["scaling"]
+            if key not in expected or r["target_met"] != "True" or float(r["target_v"]) != 1e-3:
+                raise ValueError(f"unexpected scaling result {key}")
+            expected.remove(key)
+            result.append(dict(case=key[0], dt_s=key[1], clock_qubits=key[2], scaling=key[3],
+                               condition=float(r["solver_kappa"]), error=float(r["max_error_v"]),
+                               calls=int(r["logical_calls"]), attempts=float(r["expected_attempts"])))
+    if expected:
+        raise ValueError("incomplete scaling study")
+    return result
+
+
 def source_files():
     paths = {path for pattern in SOURCE_PATTERNS for path in ROOT.glob(pattern)}
-    for path in sorted(paths):
+    for path in sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix()):
         if path.resolve() != path or not path.is_file():
             raise ValueError(f"Unexpected source path {path}")
         if not path.name.startswith(".") or path.name == ".gitignore":
@@ -116,7 +146,8 @@ def build(out):
     if out == ROOT or out in ROOT.parents or any(out in (ROOT / name).parents for name in sources):
         raise ValueError("Choose a separate site output directory")
     rows = benchmark_rows()
-    data = json.dumps({"rows": rows, "traces": line_traces(rows)}, allow_nan=False)
+    data = json.dumps({"rows": rows, "traces": line_traces(rows),
+                       "scaling": scaling_rows(rows)}, allow_nan=False)
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
@@ -133,7 +164,7 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with {len(rows)} benchmark rows and 5 traces")
+    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows and 5 traces")
 
 
 if __name__ == "__main__":

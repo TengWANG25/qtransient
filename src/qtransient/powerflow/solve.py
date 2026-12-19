@@ -10,7 +10,7 @@ from typing import Optional
 import numpy as np
 
 from ..linsolve import LinearSolver, get_solver
-from .case import BUS_I, GEN_BUS, GEN_STATUS, GS, VA, VG, VM, Case
+from .case import BUS_I, BUS_TYPE, GEN_BUS, GEN_STATUS, GS, NONE, VA, VG, VM, Case
 from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
 
 
@@ -21,8 +21,10 @@ class PowerFlowResult:
     ``vm`` in per unit and ``va`` in degrees, ordered like ``bus``
     (external bus numbers). For DC, ``mismatch`` contains one value, the
     largest absolute active power mismatch at non-reference buses in per
-    unit. For AC it records the maximum absolute P or Q mismatch divided
-    by the local voltage magnitude, initially and after each half iteration.
+    unit. For fast decoupled AC it records the maximum absolute P or Q
+    mismatch divided by the local voltage magnitude, initially and after
+    each half iteration. Newton uses unscaled P and Q mismatches in per
+    unit, initially and after each accepted step.
     """
 
     case: str
@@ -48,7 +50,7 @@ def _gen_voltage_start(case: Case) -> np.ndarray:
     idx = {int(b): i for i, b in enumerate(case.bus[:, BUS_I])}
     vm = case.bus[:, VM].copy()
     for g in case.gen:
-        if g[GEN_STATUS] > 0:
+        if g[GEN_STATUS] > 0 and case.bus[idx[int(g[GEN_BUS])], BUS_TYPE] != NONE:
             vm[idx[int(g[GEN_BUS])]] = g[VG]
     return vm
 
@@ -152,13 +154,15 @@ def ac_power_flow(
     lin_p = get_solver(solver)
     second = solver if solver_q is None else solver_q
     lin_q = copy.deepcopy(second) if isinstance(second, LinearSolver) and second is solver else get_solver(second)
-    lin_p.prepare(Bp[pvpq][:, pvpq])
-    lin_q.prepare(Bpp[pq][:, pq])
+    if pvpq.size:
+        lin_p.prepare(Bp[pvpq][:, pvpq])
+    if pq.size:
+        lin_q.prepare(Bpp[pq][:, pq])
 
     def mismatch(vm, va):
         V = vm * np.exp(1j * va)
-        mis = (V * np.conj(Ybus @ V) - Sbus) / vm
-        return mis.real[pvpq], mis.imag[pq]
+        mis = V * np.conj(Ybus @ V) - Sbus
+        return mis.real[pvpq] / vm[pvpq], mis.imag[pq] / vm[pq]
 
     dP, dQ = mismatch(vm, va)
     history = [max(np.max(np.abs(dP), initial=0), np.max(np.abs(dQ), initial=0))]
@@ -190,8 +194,8 @@ def ac_power_flow(
         iterations=it,
         solver={
             "name": lin_p.name if lin_p.name == lin_q.name else f"{lin_p.name} (B'), {lin_q.name} (B'')",
-            "P": lin_p.info(),
-            "Q": lin_q.info(),
+            "P": lin_p.info() if pvpq.size else {"name": lin_p.name, "solves": 0},
+            "Q": lin_q.info() if pq.size else {"name": lin_q.name, "solves": 0},
         },
         mismatch=np.array(history),
         losses_mw=losses,

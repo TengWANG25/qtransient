@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Run a transient, compare simulated HHL and VQLS with sparse LU, and explore load voltage errors. Python documentation and notebooks for qtransient 0.3.0.">
+<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore diagonal scaling and continuous-time validation in the qtransient 0.4.0rc1 preview.">
 <title>qtransient · Power system simulation in Python</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script><script defer src="app.js"></script>
@@ -12,10 +12,10 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
 <nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#tutorials">Tutorials</a><a href="#benchmarks">Benchmarks</a><a href="#api">API</a><a href="#project">Project</a></nav>
-<a class="download" href="files/qtransient-0.3.0.zip" download>Download v0.3.0</a></div></header>
+<a class="download" href="files/qtransient-0.4.0rc1.zip" download>Get 0.4.0rc1</a></div></header>
 <main id="main">
 <section class="intro"><div class="wrap split">
-<div><div class="label">Python library &nbsp; / &nbsp; Research software</div>
+<div><div class="label">Python library &nbsp; / &nbsp; Release candidate</div>
 <h1>Quantum solvers<br>for power systems</h1>
 <p class="lead">Compare simulated quantum linear solvers with sparse LU. See how a small error in one time step changes the voltage waveform that follows.</p>
 <div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#benchmarks">Explore the data</a></div>
@@ -32,7 +32,7 @@
 <div class="article">
 <section id="start">
 <div class="label">Getting started</div><h2>Run a series RLC circuit</h2>
-<p>Download the <a href="files/qtransient-0.3.0.zip" download>source ZIP</a> and extract it. Open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
+<p>Extract the <a href="files/qtransient-0.4.0rc1.zip" download>release candidate ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
 <pre><code>python -m pip install -e ".[dev]"
 python -m pytest -q</code></pre>
 <h3>Compare the capacitor voltage</h3>
@@ -56,25 +56,38 @@ print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 </section>
 <section id="tutorials">
 <div class="label">JupyterLab</div><h2>Experiment with the solvers</h2>
-<p>All three notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells to activate its controls.</p>
+<p>All four notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
 <pre><code>python -m pip install -e ".[tutorial]"
 python -m jupyterlab notebooks</code></pre>
 <div class="rows">
 <a href="files/01_line.ipynb" download><strong>Line energization</strong><span>Compare the classical and HHL voltage traces on a two-section line.</span><em>Download .ipynb</em></a>
 <a href="files/02_accuracy.ipynb" download><strong>Adaptive refinement</strong><span>Change the error budget and examine the corrections each step needs.</span><em>Download .ipynb</em></a>
 <a href="files/03_power_flow.ipynb" download><strong>Power flow</strong><span>Inspect the bus angles and the power mismatch behind a convergence flag.</span><em>Download .ipynb</em></a>
+<a href="files/04_solver_study.ipynb" download><strong>Scaling and validation</strong><span>Compare HHL call counts and the continuous-time voltage reference.</span><em>Download .ipynb</em></a>
 </div></section>
 <section id="benchmarks">
 <div class="label">Experimental results</div><h2>What does one millivolt cost?</h2>
-<p>Explore 36 precomputed simulations. Each row compares a correction strategy with sparse LU at the same node. The adaptive method targets a 1 mV error bound with up to six additional solves per step.</p>
+<p>Choose a circuit and clock size to update both tables. The first compares correction strategies without scaling. The adaptive method targets a 1 mV error bound with up to six additional solves per step.</p>
 <div class="filters"><label>Network and time step<select id="case"><option value="line20">Line · 20 µs · 20 ms</option><option value="line10">Line · 10 µs · 20 ms</option><option value="rlc10">RLC · 10 µs · 5 ms</option></select></label>
 <label>HHL clock qubits<select id="clock"><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label></div>
 <div class="tablebox"><table><thead><tr><th>Strategy</th><th>Max. error (mV)</th><th>Bound (mV)</th><th>Logical calls</th></tr></thead><tbody id="summary"></tbody></table></div>
 <p id="insight" class="result" aria-live="polite"></p>
 <p>A logical call applies an ideal, cached HHL map. The adaptive method also uses classical sparse LU for the gain calculation. Call counts exclude setup, sampling and full readout. They do not measure runtime or demonstrate a quantum speedup.</p>
-<p><a href="files/emt_accuracy.csv" download>Download all 36 runs (CSV)</a> &nbsp; · &nbsp; <a href="files/accuracy.md" download>Get the mathematical derivation</a></p>
+<p><a href="files/emt_accuracy.csv" download>36 baseline runs</a> &nbsp; · &nbsp; <a href="files/accuracy.md" download>Mathematical derivation</a></p>
+<h3>Does diagonal scaling help?</h3>
+<p>Compare adaptive HHL on the original and scaled equations. The condition number κ describes the matrix sent to the solver. Error is the maximum voltage difference from same-grid LU at the monitored node.</p>
+<div class="tablebox"><table><thead><tr><th>Matrix</th><th>κ</th><th>Error (mV)</th><th>Calls</th><th>Est. attempts</th></tr></thead><tbody id="paired"></tbody></table></div>
+<p id="scalingNote" class="result" aria-live="polite"></p>
+<p>Estimated attempts count repeated trials to obtain one accepted sample per call. Reading a complete voltage vector would require more work.</p>
+<p><a href="files/scaling.csv" download>72 paired study runs</a> &nbsp; · &nbsp; <a href="files/benchmarking.md" download>Benchmark protocol</a></p>
+<h3>Check against continuous time</h3>
+<p>For the 20 µs line study with six clock qubits and no scaling, adaptive HHL differed from LU by 0.0338 mV at most. LU differed from an independent continuous-time solution by 22.253 mV. The initial source convention and time step affect both numerical waveforms.</p>
+<p><a href="files/validation.csv" download>Six validation cases</a> &nbsp; · &nbsp; <a href="files/validation.md" download>Reference equations</a></p>
 <h3>Reproduce these results</h3>
 <pre><code>python examples/emt_accuracy.py --check-circuits --out benchmark-run
+python examples/benchmark_solvers.py --check --out benchmark-run
+python examples/validate_emt.py --out benchmark-run
+python examples/power_flow_study.py --out benchmark-run
 python examples/line_energization.py
 python examples/ieee118_power_flow.py</code></pre>
 <p>The first command checks the unrefined line results at 20 µs against small Qiskit circuits. The IEEE 118-bus example evaluates HHL analytically. Add <code>--vqls</code> to include the slower hybrid AC case.</p>
@@ -89,9 +102,22 @@ python examples/ieee118_power_flow.py</code></pre>
 <details><summary>qt.compare_histories(circuit, dt, t_end, solver, node)</summary><p>Compare <code>max_isolated_error_v</code> using right-hand sides from the LU trajectory with <code>max_feedback_error_v</code> using the candidate solver’s own history. The two maxima may occur at different times.</p></details>
 <details><summary>qt.powerflow.dc_power_flow and ac_power_flow</summary><p>Use <code>qt.powerflow.from_ppc</code> for a PYPOWER case. Check <code>converged</code> and <code>mismatch[-1]</code>. DC checks the largest absolute non-reference active power imbalance in per unit. Fast decoupled AC checks voltage-scaled P and Q mismatches. Angles are in degrees and magnitudes in per unit.</p></details>
 </section>
+<section id="studies"><div class="label">New in the preview</div><h2>Compare solvers in Python</h2>
+<p>After running the RLC example, compare two variants on the same inputs. Both use ideal readout.</p>
+<pre><code>report = qt.benchmark(c, 1e-5, 5e-3, "out", {
+    "plain": qt.HHLSolver(6),
+    "scaled": qt.DiagonalScaling(qt.HHLSolver(6))
+}, current="L", accuracy=goal)
+report.to_csv("results.csv")
+report.to_json("results.json")</code></pre>
+<div class="rows">
+<a href="files/power_flow.md" download><strong>Newton power flow</strong><span>Check a sparse classical reference against PYPOWER through 300 buses.</span><em>Guide</em></a>
+<a href="files/switching.md" download><strong>Switched circuits · Experimental</strong><span>Apply and clear a three-phase network fault or simulate a synchronous buck converter.</span><em>Guide</em></a>
+<a href="files/measurement.md" download><strong>Finite shots · Experimental</strong><span>Estimate one conditional HHL probability under readout bit flips.</span><em>Guide</em></a>
+</div></section>
 <section id="project"><div class="label">Open development</div><h2>Cite and contribute</h2>
 <p>qtransient is MIT-licensed research software by Teng Wang. Cite the software version and the algorithms you use. The source archive contains the test suite, contribution guide and development roadmap.</p>
 <p class="links"><a href="files/CITATION.cff" download>Citation file</a><a href="files/CONTRIBUTING.md" download>Contributing</a><a href="files/ROADMAP.md" download>Roadmap</a><a href="files/LICENSE.txt" download>MIT license</a></p>
 </section></div></div>
-</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.3.0 &nbsp; / &nbsp; Research release</span><a href="#main">Back to top</a></div></footer>
+</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.4.0rc1 &nbsp; / &nbsp; Release candidate</span><a href="#main">Back to top</a></div></footer>
 </body></html>

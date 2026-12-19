@@ -184,6 +184,71 @@ def test_case118_dc_with_hhl_needs_refinement():
     assert np.max(np.abs(one_shot.va - lu.va)) > 100 * np.max(np.abs(refined.va - lu.va))
 
 
+@pytest.mark.parametrize("name", ["case14", "case57", "case118", "case300"])
+def test_sparse_newton_vs_pypower(name):
+    case = pf.from_ppc(pypower_case(name), name)
+    before = case.bus.copy()
+    ref = pypower_solution(name)
+    run = pf.newton_power_flow(case, tol=1e-10)
+    assert run.converged and run.mismatch[-1] < 1e-10
+    assert len(run.mismatch) == run.iterations + 1
+    assert np.all(np.diff(run.mismatch) < 0.)
+    np.testing.assert_allclose(run.vm, ref["bus"][:, 7], atol=1e-9, rtol=0)
+    delta = (run.va - ref["bus"][:, 8] + 180) % 360 - 180
+    np.testing.assert_allclose(delta, 0, atol=1e-7)
+    np.testing.assert_array_equal(case.bus, before)
+
+
+@pytest.mark.parametrize("method", [pf.newton_power_flow, pf.ac_power_flow, pf.dc_power_flow])
+def test_isolated_bus_is_disconnected(method):
+    api = pytest.importorskip("pypower.api")
+    ppc = api.case14()
+    ppc["bus"][-1, 1] = 4
+    ppc["bus"][-1, 4] = 20.
+    ppc["bus"][-1, 7] = 0.
+    case = pf.from_ppc(ppc)
+    assert not np.any(pf.make_ybus(case).toarray()[-1])
+    assert not np.any(pf.make_bdc(case)[0].toarray()[-1])
+    assert pf.make_sbus(case)[-1] == 0.
+    opts = api.ppoption(VERBOSE=0, OUT_ALL=0, PF_TOL=1e-10)
+    other = api.rundcpf if method is pf.dc_power_flow else api.runpf
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=PendingDeprecationWarning, module="pypower.dcpf")
+        ref, ok = other(ppc, opts)
+    r = method(case, tol=1e-10)
+    assert ok and r.converged
+    np.testing.assert_allclose(r.va[:-1], ref["bus"][:-1, 8], rtol=0, atol=1e-7)
+    if method is not pf.dc_power_flow:
+        np.testing.assert_allclose(r.vm[:-1], ref["bus"][:-1, 7], rtol=0, atol=1e-9)
+
+
+def test_newton_stopping_and_flat_start(toy3):
+    with pytest.raises(ValueError):
+        pf.newton_power_flow(toy3, max_iter=-1)
+    with pytest.raises(ValueError):
+        pf.newton_power_flow(toy3, tol=np.nan)
+    run = pf.newton_power_flow(toy3, max_iter=0)
+    assert not run.converged and run.iterations == 0
+    flat = pf.newton_power_flow(toy3, flat_start=True, tol=1e-11)
+    other = pf.ac_power_flow(toy3, tol=1e-11)
+    assert flat.converged and other.converged
+    np.testing.assert_allclose(flat.vm, other.vm, atol=1e-10)
+    np.testing.assert_allclose(flat.va, other.va, atol=1e-8)
+    assert flat.losses_mw == pytest.approx(other.losses_mw)
+
+
+def test_diagonal_scaling_in_power_flow(toy3):
+    scaled = qt.DiagonalScaling(qt.LUSolver())
+    run = pf.ac_power_flow(toy3, solver=scaled)
+    ref = pf.ac_power_flow(toy3)
+    assert run.converged
+    np.testing.assert_allclose(run.vm, ref.vm)
+    np.testing.assert_allclose(run.va, ref.va)
+    assert run.solver["Q"]["preconditioner"] == "diagonal"
+    dc = pf.dc_power_flow(toy3, solver=scaled)
+    np.testing.assert_allclose(dc.va, pf.dc_power_flow(toy3).va)
+
+
 def test_case118_dc_hhl_is_independent_of_angle_origin():
     case = pf.from_ppc(pypower_case("case118"), "case118")
     solver = qt.HHLSolver(clock_qubits=12, max_qubits=7)

@@ -3,30 +3,32 @@
 [![tests](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml/badge.svg)](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[Documentation](https://tengwang25.github.io/qtransient/) · [Interactive benchmark explorer](https://tengwang25.github.io/qtransient/#benchmarks) · [Jupyter tutorials](notebooks/README.md) · [Download 0.3.0](https://tengwang25.github.io/qtransient/files/qtransient-0.3.0.zip)
+[Study guide](docs/benchmarking.md) · [Jupyter tutorials](notebooks/README.md) · [Validation](docs/validation.md) · [Official 0.3.0 release](https://github.com/TengWANG25/qtransient/releases/tag/v0.3.0)
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**Version 0.3.0** adds a way to set a voltage-error target at one node, adapt the number of corrections at each step and separate individual solve errors from errors carried by the circuit history. [Changes from 0.2](CHANGELOG.md) · [Accuracy derivation](docs/accuracy.md) · [Benchmark data](benchmarks/emt_accuracy.csv)
+**0.4.0rc1 is a release candidate.** It adds diagonal preconditioning, a benchmark API and continuous-time validation of two EMT circuits. The stable GitHub release remains 0.3.0.
 
-The included studies run on classical computers with ideal readout. Circuit widths and expected post-selection attempts are model estimates. These simulations establish no quantum speedup.
+| Research question | Start here |
+| --- | --- |
+| Can a smaller condition number increase HHL calls? | [72-run comparison](docs/benchmarking.md) and [worked notebook](notebooks/04_solver_study.ipynb) |
+| How close is a waveform to the continuous solution? | [Reference equations and six validation cases](docs/validation.md) |
+| How does a sparse Newton reference perform on 14 to 300 buses? | [AC and DC comparisons](docs/power_flow.md) |
+| What happens when a fault clears or a converter switches? | [Experimental switched circuits](docs/switching.md) |
+| How uncertain is a finite-shot estimate? | [Experimental HHL measurement](docs/measurement.md) |
+
+The included studies run on classical computers. The main EMT and power flow solvers use ideal readout. Circuit widths and expected post-selection attempts are model estimates. These simulations establish no quantum speedup.
 
 ## Install
 
-Use Python 3.10 or later. To install the tested 0.3.0 package directly from the GitHub tag, run the following command in a virtual environment.
-
-```bash
-python -m pip install "qtransient @ https://github.com/TengWANG25/qtransient/archive/refs/tags/v0.3.0.zip"
-```
-
-For the examples, tests and notebooks, [download the source](https://tengwang25.github.io/qtransient/files/qtransient-0.3.0.zip) and extract it. From the directory containing `pyproject.toml`, install the development tools.
+Use Python 3.10 or later in a virtual environment. From this checkout or the unpacked release candidate ZIP, enter the directory containing `pyproject.toml` and run
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-For library use alone, install the wheel with `python -m pip install qtransient-0.3.0-py3-none-any.whl`. The source archive also contains the examples, tests, figures and benchmark data. NumPy, SciPy and Qiskit are required. The `dev` extra adds pytest, PYPOWER and Matplotlib. The `test` extra omits plotting.
+For library use alone, run `python -m pip install .`. NumPy, SciPy and Qiskit are required. The `dev` extra adds pytest, PYPOWER and Matplotlib. The `test` extra omits plotting.
 
 ## Interactive tutorials
 
@@ -70,6 +72,20 @@ In the included 500-step RLC benchmark the adaptive simulation differs from LU b
 Without `accuracy=` the original interface is unchanged. For example, pass `solver=qt.HHLSolver(clock_qubits=8, refine_iters=2)` for up to two corrections per solve, or `solver=qt.VQLSSolver(seed=1)` for a reproducible initial parameter sequence. Set the solver's `refine_iters` to zero when using `VoltageTolerance`.
 
 ## Reproduce the benchmarks
+
+Run the release candidate studies in a separate output directory.
+
+```bash
+python examples/benchmark_solvers.py --check --out benchmark-run
+python examples/validate_emt.py --out benchmark-run
+python examples/power_flow_study.py --out benchmark-run
+python examples/switched_circuits.py
+python examples/measure_hhl.py
+```
+
+In [12 adaptive pairs](benchmarks/scaling.csv), diagonal scaling reduced logical calls in seven and estimated post-selection attempts in all 12. Both methods satisfied the 1 mV solver bound in every pair. The [continuous reference](benchmarks/validation.csv) exposes separate time-grid and source initialization errors. For the 20 µs line with six HHL clock qubits, unscaled adaptive HHL differed from LU by 0.0338 mV, while LU differed from the continuous-time solution by 22.253 mV.
+
+The original studies remain available.
 
 ```bash
 python examples/emt_accuracy.py --check-circuits
@@ -162,13 +178,13 @@ DC solves once in angles relative to the first reference bus and restores that a
 
 The tests check analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The checked-in benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
 
-EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. Topology and time step are fixed. There are no nonlinear devices, switches, distributed lines, native three-phase elements or power-flow initialization. AC power flow does not enforce reactive limits or handle isolated islands. Quantum backends reject unsupported matrices.
+EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver and voltage bound require fixed topology and time step. The separate backward-Euler switching experiment supports grid-aligned finite-resistance changes. Its three phases are uncoupled. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits or establish separate references for disconnected islands automatically. Quantum backends reject unsupported matrices.
 
 ## Related work and next steps
 
 Zhou, Feng and Zhang used HHL with residual correction in [QEMTP, Eq. (11) and Fig. 8](https://par.nsf.gov/servlets/purl/10267290#page=2). Their [NISQ-QEMTP paper, Section III and Table III](https://par.nsf.gov/servlets/purl/10347664) describes a VQLS formulation and hardware experiments. Quantum power flow [15] and [Feng et al., Section 4.3](https://www.sciopen.com/article/10.23919/IEN.2023.0008) provide related power-flow studies. QuGrid [8] covers other quantum grid applications. ANDES [7] is a reference for classical dynamic simulation.
 
-Possible extensions include switches and converter models, Bergeron lines, power-flow initialization, Newton–Raphson power flow, measurement-aware VQLS, hardware experiments and phasor-domain dynamics. The [accuracy notes](docs/accuracy.md) describe what would need to change for variable topology.
+See the [roadmap](ROADMAP.md) for the remaining work on topology changes, coupled phases, quantum measurements and hardware evaluation. The [accuracy notes](docs/accuracy.md) describe what would need to change for variable topology.
 
 ## Citing
 

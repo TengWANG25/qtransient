@@ -5,6 +5,7 @@ from __future__ import annotations
 from .base import LinearSolver, QuantumLinearSolver
 from .classical import LUSolver
 from .hhl import HHLSolver
+from .scaling import DiagonalScaling
 from .vqls import VQLSSolver
 
 _REGISTRY = {"lu": LUSolver, "hhl": HHLSolver, "vqls": VQLSSolver}
@@ -25,4 +26,5 @@ def get_solver(spec="lu", **kwargs) -> LinearSolver:
     return cls(**kwargs)
 
 
-__all__ = ["LinearSolver", "QuantumLinearSolver", "LUSolver", "HHLSolver", "VQLSSolver", "get_solver"]
+__all__ = ["LinearSolver", "QuantumLinearSolver", "LUSolver", "HHLSolver", "VQLSSolver",
+           "DiagonalScaling", "get_solver"]

@@ -14,14 +14,15 @@ True
 
 from . import powerflow
 from .accuracy import VoltageGain, VoltageReport, VoltageTolerance, voltage_gain
+from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
-from .linsolve import HHLSolver, LinearSolver, LUSolver, VQLSSolver, get_solver
+from .linsolve import DiagonalScaling, HHLSolver, LinearSolver, LUSolver, VQLSSolver, get_solver
 from .result import SimulationResult
 from .sources import constant, sine, step
 
-__version__ = "0.3.0"
+__version__ = "0.4.0rc1"
 
 __all__ = [
     "Circuit",
@@ -29,12 +30,15 @@ __all__ = [
     "simulate",
     "SimulationResult",
     "VoltageGain",
+    "BenchmarkReport",
+    "benchmark",
     "VoltageReport",
     "VoltageTolerance",
     "voltage_gain",
     "HistoryComparison",
     "compare_histories",
     "LinearSolver",
+    "DiagonalScaling",
     "LUSolver",
     "HHLSolver",
     "VQLSSolver",

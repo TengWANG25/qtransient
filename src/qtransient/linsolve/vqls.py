@@ -277,6 +277,7 @@ class VQLSSolver(QuantumLinearSolver):
         out = super().info()
         out.update(
             reps=self.reps,
+            seed=self.seed,
             num_params=self.num_params,
             tol=self.tol,
             estimator=type(self.estimator).__name__ if self.estimator is not None else "statevector",

@@ -1,3 +1,11 @@
+# 0.4.0rc1 · For review
+
+- Wrap a solver with `DiagonalScaling` and compare the original and scaled systems with `benchmark`. See [the paired study](docs/benchmarking.md).
+- Compare load voltage and branch current with [independent state equations](docs/validation.md).
+- Run the classical [polar Newton reference](docs/power_flow.md). Power flow matrices now disconnect type-4 buses and omit their shunts. The fast decoupled solver skips empty subproblems.
+- Try the separate [switched-circuit](docs/switching.md) and [finite-shot](docs/measurement.md) modules. These APIs are experimental.
+- Added a fourth notebook and expanded the offline benchmark explorer. Existing fixed-topology examples and the original 36-row dataset remain available.
+
 # Changes in 0.3.0
 
 ## EMT
