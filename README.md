@@ -3,6 +3,8 @@
 [![tests](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml/badge.svg)](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+[Documentation](https://tengwang25.github.io/qtransient/) · [Interactive benchmark explorer](https://tengwang25.github.io/qtransient/#benchmarks) · [Jupyter tutorials](notebooks/README.md) · [Download 0.3.0](https://tengwang25.github.io/qtransient/files/qtransient-0.3.0.zip)
+
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
 **Version 0.3.0** adds a way to set a voltage-error target at one node, adapt the number of corrections at each step and separate individual solve errors from errors carried by the circuit history. [Changes from 0.2](CHANGELOG.md) · [Accuracy derivation](docs/accuracy.md) · [Benchmark data](benchmarks/emt_accuracy.csv)
@@ -11,7 +13,13 @@ The included studies run on classical computers with ideal readout. Circuit widt
 
 ## Install
 
-Use Python 3.10 or later. From the directory containing `pyproject.toml`, install into a virtual environment.
+Use Python 3.10 or later. To install the tested 0.3.0 package directly from the GitHub tag, run the following command in a virtual environment.
+
+```bash
+python -m pip install "qtransient @ https://github.com/TengWANG25/qtransient/archive/refs/tags/v0.3.0.zip"
+```
+
+For the examples, tests and notebooks, [download the source](https://tengwang25.github.io/qtransient/files/qtransient-0.3.0.zip) and extract it. From the directory containing `pyproject.toml`, install the development tools.
 
 ```bash
 python -m pip install -e ".[dev]"
