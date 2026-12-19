@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Run a transient, compare simulated HHL and VQLS with sparse LU, and explore load voltage errors. Python documentation and notebooks for qtransient 0.3.0.">
+<title>qtransient · Power system simulation in Python</title>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<script defer src="data.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
+<nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#tutorials">Tutorials</a><a href="#benchmarks">Benchmarks</a><a href="#api">API</a><a href="#project">Project</a></nav>
+<a class="download" href="files/qtransient-0.3.0.zip" download>Download v0.3.0</a></div></header>
+<main id="main">
+<section class="intro"><div class="wrap split">
+<div><div class="label">Python library &nbsp; / &nbsp; Research software</div>
+<h1>Quantum solvers<br>for power systems</h1>
+<p class="lead">Compare simulated quantum linear solvers with sparse LU. See how a small error in one time step changes the voltage waveform that follows.</p>
+<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#benchmarks">Explore the data</a></div>
+<p class="meta">Python 3.10+ &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; Runs on a CPU</p></div>
+<div class="scope"><div class="chart-top"><h2>Line energization</h2><div class="switch" aria-label="HHL clock qubits" role="group">
+<span>Clock qubits</span><button aria-pressed="true">5</button><button aria-pressed="false">6</button><button aria-pressed="false">7</button><button aria-pressed="false">8</button></div></div>
+<div class="legend"><span>Load voltage (V)</span><span class="lu">Sparse LU</span><span class="hhl">HHL</span></div>
+<svg id="trace" viewBox="0 0 520 216" role="img" aria-label="Load voltage over the first five milliseconds"></svg>
+<div class="chart-bottom" aria-live="polite"><div><small>LU peak</small><strong id="luPeak"></strong></div><div><small>HHL peak</small><strong id="hPeak"></strong></div><div><small>Max. error</small><strong id="hErr"></strong></div></div>
+<p class="note">First 5 ms shown. Peaks and error cover 20 ms with 20 µs steps, ideal HHL and no refinement.</p></div>
+</div></section>
+<div class="wrap body">
+<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
+<div class="article">
+<section id="start">
+<div class="label">Getting started</div><h2>Run a series RLC circuit</h2>
+<p>Download the <a href="files/qtransient-0.3.0.zip" download>source ZIP</a> and extract it. Open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
+<pre><code>python -m pip install -e ".[dev]"
+python -m pytest -q</code></pre>
+<h3>Compare the capacitor voltage</h3>
+<p>Apply a 1 V step. Run a classical reference and set a 1 mV solver-error target at the capacitor. The adaptive run stops if it cannot establish that target.</p>
+<pre><code><b>import</b> qtransient <b>as</b> qt
+
+c = qt.Circuit(<i>"Series RLC"</i>)
+c.add_voltage_source(<i>"V"</i>, <i>"src"</i>, <i>"0"</i>, qt.step(1))
+c.add_resistor(<i>"R"</i>, <i>"src"</i>, <i>"a"</i>, 1)
+c.add_inductor(<i>"L"</i>, <i>"a"</i>, <i>"out"</i>, 1e-3)
+c.add_capacitor(<i>"C"</i>, <i>"out"</i>, <i>"0"</i>, 100e-6)
+
+ref = qt.simulate(c, dt=1e-5, t_end=5e-3)
+goal = qt.VoltageTolerance(<i>"out"</i>, 1e-3, on_failure=<i>"raise"</i>)
+run = qt.simulate(c, dt=1e-5, t_end=5e-3,
+                  solver=qt.HHLSolver(clock_qubits=6),
+                  accuracy=goal)
+print(run.accuracy.met)
+print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
+<p class="result"><strong>Expected output</strong> &nbsp; <code>True</code> and <code>0.115</code> mV. The comparison uses identical time grids. The bound assumes exact arithmetic and excludes time-discretization and component-model errors.</p>
+</section>
+<section id="tutorials">
+<div class="label">JupyterLab</div><h2>Experiment with the solvers</h2>
+<p>All three notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells to activate its controls.</p>
+<pre><code>python -m pip install -e ".[tutorial]"
+python -m jupyterlab notebooks</code></pre>
+<div class="rows">
+<a href="files/01_line.ipynb" download><strong>Line energization</strong><span>Compare the classical and HHL voltage traces on a two-section line.</span><em>Download .ipynb</em></a>
+<a href="files/02_accuracy.ipynb" download><strong>Adaptive refinement</strong><span>Change the error budget and examine the corrections each step needs.</span><em>Download .ipynb</em></a>
+<a href="files/03_power_flow.ipynb" download><strong>Power flow</strong><span>Inspect the bus angles and the power mismatch behind a convergence flag.</span><em>Download .ipynb</em></a>
+</div></section>
+<section id="benchmarks">
+<div class="label">Experimental results</div><h2>What does one millivolt cost?</h2>
+<p>Explore 36 precomputed simulations. Each row compares a correction strategy with sparse LU at the same node. The adaptive method targets a 1 mV error bound with up to six additional solves per step.</p>
+<div class="filters"><label>Network and time step<select id="case"><option value="line20">Line · 20 µs · 20 ms</option><option value="line10">Line · 10 µs · 20 ms</option><option value="rlc10">RLC · 10 µs · 5 ms</option></select></label>
+<label>HHL clock qubits<select id="clock"><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label></div>
+<div class="tablebox"><table><thead><tr><th>Strategy</th><th>Max. error (mV)</th><th>Bound (mV)</th><th>Logical calls</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="insight" class="result" aria-live="polite"></p>
+<p>A logical call applies an ideal, cached HHL map. The adaptive method also uses classical sparse LU for the gain calculation. Call counts exclude setup, sampling and full readout. They do not measure runtime or demonstrate a quantum speedup.</p>
+<p><a href="files/emt_accuracy.csv" download>Download all 36 runs (CSV)</a> &nbsp; · &nbsp; <a href="files/accuracy.md" download>Get the mathematical derivation</a></p>
+<h3>Reproduce these results</h3>
+<pre><code>python examples/emt_accuracy.py --check-circuits --out benchmark-run
+python examples/line_energization.py
+python examples/ieee118_power_flow.py</code></pre>
+<p>The first command checks the unrefined line results at 20 µs against small Qiskit circuits. The IEEE 118-bus example evaluates HHL analytically. Add <code>--vqls</code> to include the slower hybrid AC case.</p>
+</section>
+<section id="api">
+<div class="label">Python reference</div><h2>Core functions</h2>
+<p>Import the package as <code>qt</code>. Voltages are in volts, currents in amperes and time in seconds unless shown otherwise.</p>
+<details open><summary>qt.Circuit(name)</summary><p>Build a fixed linear network with <code>add_resistor</code>, <code>add_inductor</code>, <code>add_capacitor</code>, <code>add_voltage_source</code> and <code>add_current_source</code>. Each takes a name, two nodes and a value or waveform. Use <code>"0"</code> for ground. Ideal voltage sources require a grounded negative terminal.</p></details>
+<details><summary>qt.simulate(circuit, dt, t_end, solver="lu", *, accuracy=None)</summary><p>Returns a <code>SimulationResult</code>. Read <code>t</code>, <code>v(node)</code>, <code>i(element)</code>, <code>residual_inf_a</code> and <code>solver</code>. The default is sparse LU. The network starts de-energized and takes <code>round(t_end / dt)</code> steps.</p></details>
+<details><summary>qt.HHLSolver and qt.VQLSSolver</summary><p>Both require a real symmetric positive definite matrix. HHL uses an analytic map by default. Set <code>mode="circuit"</code> for ideal Qiskit simulations up to 14 total qubits. VQLS optimizes a real-amplitude state. Set <code>seed</code> for repeatable starts. All final vector readout is ideal.</p></details>
+<details><summary>qt.voltage_gain and qt.VoltageTolerance</summary><p>Call <code>qt.voltage_gain(c, dt, end, node)</code> to compute a finite-horizon gain in ohms. The tolerable current residual is the voltage budget divided by this gain. Pass <code>qt.VoltageTolerance(node, atol_v)</code> as the accuracy argument with solver refinement disabled. Inspect <code>run.accuracy.met</code> and <code>unmet_steps</code>. The bound applies to a single unknown voltage with fixed topology and time step.</p></details>
+<details><summary>qt.compare_histories(circuit, dt, t_end, solver, node)</summary><p>Compare <code>max_isolated_error_v</code> using right-hand sides from the LU trajectory with <code>max_feedback_error_v</code> using the candidate solver’s own history. The two maxima may occur at different times.</p></details>
+<details><summary>qt.powerflow.dc_power_flow and ac_power_flow</summary><p>Use <code>qt.powerflow.from_ppc</code> for a PYPOWER case. Check <code>converged</code> and <code>mismatch[-1]</code>. DC checks the largest absolute non-reference active power imbalance in per unit. Fast decoupled AC checks voltage-scaled P and Q mismatches. Angles are in degrees and magnitudes in per unit.</p></details>
+</section>
+<section id="project"><div class="label">Open development</div><h2>Cite and contribute</h2>
+<p>qtransient is MIT-licensed research software by Teng Wang. Cite the software version and the algorithms you use. The source archive contains the test suite, contribution guide and development roadmap.</p>
+<p class="links"><a href="files/CITATION.cff" download>Citation file</a><a href="files/CONTRIBUTING.md" download>Contributing</a><a href="files/ROADMAP.md" download>Roadmap</a><a href="files/LICENSE.txt" download>MIT license</a></p>
+</section></div></div>
+</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.3.0 &nbsp; / &nbsp; Research release</span><a href="#main">Back to top</a></div></footer>
+</body></html>

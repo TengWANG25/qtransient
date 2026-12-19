@@ -1,0 +1,38 @@
+import numpy as np
+import pytest
+
+import qtransient as qt
+
+
+def series_rlc(V=1.0, R=1.0, L=1e-3, C=100e-6):
+    ckt = qt.Circuit("series RLC")
+    ckt.add_voltage_source("Vs", "src", "0", qt.step(V))
+    ckt.add_resistor("R1", "src", "n1", R)
+    ckt.add_inductor("L1", "n1", "n2", L)
+    ckt.add_capacitor("C1", "n2", "0", C)
+    return ckt
+
+
+def line_ladder():
+    """Two-section lumped line with a resistive load: four unknown nodes."""
+    ckt = qt.Circuit("ladder")
+    ckt.add_voltage_source("Vs", "src", "0", qt.sine(1.0, 60.0, phase_deg=90.0))
+    ckt.add_resistor("Rs", "src", "n1", 1.0)
+    ckt.add_inductor("L1", "n1", "n2", 5e-3)
+    ckt.add_capacitor("C1", "n2", "0", 20e-6)
+    ckt.add_resistor("R2", "n2", "n3", 2.0)
+    ckt.add_inductor("L2", "n3", "n4", 5e-3)
+    ckt.add_capacitor("C2", "n4", "0", 20e-6)
+    ckt.add_resistor("Rload", "n4", "0", 50.0)
+    return ckt
+
+
+def random_spd(n, kappa=8.0, seed=0):
+    rng = np.random.default_rng(seed)
+    Q, _ = np.linalg.qr(rng.normal(size=(n, n)))
+    return Q @ np.diag(np.geomspace(1.0, kappa, n)) @ Q.T
+
+
+@pytest.fixture
+def rng():
+    return np.random.default_rng(1234)

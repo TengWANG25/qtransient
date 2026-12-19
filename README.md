@@ -1,0 +1,189 @@
+# qtransient
+
+[![tests](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml/badge.svg)](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
+
+**Version 0.3.0** adds a way to set a voltage-error target at one node, adapt the number of corrections at each step and separate individual solve errors from errors carried by the circuit history. [Changes from 0.2](CHANGELOG.md) · [Accuracy derivation](docs/accuracy.md) · [Benchmark data](benchmarks/emt_accuracy.csv)
+
+The included studies run on classical computers with ideal readout. Circuit widths and expected post-selection attempts are model estimates. These simulations establish no quantum speedup.
+
+## Install
+
+Use Python 3.10 or later. From the directory containing `pyproject.toml`, install into a virtual environment.
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```
+
+For library use alone, install the wheel with `python -m pip install qtransient-0.3.0-py3-none-any.whl`. The source archive also contains the examples, tests, figures and benchmark data. NumPy, SciPy and Qiskit are required. The `dev` extra adds pytest, PYPOWER and Matplotlib. The `test` extra omits plotting.
+
+## Interactive tutorials
+
+To explore the examples in JupyterLab, run these commands from the source directory in the same virtual environment.
+
+```bash
+python -m pip install -e ".[tutorial]"
+python -m jupyterlab notebooks
+```
+
+Start with [line energization](notebooks/01_line.ipynb), then try [adaptive refinement](notebooks/02_accuracy.ipynb) and [power flow](notebooks/03_power_flow.ipynb). See the [notebook guide](notebooks/README.md) for details.
+
+The [documentation site](website/README.md) can also be built locally. For development, see the [contribution guide](CONTRIBUTING.md), [roadmap](ROADMAP.md) and [release guide](docs/maintainers.md).
+
+## Run an EMT study
+
+```python
+import qtransient as qt
+
+ckt = qt.Circuit("series RLC")
+ckt.add_voltage_source("Vs", "src", "0", qt.step(1.0))
+ckt.add_resistor("R1", "src", "n1", 1.0)
+ckt.add_inductor("L1", "n1", "n2", 1e-3)
+ckt.add_capacitor("C1", "n2", "0", 100e-6)
+
+dt, end = 10e-6, 5e-3
+ref = qt.simulate(ckt, dt, end)
+target = qt.VoltageTolerance("n2", atol_v=1e-3, max_refinements=6, on_failure="raise")
+run = qt.simulate(ckt, dt, end, solver=qt.HHLSolver(clock_qubits=6), accuracy=target)
+
+print(run.accuracy.met, run.accuracy.error_bound_v)
+print(run.max_error(ref, ["n2"]), run.solver["quantum_calls"])
+print(run.v("n2").max(), run.i("L1").max())
+
+study = qt.compare_histories(ckt, dt, end, qt.HHLSolver(6), "n2")
+print(study.max_isolated_error_v, study.max_feedback_error_v)
+```
+
+In the included 500-step RLC benchmark the adaptive simulation differs from LU by at most **0.115 mV** at the capacitor. The residual bound is **0.935 mV**. This bound covers the effect of inexact linear solves on the chosen time grid. A separate convergence study is needed for time-discretization error.
+
+Without `accuracy=` the original interface is unchanged. For example, pass `solver=qt.HHLSolver(clock_qubits=8, refine_iters=2)` for up to two corrections per solve, or `solver=qt.VQLSSolver(seed=1)` for a reproducible initial parameter sequence. Set the solver's `refine_iters` to zero when using `VoltageTolerance`.
+
+## Reproduce the benchmarks
+
+```bash
+python examples/emt_accuracy.py --check-circuits
+python examples/line_energization.py
+python examples/ieee118_power_flow.py --vqls
+```
+
+The first script writes a CSV and figure in `benchmarks/`. Use `--out DIR` to keep another run, or `--no-plot` for CSV only. The other scripts update their plots in `examples/`. Omit `--vqls` on the IEEE case for a faster LU and HHL comparison.
+
+### How much voltage error carries into later steps?
+
+A 1 V peak, 60 Hz source energizes a line at the voltage peak. Two lumped sections each have a 5 mH inductor and a 20 µF capacitor. Series resistances of 1 Ω and 2 Ω feed a 50 Ω load. The load voltage is `n4`. The benchmark below uses 20 µs steps for 20 ms.
+
+![Voltage error and logical HHL calls by clock size](benchmarks/emt_accuracy.png)
+
+| Clock qubits | Isolated error with LU history | Unrefined error with HHL history | Adaptive error | Adaptive calls |
+|---:|---:|---:|---:|---:|
+| 5 | 1.45 mV | 184 mV | 0.0290 mV | 2,985 |
+| 6 | 12.1 mV | 218 mV | 0.0338 mV | 2,957 |
+| 7 | 0.494 mV | 103 mV | 0.0595 mV | 2,908 |
+| 8 | 1.15 mV | 20.7 mV | 0.112 mV | 2,571 |
+
+All errors are maximum absolute differences at the load relative to same-grid LU. Each isolated solve uses the right-hand side from LU. In the normal run each approximate solution changes the next step's history. With five clock qubits these maxima differ by a factor of about 126. This ratio is specific to the input and solver.
+
+For this time grid, the finite-horizon gain at `n4` is 158.974 Ω. The 1 mV target gives a uniform 6.290 µA limit on the largest nodal imbalance at each step. The adaptive run allows up to six corrections per step. Its classical gain calculation uses sparse LU and costs up to one transpose solve per step before the EMT loop.
+
+The [full sweep](benchmarks/emt_accuracy.csv) has 36 rows covering the line at two time steps and the series RLC above, four clock sizes and three correction strategies. All 12 adaptive runs met the 1 mV target. With eight clock qubits at 20 µs the adaptive run used 2,571 logical calls versus 3,000 for two fixed corrections. At 10 µs with five clock qubits, adaptive refinement required 9,489 calls versus 6,000. The corresponding errors were 0.143 mV and 4.77 mV. Fewer calls are not guaranteed.
+
+The CSV uses volts, amperes, ohms and seconds. `isolated_error_v` is populated for the unrefined strategy only. `target_v` and `residual_limit_a` show the common benchmark goal for comparison. Only the adaptive runs enforce it. `bound_v` uses each run's measured maximum residual. All runs used analytic HHL. The optional circuit check compares the 20 µs unrefined line runs with ideal Qiskit circuit simulations.
+
+### Compare HHL and VQLS
+
+![Load voltage and error relative to sparse LU](examples/line_energization.png)
+
+The [line example](examples/line_energization.py) also compares VQLS and fixed refinement. The table uses the maximum over **all nodes**. The plot shows only the load.
+
+| Solver | Modeled qubits | Maximum error | Work over 1,000 steps |
+|---|---:|---:|---|
+| Sparse LU | — | Reference | One factorization |
+| HHL, 5 clock qubits | 8 | 0.184 V | 1,000 logical calls |
+| HHL, 5 clock qubits, two corrections | 8 | 35.0 µV | 3,000 logical calls |
+| VQLS, seed 7 | 2 | 8.54 µV | 10.076 optimizer evaluations per step on average |
+
+With Qiskit 2.6.3 and the `{cx, u}` basis, one representative HHL circuit including dense state preparation had depth 2,263 and 1,593 CX gates. The VQLS ansatz alone had depth 7 and 3 CX gates. Optimization, observable measurements and readout would add work. The gate counts are for different portions of the two algorithms.
+
+## Power flow
+
+```python
+import qtransient as qt
+from qtransient import powerflow as pf
+from pypower.api import case118
+
+case = pf.from_ppc(case118(), "case118")
+lu = pf.ac_power_flow(case)
+hhl = qt.HHLSolver(clock_qubits=12, max_qubits=7)
+ac = pf.ac_power_flow(case, solver=hhl)
+dc = pf.dc_power_flow(case, solver=qt.HHLSolver(clock_qubits=12, max_qubits=7, refine_iters=4))
+print(ac.converged, ac.iterations, abs(ac.vm - lu.vm).max(), ac.losses_mw)
+print(dc.converged, dc.mismatch[-1])
+```
+
+Use `pf.load_matpower("case118.m")` for literal MATPOWER version 2 data. The parser never executes MATLAB. It rejects indexed writes and repeated assignments to the required fields. For scripts that calculate or convert values, use `pf.from_ppc` with evaluated data. Case files are not bundled.
+
+![IEEE 118-bus AC mismatch and DC angle error](examples/ieee118_power_flow.png)
+
+The AC method uses fast decoupled XB [12, 13], starting from the supplied voltages by default. The active and reactive subproblems have 117 and 64 unknowns, with condition numbers about 2,917 and 98.6 in this case. The classical outer iteration recalculates voltage-scaled mismatches after each update. Convergence indicates that those mismatches meet tolerance. Individual linear solves may be less accurate. Pass `solver_q=` to change the reactive solver, or `flat_start=True` to change initialization.
+
+With a tolerance of 1e-8, LU, 12-clock HHL and HHL with VQLS on the reactive subproblem all converged in eight iterations. Each reported 132.863 MW of losses. Maximum voltage magnitude differences from LU were 9.0e-12 pu for HHL and 8.9e-12 pu for the hybrid run. The example uses VQLS only on the better-conditioned reactive subproblem. The v0.2 experiments reported poor accuracy for VQLS on the 117-unknown active subproblem.
+
+DC solves once in angles relative to the first reference bus and restores that angle on output. `dc.mismatch[0]` holds the largest absolute active power imbalance at the non-reference buses in per unit. `dc.converged` requires this value to be strictly below `tol`. The tolerance alone does not trigger extra solves.
+
+| IEEE 118 DC solver | Max angle error vs LU | Max mismatch (pu) | Below 1e-8 |
+|---|---:|---:|---|
+| Sparse LU | 0° | 7.99e-15 | Yes |
+| HHL, 12 clock qubits | 0.168° | 7.46e-3 | No |
+| HHL, 3 corrections | 6.07e-7° | 1.46e-8 | No |
+| HHL, 4 corrections | 1.38e-8° | 2.75e-10 | Yes |
+
+## Numerical methods and resource accounting
+
+- **EMT.** Dommel's trapezoidal companion models [1] replace inductors and capacitors by conductances and history currents. Ideal source voltages are prescribed. The remaining nodal equation is `G_uu v_u = i_u − G_uk v_k`. The system starts de-energized, with sources sampled from the first step. A step at zero enters as a ramp over the first interval. The analytical tests account for the resulting half-step shift.
+- **Sparse LU.** SciPy factors the constant matrix once with `splu` [6]. The solver interface separates `prepare(A)` from `solve(b)`. A custom `LinearSolver` can use the same interface.
+- **Quantum simulations.** Both methods require a real symmetric positive definite matrix. The code pads to a power of two using the largest eigenvalue, normalizes the input and recovers the solution scale by least squares. The default system-register limit is five qubits, or 32 unknowns. Larger cases require explicit `max_qubits`. Dense spectral preprocessing limits practical size.
+- **HHL.** The default `mode="analytic"` computes the post-selected map from the eigensystem and finite-clock phase-estimation probabilities. For padded dimension N and m clock qubits the profile calculation costs O(N 2^m), in addition to the dense eigensystem. `mode="circuit"` builds a Qiskit circuit and simulates each basis input once, up to 14 total qubits. Both modes cache the map. The 20-qubit IEEE example uses the analytic model. Clock resolution relative to conditioning matters, and errors can vary nonmonotonically with clock size.
+- **VQLS.** The real-amplitude ansatz uses a normalized global cost [3], BFGS and warm starts by default. The exact-state cost threshold is `(tol / kappa)^2`. An optional `estimator=` can drive optimization from Qiskit EstimatorV2 expectation values. The final state and convergence check still use the ideal simulated ansatz. An invalid denominator or nonfinite estimate raises an error.
+
+`result.wall_time` includes setup. EMT reports `prepare_time_s`, `gain_time_s` and `solve_time_s` in `result.solver`. The remaining wall time includes assembly, history updates, residual checks and result handling. `quantum_calls` counts nonzero logical solver applications, including corrections. `statevector_simulations` counts basis evolutions used to construct an HHL map. `expected_postselection_attempts` sums the reciprocal of each success probability for one accepted sample per call under independent trials. It excludes reconstruction of the full solution vector. See [5, 9] for context on the cost of quantum linear solves.
+
+## Validation and limits
+
+The tests check analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The checked-in benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
+
+EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. Topology and time step are fixed. There are no nonlinear devices, switches, distributed lines, native three-phase elements or power-flow initialization. AC power flow does not enforce reactive limits or handle isolated islands. Quantum backends reject unsupported matrices.
+
+## Related work and next steps
+
+Zhou, Feng and Zhang used HHL with residual correction in [QEMTP, Eq. (11) and Fig. 8](https://par.nsf.gov/servlets/purl/10267290#page=2). Their [NISQ-QEMTP paper, Section III and Table III](https://par.nsf.gov/servlets/purl/10347664) describes a VQLS formulation and hardware experiments. Quantum power flow [15] and [Feng et al., Section 4.3](https://www.sciopen.com/article/10.23919/IEN.2023.0008) provide related power-flow studies. QuGrid [8] covers other quantum grid applications. ANDES [7] is a reference for classical dynamic simulation.
+
+Possible extensions include switches and converter models, Bergeron lines, power-flow initialization, Newton–Raphson power flow, measurement-aware VQLS, hardware experiments and phasor-domain dynamics. The [accuracy notes](docs/accuracy.md) describe what would need to change for variable topology.
+
+## Citing
+
+See [CITATION.cff](CITATION.cff) and cite the relevant algorithms.
+
+## References
+
+1. H. W. Dommel, "Digital Computer Solution of Electromagnetic Transients in Single- and Multiphase Networks," *IEEE Trans. Power Apparatus and Systems*, vol. PAS-88, no. 4, pp. 388-399, Apr. 1969.
+2. A. W. Harrow, A. Hassidim and S. Lloyd, "Quantum Algorithm for Linear Systems of Equations," *Phys. Rev. Lett.* 103, 150502 (2009). https://doi.org/10.1103/PhysRevLett.103.150502
+3. C. Bravo-Prieto, R. LaRose, M. Cerezo, Y. Subasi, L. Cincio and P. J. Coles, "Variational Quantum Linear Solver," *Quantum* 7, 1188 (2023). https://doi.org/10.22331/q-2023-11-22-1188
+4. Y. Zhou, F. Feng and P. Zhang, "Quantum Electromagnetic Transients Program," *IEEE Trans. Power Systems*, vol. 36, no. 4, pp. 3813-3816, Jul. 2021.
+5. S. Aaronson, "Read the fine print," *Nature Physics* 11, 291-293 (2015). https://doi.org/10.1038/nphys3272
+6. SciPy, `scipy.sparse.linalg.splu`. https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.splu.html
+7. H. Cui, F. Li and K. Tomsovic, "Hybrid Symbolic-Numeric Framework for Power System Modeling and Analysis," *IEEE Trans. Power Systems*, vol. 36, no. 2, pp. 1373-1384, Mar. 2021. https://doi.org/10.1109/TPWRS.2020.3017019
+8. QuGrid. https://pypi.org/project/qugrid/
+9. P. Pareek, A. Jayakumar, C. Coffrin and S. Misra, "Demystifying Quantum Power Flow: Unveiling the Limits of Practical Quantum Advantage," arXiv:2402.08617 (2024).
+10. Qiskit 0.40 API reference, `qiskit.algorithms.linear_solvers`. https://docs.quantum.ibm.com/api/qiskit/0.40/qiskit.algorithms.linear_solvers
+11. R. D. Zimmerman, C. E. Murillo-Sanchez and R. J. Thomas, "MATPOWER: Steady-State Operations, Planning, and Analysis Tools for Power Systems Research and Education," *IEEE Trans. Power Systems*, vol. 26, no. 1, pp. 12-19, Feb. 2011. https://doi.org/10.1109/TPWRS.2010.2051168
+12. B. Stott and O. Alsac, "Fast Decoupled Load Flow," *IEEE Trans. Power Apparatus and Systems*, vol. PAS-93, no. 3, pp. 859-869, May 1974. https://doi.org/10.1109/TPAS.1974.293985
+13. R. A. M. van Amerongen, "A general-purpose version of the fast decoupled load flow," *IEEE Trans. Power Systems*, vol. 4, no. 2, pp. 760-770, May 1989.
+14. PYPOWER, a Python port of MATPOWER. https://github.com/rwl/PYPOWER
+15. F. Feng, Y. Zhou and P. Zhang, "Quantum Power Flow," *IEEE Trans. Power Systems*, vol. 36, no. 4, pp. 3810-3812, Jul. 2021.
+
+## License
+
+[MIT](LICENSE).

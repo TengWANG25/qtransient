@@ -1,0 +1,29 @@
+name: Research or feature proposal
+description: Suggest a benchmark, model, solver or improvement to the user experience.
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What question or problem would this address?
+      description: Describe the intended user and one specific study or task.
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Proposed change
+      description: A small circuit, API example or sketch of the method is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: evaluation
+    attributes:
+      label: How could we check the result?
+      description: Suggest a test or baseline. Include units, tolerances and failure cases where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources and data permissions
+      description: Link any primary references or public cases. Mention licensing restrictions on data or code.

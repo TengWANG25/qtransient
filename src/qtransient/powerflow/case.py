@@ -1,0 +1,116 @@
+"""Power flow case data in MATPOWER format.
+
+Column layout follows the MATPOWER case format (version 2). Only the
+standard columns used by power flow are read; extra columns are kept.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+# bus columns
+BUS_I, BUS_TYPE, PD, QD, GS, BS, BUS_AREA, VM, VA, BASE_KV = range(10)
+PQ, PV, REF, NONE = 1, 2, 3, 4
+# gen columns
+GEN_BUS, PG, QG, QMAX, QMIN, VG, MBASE, GEN_STATUS, PMAX, PMIN = range(10)
+# branch columns
+F_BUS, T_BUS, BR_R, BR_X, BR_B, RATE_A, RATE_B, RATE_C, TAP, SHIFT, BR_STATUS = range(11)
+
+
+@dataclass
+class Case:
+    """A power flow case: MATPOWER-style ``bus``, ``gen`` and ``branch`` matrices."""
+
+    name: str
+    base_mva: float
+    bus: np.ndarray
+    gen: np.ndarray
+    branch: np.ndarray
+
+    def __post_init__(self) -> None:
+        self.bus = np.array(self.bus, dtype=float, ndmin=2)
+        self.gen = np.array(self.gen, dtype=float, ndmin=2)
+        self.branch = np.array(self.branch, dtype=float, ndmin=2)
+        if self.bus.shape[1] < 13 or self.gen.shape[1] < 10 or self.branch.shape[1] < 11:
+            raise ValueError("bus, gen and branch need at least 13, 10 and 11 columns (MATPOWER format)")
+        numbers = self.bus[:, BUS_I].astype(int)
+        if len(set(numbers)) != len(numbers):
+            raise ValueError("duplicate bus numbers")
+        known = set(numbers)
+        for label, ids in (("gen", self.gen[:, GEN_BUS]), ("branch", self.branch[:, [F_BUS, T_BUS]].ravel())):
+            missing = set(ids.astype(int)) - known
+            if missing:
+                raise ValueError(f"{label} data refers to unknown buses {sorted(missing)[:5]}")
+
+    @property
+    def n_bus(self) -> int:
+        return self.bus.shape[0]
+
+    def __repr__(self) -> str:
+        return (
+            f"Case({self.name!r}, buses={self.n_bus}, gens={self.gen.shape[0]}, "
+            f"branches={self.branch.shape[0]}, baseMVA={self.base_mva:g})"
+        )
+
+
+def from_ppc(ppc: dict, name: str = "case") -> Case:
+    """Build a :class:`Case` from a PYPOWER/MATPOWER-style dict (``baseMVA``, ``bus``, ``gen``, ``branch``)."""
+    return Case(name, float(ppc["baseMVA"]), ppc["bus"], ppc["gen"], ppc["branch"])
+
+
+def load_matpower(path: str | Path) -> Case:
+    """Read a MATPOWER case file (``.m``, format version 2).
+
+    Reads literal values of ``mpc.baseMVA``, ``mpc.bus``, ``mpc.gen`` and
+    ``mpc.branch`` as text. MATLAB code is never evaluated. For scripts
+    that calculate or modify the data, pass the evaluated data to
+    :func:`from_ppc` instead.
+    """
+    path = Path(path)
+    text = path.read_text(encoding="utf-8", errors="replace")
+    code = "\n".join(line.split("%", 1)[0] for line in text.splitlines())
+    code = re.sub(r"\.\.\.[ \t]*\n", " ", code)
+
+    version = re.search(r"mpc\.version\s*=\s*'(\d+)'", code)
+    if version and version.group(1) != "2":
+        raise ValueError(f"{path.name}: only MATPOWER case format version 2 is supported")
+
+    # Some cases (e.g. case33bw) convert kW or ohms after the literal
+    # matrices. Ignoring those writes would silently change the network.
+    writes = re.finditer(
+        r"\bmpc\s*\.\s*(baseMVA|bus|gen|branch)\b\s*(\([^;=]*\))?\s*=(?!=)", code
+    )
+    seen = set()
+    for write in writes:
+        field, index = write.groups()
+        if index is not None or field in seen:
+            raise ValueError(
+                f"{path.name}: unsupported MATLAB modification of mpc.{field}. "
+                "Pass the evaluated case data to from_ppc()."
+            )
+        seen.add(field)
+
+    base = re.search(r"mpc\.baseMVA\s*=\s*([-+0-9.eE]+)\s*;", code)
+    if not base:
+        raise ValueError(f"{path.name}: mpc.baseMVA not found")
+    func = re.search(r"function\s+\w+\s*=\s*(\w+)", code)
+
+    def matrix(field: str) -> np.ndarray:
+        m = re.search(rf"mpc\.{field}\s*=\s*\[(.*?)\]\s*;", code, re.S)
+        if not m:
+            raise ValueError(f"{path.name}: mpc.{field} not found")
+        rows = []
+        for row in re.split(r"[;\n]", m.group(1)):
+            values = row.replace(",", " ").split()
+            if values:
+                rows.append([float(v) for v in values])
+        if len({len(r) for r in rows}) != 1:
+            raise ValueError(f"{path.name}: rows of mpc.{field} have different lengths")
+        return np.array(rows)
+
+    name = func.group(1) if func else path.stem
+    return Case(name, float(base.group(1)), matrix("bus"), matrix("gen"), matrix("branch"))

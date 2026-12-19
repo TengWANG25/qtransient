@@ -1,0 +1,29 @@
+# Changes in 0.3.0
+
+## EMT
+
+- `voltage_gain` computes a finite-horizon gain from nodal current residuals to the voltage at one unknown node. The derivation and scope are in [the accuracy notes](docs/accuracy.md).
+- Pass `accuracy=VoltageTolerance(...)` to `simulate` for adaptive corrections. The default remains a single call per step unless the solver itself uses refinement.
+- `compare_histories` separates candidate solves along the LU trajectory from a simulation with the candidate's own feedback. The [benchmark](examples/emt_accuracy.py) checks two circuits, two line time steps and four HHL clock sizes.
+- `SimulationResult.residual_inf_a` gives the largest absolute nodal imbalance at each sample. For a zero right-hand side with nonzero imbalance, the relative residual is now infinite.
+- Wall time includes setup. Solver preparation, gain calculation and solve time are available separately. Timing comparisons with v0.2 should account for this change.
+
+## Power flow
+
+- DC convergence now checks the maximum non-reference active power mismatch in per unit. Check `result.converged` and `result.mismatch[0]` before using approximate DC results. The default tolerance is 1e-8.
+- DC solves use relative angles internally. Moving the angle origin preserves line flows. Approximate solutions may differ from v0.2 even with identical solver settings.
+- The MATPOWER text reader rejects indexed or duplicate assignments to the four required data fields. Use `from_ppc` for evaluated data.
+
+## Simulated solvers
+
+- HHL reports map construction, modeled width and the expected post-selection attempts for one accepted sample per logical call.
+- Estimator-driven VQLS checks the returned ideal state before reporting convergence. Nonfinite estimates and nonpositive denominators raise errors.
+- Quantum solvers check the system-register limit before converting a sparse matrix to dense form.
+
+## Documentation and reproducibility
+
+- Three [interactive tutorials](notebooks/README.md) cover line energization, voltage tolerance and IEEE 118-bus power flow.
+- The [documentation site](website/README.md) includes a waveform comparison and an explorer for all 36 benchmark runs.
+- The [contribution guide](CONTRIBUTING.md), [roadmap](ROADMAP.md) and [release instructions](docs/maintainers.md) describe how to participate and check a release.
+
+The project remains an alpha research package. No results in this release require quantum hardware.

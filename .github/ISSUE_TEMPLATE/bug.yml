@@ -1,0 +1,41 @@
+name: Bug or numerical discrepancy
+description: Report an unexpected waveform, mismatch, test failure or installation problem.
+body:
+  - type: markdown
+    attributes:
+      value: Please remove credentials, personal paths and confidential grid data from all examples.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - EMT or voltage bounds
+        - Power flow
+        - HHL or VQLS
+        - Installation or tests
+        - Documentation or notebooks
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Smallest example or steps to reproduce
+      description: Include the circuit or public case, time grid, solver settings and seed when applicable.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed results
+      description: For numerical problems, give the reference, units and tolerance. For errors, include the traceback.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Give the OS, Python and qtransient versions, plus NumPy, SciPy, Qiskit and PYPOWER versions when relevant.
+    validations:
+      required: true

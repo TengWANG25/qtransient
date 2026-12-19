@@ -1,0 +1,20 @@
+# Build the documentation
+
+Run these commands at the root of the qtransient source checkout, using Python 3.10 or later in a virtual environment.
+
+```sh
+python -m pip install -e .
+python tools/build_docs.py
+```
+
+Open `site-output/index.html` directly, or run `python -m http.server 8000 --bind 127.0.0.1 --directory site-output` and visit [the local preview](http://127.0.0.1:8000/). Use `--out PATH` on the build command to write to another dedicated directory. Starting with an empty output directory avoids serving stale files.
+
+The generator checks all 36 configurations in [the CSV](../benchmarks/emt_accuracy.csv), recomputes five line traces and verifies peaks and maximum errors. The chart shows the first 251 samples. The metrics cover all 1,001 samples from 0 through 20 ms. The two controls in the benchmark explorer select existing results. No simulations run in a visitor's browser.
+
+The build includes the source ZIP, three notebooks, data, derivation, license, citation, contribution guide and roadmap. Review the file list in [the builder](../tools/build_docs.py) when adding source directories or downloads. Test the extracted ZIP in a clean environment before a release.
+
+## GitHub Pages
+
+In the GitHub repository, open **Settings → Pages** and select **GitHub Actions** as the build source. On the default branch, choose **Actions → Publish documentation → Run workflow**. Inspect the deployment URL and test the downloads. Repeat after a documentation change. This manual workflow deploys the site independently of the [software release](../docs/maintainers.md).
+
+See [GitHub's custom workflow instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).

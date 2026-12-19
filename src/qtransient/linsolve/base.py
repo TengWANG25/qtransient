@@ -1,0 +1,119 @@
+"""Linear solver interface and the shared logic of the quantum solvers."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any
+
+import numpy as np
+
+from ._encoding import Encoding, encode_spd, pad, recover_norm
+
+
+class LinearSolver(ABC):
+    """Backend that solves ``A x = b`` for one fixed matrix and many right-hand sides.
+
+    :func:`qtransient.simulate` calls :meth:`prepare` once with the nodal
+    matrix and then :meth:`solve` once per time step plus any requested
+    adaptive corrections.
+    """
+
+    name = "base"
+
+    @abstractmethod
+    def prepare(self, A: Any) -> None:
+        """Set up for matrix ``A`` (dense array or scipy sparse matrix)."""
+
+    @abstractmethod
+    def solve(self, b: np.ndarray) -> np.ndarray:
+        """Return ``x`` with ``A x = b`` for the prepared matrix."""
+
+    def info(self) -> dict:
+        """Settings and statistics collected since the last :meth:`prepare`."""
+        return {"name": self.name}
+
+
+class QuantumLinearSolver(LinearSolver):
+    """Common steps of the quantum solvers.
+
+    The matrix is padded to ``2**n`` rows, scaled so its eigenvalues lie in
+    ``[1/kappa, 1]``, and encoded once. Each solve then
+
+    1. normalizes ``b`` into the state ``|b>``,
+    2. asks the subclass for the normalized solution state ``|x>``,
+    3. recovers the norm classically by least squares, ``alpha = argmin ||A (alpha x) - b||``,
+    4. optionally repeats steps 1 to 3 on the residual (iterative refinement).
+
+    Readout of ``|x>`` is ideal (exact amplitudes). The sampling cost of
+    reading out a full solution vector is not modelled.
+    """
+
+    def __init__(self, refine_iters: int = 0, refine_tol: float = 1e-12, max_qubits: int = 5) -> None:
+        if refine_iters < 0:
+            raise ValueError("refine_iters must be >= 0")
+        if not np.isfinite(float(refine_tol)) or float(refine_tol) < 0:
+            raise ValueError("refine_tol must be finite and nonnegative")
+        self.refine_iters = int(refine_iters)
+        self.refine_tol = float(refine_tol)
+        self.max_qubits = int(max_qubits)
+        self.encoding: Encoding | None = None
+        self._stats: dict[str, list] = {}
+
+    # hooks for subclasses ---------------------------------------------------
+    @abstractmethod
+    def _prepare_encoding(self) -> None:
+        """Build whatever the solver needs from ``self.encoding``."""
+
+    @abstractmethod
+    def _solve_state(self, bhat: np.ndarray) -> np.ndarray:
+        """Return the unit-norm solution state for the unit-norm ``bhat`` (padded)."""
+
+    def _reset_stats(self) -> None:
+        self._stats = {"calls": []}
+
+    # public API --------------------------------------------------------------
+    def prepare(self, A: Any) -> None:
+        self.encoding = encode_spd(A, self.max_qubits)
+        self._reset_stats()
+        self._prepare_encoding()
+
+    def _solve_padded(self, rhs: np.ndarray) -> np.ndarray:
+        nrm = np.linalg.norm(rhs)
+        if nrm == 0.0:
+            return np.zeros_like(rhs)
+        state = self._solve_state(rhs / nrm)
+        return recover_norm(self.encoding.matrix, state, rhs)
+
+    def solve(self, b: np.ndarray) -> np.ndarray:
+        if self.encoding is None:
+            raise RuntimeError("call prepare(A) before solve(b)")
+        enc = self.encoding
+        b = np.asarray(b, dtype=float).ravel()
+        if b.size != enc.n:
+            raise ValueError(f"b has {b.size} entries, matrix has {enc.n} rows")
+        bp = pad(b, enc.dim)
+        if not np.any(bp):
+            self._stats["calls"].append(0)
+            return np.zeros(enc.n)
+        x = self._solve_padded(bp)
+        calls = 1
+        for _ in range(self.refine_iters):
+            r = bp - enc.matrix @ x
+            if np.linalg.norm(r) <= self.refine_tol * np.linalg.norm(bp):
+                break
+            x = x + self._solve_padded(r)
+            calls += 1
+        self._stats["calls"].append(calls)
+        return x[: enc.n]
+
+    def info(self) -> dict:
+        out: dict[str, Any] = {"name": self.name, "refine_iters": self.refine_iters}
+        if self.encoding is not None:
+            out.update(
+                system_qubits=self.encoding.num_qubits,
+                matrix_size=self.encoding.n,
+                kappa=self.encoding.kappa,
+            )
+        calls = self._stats.get("calls", [])
+        out["quantum_calls"] = int(np.sum(calls)) if calls else 0
+        return out

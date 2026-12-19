@@ -1,0 +1,161 @@
+"""Circuit description (netlist) for EMT simulation."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Optional
+
+from .sources import Waveform, WaveformLike, as_waveform
+
+#: Node names that refer to the ground (reference) node.
+GROUND_NAMES = frozenset({"0", "gnd", "GND", "ground"})
+
+
+def is_ground(node: str) -> bool:
+    return node in GROUND_NAMES
+
+
+@dataclass(frozen=True)
+class Element:
+    """One circuit element.
+
+    ``kind`` is one of ``"R"``, ``"L"``, ``"C"``, ``"V"`` (voltage source)
+    and ``"I"`` (current source). For passive elements the positive current
+    direction is from ``n1`` to ``n2``.
+    """
+
+    name: str
+    kind: str
+    n1: str
+    n2: str
+    value: Optional[float] = None
+    waveform: Optional[Waveform] = None
+    r_series: Optional[float] = None
+
+
+def _check_positive(name: str, label: str, value: float) -> float:
+    value = float(value)
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"{name}: {label} must be a positive finite number, got {value!r}")
+    return value
+
+
+class Circuit:
+    """A lumped-element circuit built element by element.
+
+    Example
+    -------
+    >>> import qtransient as qt
+    >>> ckt = qt.Circuit("RC")
+    >>> ckt.add_voltage_source("Vs", "n1", "0", qt.step(1.0))
+    >>> ckt.add_resistor("R1", "n1", "n2", 10.0)
+    >>> ckt.add_capacitor("C1", "n2", "0", 1e-3)
+
+    Node ``"0"`` (also ``"gnd"``, ``"GND"`` or ``"ground"``) is the reference.
+    """
+
+    def __init__(self, name: str = "circuit") -> None:
+        self.name = name
+        self.elements: list[Element] = []
+        self._names: set[str] = set()
+
+    # ------------------------------------------------------------------ helpers
+    def _add(self, element: Element) -> "Circuit":
+        if not isinstance(element.name, str) or not element.name:
+            raise ValueError("element name must be a non-empty string")
+        if element.name in self._names:
+            raise ValueError(f"duplicate element name {element.name!r}")
+        for node in (element.n1, element.n2):
+            if not isinstance(node, str) or not node:
+                raise ValueError(f"{element.name}: node names must be non-empty strings")
+        if element.n1 == element.n2 or (is_ground(element.n1) and is_ground(element.n2)):
+            raise ValueError(f"{element.name}: both terminals are on the same node")
+        self._names.add(element.name)
+        self.elements.append(element)
+        return self
+
+    # ----------------------------------------------------------------- elements
+    def add_resistor(self, name: str, n1: str, n2: str, resistance: float) -> "Circuit":
+        """Resistor in ohms between ``n1`` and ``n2``."""
+        r = _check_positive(name, "resistance", resistance)
+        return self._add(Element(name, "R", n1, n2, value=r))
+
+    def add_inductor(self, name: str, n1: str, n2: str, inductance: float) -> "Circuit":
+        """Inductor in henries between ``n1`` and ``n2``."""
+        val = _check_positive(name, "inductance", inductance)
+        return self._add(Element(name, "L", n1, n2, value=val))
+
+    def add_capacitor(self, name: str, n1: str, n2: str, capacitance: float) -> "Circuit":
+        """Capacitor in farads between ``n1`` and ``n2``."""
+        val = _check_positive(name, "capacitance", capacitance)
+        return self._add(Element(name, "C", n1, n2, value=val))
+
+    def add_voltage_source(
+        self,
+        name: str,
+        pos: str,
+        neg: str,
+        waveform: WaveformLike,
+        r_series: Optional[float] = None,
+    ) -> "Circuit":
+        """Voltage source with ``v(pos) - v(neg) = waveform(t)``.
+
+        Without ``r_series`` the source is ideal and ``neg`` must be ground.
+        With ``r_series`` (ohms) the source is modelled by its Norton
+        equivalent and may sit between any two nodes.
+        """
+        wf = as_waveform(waveform)
+        if r_series is None:
+            if not is_ground(neg):
+                raise ValueError(
+                    f"{name}: an ideal voltage source must have its negative terminal on ground; "
+                    "pass r_series to place it between two non-ground nodes"
+                )
+            if is_ground(pos):
+                raise ValueError(f"{name}: positive terminal cannot be ground")
+            return self._add(Element(name, "V", pos, neg, waveform=wf))
+        r = _check_positive(name, "r_series", r_series)
+        return self._add(Element(name, "V", pos, neg, waveform=wf, r_series=r))
+
+    def add_current_source(self, name: str, pos: str, neg: str, waveform: WaveformLike) -> "Circuit":
+        """Current source. ``waveform(t)`` flows from ``pos`` through the source to ``neg``.
+
+        This is the SPICE convention, so a positive value injects current
+        into node ``neg``.
+        """
+        wf = as_waveform(waveform)
+        return self._add(Element(name, "I", pos, neg, waveform=wf))
+
+    # -------------------------------------------------------------------- views
+    @property
+    def nodes(self) -> list[str]:
+        """Non-ground node names in order of first appearance."""
+        seen: dict[str, None] = {}
+        for el in self.elements:
+            for node in (el.n1, el.n2):
+                if not is_ground(node):
+                    seen.setdefault(node, None)
+        return list(seen)
+
+    def element(self, name: str) -> Element:
+        for el in self.elements:
+            if el.name == name:
+                return el
+        raise KeyError(f"no element named {name!r}")
+
+    def summary(self) -> str:
+        lines = [f"Circuit {self.name!r}: {len(self.elements)} elements, {len(self.nodes)} nodes"]
+        units = {"R": "ohm", "L": "H", "C": "F"}
+        for el in self.elements:
+            if el.kind in units:
+                lines.append(f"  {el.kind} {el.name:<8} {el.n1} -> {el.n2}  {el.value:g} {units[el.kind]}")
+            elif el.kind == "V":
+                extra = f"  r_series={el.r_series:g} ohm" if el.r_series is not None else "  (ideal)"
+                lines.append(f"  V {el.name:<8} {el.n1} -> {el.n2}{extra}")
+            else:
+                lines.append(f"  I {el.name:<8} {el.n1} -> {el.n2}")
+        return "\n".join(lines)
+
+    def __repr__(self) -> str:
+        return f"Circuit(name={self.name!r}, elements={len(self.elements)}, nodes={len(self.nodes)})"

@@ -1,0 +1,365 @@
+"""EMT solver: Dommel's method with trapezoidal companion models.
+
+Every inductor and capacitor is replaced by a conductance in parallel with a
+history current source (Dommel, 1969). For a branch from node a to node c with
+branch voltage v = v_a - v_c and current i (a to c):
+
+* inductor L:  i(t) = G_L v(t) + I_h,  G_L = dt / (2 L),  I_h = i(t - dt) + G_L v(t - dt)
+* capacitor C: i(t) = G_C v(t) + I_h,  G_C = 2 C / dt,    I_h = -i(t - dt) - G_C v(t - dt)
+
+With a fixed time step the nodal conductance matrix G is constant. Nodes held
+by ideal voltage sources are known, so each step solves
+
+    G_uu v_u(t) = i_u(t) - G_uk v_k(t)
+
+for the unknown node voltages v_u. That linear solve is the only place the
+solver backend is used, so the same network can run with sparse LU, HHL or
+VQLS and the results can be compared step by step.
+"""
+
+from __future__ import annotations
+
+import time
+import warnings
+from dataclasses import dataclass
+
+import numpy as np
+import scipy.sparse as sp
+
+from .accuracy import VoltageReport, VoltageTolerance, _gain
+from .circuit import Circuit, is_ground
+from .linsolve import LinearSolver, get_solver
+from .result import SimulationResult
+
+
+@dataclass
+class _Network:
+    nodes: list[str]
+    known: np.ndarray
+    unknown: np.ndarray
+    ideal_v: list  # (name, node index, waveform)
+    br_names: list[str]
+    br_a: np.ndarray
+    br_c: np.ndarray
+    br_g: np.ndarray
+    is_l: np.ndarray
+    is_c: np.ndarray
+    isrc: list  # (name, pos index, neg index, waveform)
+    norton: list  # (name, pos index, neg index, waveform, r, branch index)
+    g_uu: sp.csr_matrix
+    g_uk: sp.csr_matrix
+
+
+def _compile(circuit: Circuit, dt: float) -> _Network:
+    if not circuit.elements:
+        raise ValueError("circuit has no elements")
+    nodes = circuit.nodes
+    n = len(nodes)
+    index = {name: i for i, name in enumerate(nodes)}
+
+    def idx(node: str) -> int:
+        return n if is_ground(node) else index[node]  # n is the ground slot
+
+    ideal_v, isrc, norton = [], [], []
+    br_names, br_a, br_c, br_g, kinds = [], [], [], [], []
+    for el in circuit.elements:
+        a, c = idx(el.n1), idx(el.n2)
+        if el.kind in ("R", "L", "C"):
+            g = {"R": 1.0 / el.value, "L": dt / (2.0 * el.value), "C": 2.0 * el.value / dt}[el.kind]
+            br_names.append(el.name)
+            br_a.append(a)
+            br_c.append(c)
+            br_g.append(g)
+            kinds.append(el.kind)
+        elif el.kind == "V" and el.r_series is None:
+            ideal_v.append((el.name, a, el.waveform))
+        elif el.kind == "V":
+            norton.append((el.name, a, c, el.waveform, el.r_series, len(br_names)))
+            br_names.append(f"{el.name}:r_series")
+            br_a.append(a)
+            br_c.append(c)
+            br_g.append(1.0 / el.r_series)
+            kinds.append("Vr")
+        elif el.kind == "I":
+            isrc.append((el.name, a, c, el.waveform))
+        else:  # pragma: no cover - Circuit only creates the kinds above
+            raise ValueError(f"unknown element kind {el.kind!r}")
+
+    known_nodes = [k for _, k, _ in ideal_v]
+    if len(set(known_nodes)) != len(known_nodes):
+        raise ValueError("a node is driven by more than one ideal voltage source")
+    fixed = set(known_nodes)
+    known = np.array(sorted(fixed), dtype=int)
+    unknown = np.array([i for i in range(n) if i not in fixed], dtype=int)
+    if unknown.size == 0:
+        raise ValueError("every node is fixed by a voltage source; there is nothing to solve")
+    # keep the source order for the known vector
+    ideal_v.sort(key=lambda item: item[1])
+
+    br_a = np.array(br_a, dtype=int)
+    br_c = np.array(br_c, dtype=int)
+    br_g = np.array(br_g, dtype=float)
+    kinds = np.array(kinds)
+
+    # Nodal conductance matrix, ground row/column dropped.
+    rows: list[int] = []
+    cols: list[int] = []
+    vals: list[float] = []
+    for a, c, g in zip(br_a, br_c, br_g):
+        if a < n:
+            rows.append(a)
+            cols.append(a)
+            vals.append(g)
+        if c < n:
+            rows.append(c)
+            cols.append(c)
+            vals.append(g)
+        if a < n and c < n:
+            rows += [a, c]
+            cols += [c, a]
+            vals += [-g, -g]
+    G = sp.csr_matrix((vals, (rows, cols)), shape=(n, n))
+
+    _check_floating(nodes, unknown, known, br_a, br_c, n)
+
+    return _Network(
+        nodes=nodes,
+        known=known,
+        unknown=unknown,
+        ideal_v=ideal_v,
+        br_names=br_names,
+        br_a=br_a,
+        br_c=br_c,
+        br_g=br_g,
+        is_l=kinds == "L",
+        is_c=kinds == "C",
+        isrc=isrc,
+        norton=norton,
+        g_uu=G[unknown][:, unknown].tocsr(),
+        g_uk=G[unknown][:, known].tocsr(),
+    )
+
+
+def _check_floating(nodes, unknown, known, br_a, br_c, n) -> None:
+    """Every unknown node needs a conductive path to ground or to a known node."""
+    parent = list(range(n + 1))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, c in zip(br_a, br_c):
+        parent[find(a)] = find(c)
+    anchors = {find(n)} | {find(k) for k in known}
+    floating = [nodes[u] for u in unknown if find(u) not in anchors]
+    if floating:
+        raise ValueError(
+            f"node(s) {floating} have no conductive path to ground or to a voltage-source node, "
+            "so the nodal matrix is singular"
+        )
+
+
+def _time_grid(dt, t_end):
+    dt, t_end = float(dt), float(t_end)
+    if not (np.isfinite(dt) and np.isfinite(t_end) and dt > 0 and t_end > 0):
+        raise ValueError("dt and t_end must be positive and finite")
+    n_steps = int(round(t_end / dt))
+    if n_steps < 1:
+        raise ValueError("t_end must be at least one time step")
+    return dt, n_steps
+
+
+def _solve_checked(lin, b):
+    # Keep the original RHS for independent residual checks.
+    x = np.asarray(lin.solve(b.copy()), dtype=float)
+    if x.shape != b.shape or not np.all(np.isfinite(x)):
+        raise ArithmeticError("solver returned invalid or nonfinite nodal voltages")
+    return x
+
+
+def simulate(
+    circuit: Circuit,
+    dt: float,
+    t_end: float,
+    solver: "str | LinearSolver" = "lu",
+    *,
+    accuracy: VoltageTolerance | None = None,
+) -> SimulationResult:
+    """Run an EMT simulation.
+
+    Parameters
+    ----------
+    circuit : Circuit
+        The network to simulate.
+    dt : float
+        Fixed time step in seconds.
+    t_end : float
+        End time in seconds; the number of steps is ``round(t_end / dt)``.
+    solver : str or LinearSolver
+        ``"lu"`` (sparse LU, the classical reference), ``"hhl"``, ``"vqls"``,
+        or a configured solver instance such as ``HHLSolver(clock_qubits=8)``.
+    accuracy : VoltageTolerance, optional
+        Derive an absolute nodal residual budget for one voltage using the
+        fixed network's impulse response. Apply corrections only where
+        needed. Leave the solver's own refine_iters at zero in this mode.
+
+    Notes
+    -----
+    The network starts de-energized: every node voltage and branch current
+    is zero at t = 0, and sources act from the first step on.
+    """
+    t_start = time.perf_counter()
+    dt, n_steps = _time_grid(dt, t_end)
+    net = _compile(circuit, dt)
+    lin = get_solver(solver)
+    gain_time = 0.0
+    if accuracy is not None:
+        if not isinstance(accuracy, VoltageTolerance):
+            raise TypeError("accuracy must be a VoltageTolerance")
+        if getattr(lin, "refine_iters", 0):
+            raise ValueError("set refine_iters=0 when using adaptive voltage accuracy")
+        t0 = time.perf_counter()
+        gain = _gain(net, dt, n_steps, accuracy.node)
+        limit = gain.residual_limit_a(accuracy.atol_v)
+        gain_time = time.perf_counter() - t0
+        refinements = np.zeros(n_steps + 1, dtype=int)
+    t0 = time.perf_counter()
+    lin.prepare(net.g_uu)
+    prepare_time = time.perf_counter() - t0
+
+    n = len(net.nodes)
+    n_br = len(net.br_names)
+    t = dt * np.arange(n_steps + 1)
+    volts = np.zeros((n_steps + 1, n))
+    i_br = np.zeros((n_steps + 1, n_br))
+    i_ideal = np.zeros((n_steps + 1, len(net.ideal_v)))
+    i_norton = np.zeros((n_steps + 1, len(net.norton)))
+    i_src = np.zeros((n_steps + 1, len(net.isrc)))
+    residual = np.zeros(n_steps + 1)
+    residual_inf = np.zeros(n_steps + 1)
+
+    v_ext = np.zeros(n + 1)  # last slot is ground
+    hist = np.zeros(n_br)
+    dynamic = net.is_l | net.is_c
+    solve_time = 0.0
+
+    for step in range(1, n_steps + 1):
+        tk = t[step]
+        inj = np.zeros(n + 1)  # independent injections (current and Norton sources)
+        for j, (_, pos, neg, wf) in enumerate(net.isrc):
+            val = wf(tk)
+            i_src[step, j] = val
+            inj[neg] += val
+            inj[pos] -= val
+        norton_val = np.zeros(len(net.norton))
+        for j, (_, pos, neg, wf, r, _) in enumerate(net.norton):
+            val = wf(tk) / r
+            norton_val[j] = val
+            inj[pos] += val
+            inj[neg] -= val
+
+        rhs = inj.copy()
+        np.add.at(rhs, net.br_a, -hist)
+        np.add.at(rhs, net.br_c, hist)
+
+        v_known = np.array([wf(tk) for _, _, wf in net.ideal_v], dtype=float)
+        b = rhs[net.unknown]
+        if v_known.size:
+            b = b - net.g_uk @ v_known
+
+        if not np.all(np.isfinite(b)) or not np.all(np.isfinite(v_known)):
+            raise ArithmeticError(f"nonfinite voltage or current input at step {step}")
+        t0 = time.perf_counter()
+        v_u = _solve_checked(lin, b)
+        solve_time += time.perf_counter() - t0
+
+        r = net.g_uu @ v_u - b
+        if accuracy is not None:
+            for _ in range(accuracy.max_refinements):
+                if np.max(np.abs(r)) <= limit:
+                    break
+                t0 = time.perf_counter()
+                candidate = v_u + _solve_checked(lin, -r)
+                solve_time += time.perf_counter() - t0
+                refinements[step] += 1
+                new_r = net.g_uu @ candidate - b
+                # A correction can rotate the residual, so compare the 2-norm
+                # for progress while always accepting a step within budget.
+                if np.max(np.abs(new_r)) > limit and np.linalg.norm(new_r) >= np.linalg.norm(r):
+                    break
+                v_u, r = candidate, new_r
+        residual_inf[step] = np.max(np.abs(r))
+        if not np.isfinite(residual_inf[step]):
+            raise ArithmeticError(f"nonfinite nodal residual at step {step}")
+        if accuracy is not None and residual_inf[step] > limit and accuracy.on_failure == "raise":
+            raise RuntimeError(f"step {step}: residual {residual_inf[step]:.6g} A exceeds "
+                               f"{limit:.6g} A for node {accuracy.node!r}")
+        nb = np.linalg.norm(b)
+        residual[step] = np.linalg.norm(r) / nb if nb else (np.inf if residual_inf[step] else 0.)
+
+        v_ext[net.unknown] = v_u
+        v_ext[net.known] = v_known
+        v_ext[n] = 0.0
+        vb = v_ext[net.br_a] - v_ext[net.br_c]
+        ib = net.br_g * vb + hist
+        hist = np.where(net.is_l, ib + net.br_g * vb, np.where(net.is_c, -ib - net.br_g * vb, 0.0))
+        hist[~dynamic] = 0.0
+
+        volts[step] = v_ext[:n]
+        i_br[step] = ib
+        for j, (*_, br) in enumerate(net.norton):
+            i_norton[step, j] = norton_val[j] - ib[br]
+        if net.ideal_v:
+            leaving = np.zeros(n + 1)
+            np.add.at(leaving, net.br_a, ib)
+            np.add.at(leaving, net.br_c, -ib)
+            for j, (_, k, _) in enumerate(net.ideal_v):
+                i_ideal[step, j] = leaving[k] - inj[k]
+
+    currents: dict[str, np.ndarray] = {}
+    series_branches = {br for *_, br in net.norton}
+    for j, name in enumerate(net.br_names):
+        if j not in series_branches:
+            currents[name] = i_br[:, j]
+    for j, (name, *_) in enumerate(net.ideal_v):
+        currents[name] = i_ideal[:, j]
+    for j, (name, *_) in enumerate(net.norton):
+        currents[name] = i_norton[:, j]
+    for j, (name, *_) in enumerate(net.isrc):
+        currents[name] = i_src[:, j]
+
+    info = lin.info()
+    info["solve_time_s"] = solve_time
+    info["prepare_time_s"] = prepare_time
+    info["gain_time_s"] = gain_time
+    report = None
+    if accuracy is not None:
+        missed = np.flatnonzero(residual_inf > limit)
+        report = VoltageReport(accuracy, gain, limit, gain.peak_ohm * float(residual_inf.max()),
+                               refinements, missed)
+        if not report.met:
+            warnings.warn(
+                f"voltage target at {accuracy.node!r} unconfirmed: {missed.size} of {n_steps} "
+                f"steps exceeded {limit:.6g} A. Check result.accuracy.unmet_steps.",
+                RuntimeWarning, stacklevel=2,
+            )
+    if info.get("not_converged", 0):
+        warnings.warn(
+            f"{info['name']}: {info['not_converged']} inner solves did not reach the "
+            "requested tolerance; check result.solver and result.residual",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    return SimulationResult(
+        t=t,
+        nodes=list(net.nodes),
+        voltages=volts,
+        currents=currents,
+        residual=residual,
+        residual_inf_a=residual_inf,
+        accuracy=report,
+        solver=info,
+        wall_time=time.perf_counter() - t_start,
+    )

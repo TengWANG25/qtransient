@@ -1,0 +1,28 @@
+"""Linear solver backends for the nodal solve at each time step."""
+
+from __future__ import annotations
+
+from .base import LinearSolver, QuantumLinearSolver
+from .classical import LUSolver
+from .hhl import HHLSolver
+from .vqls import VQLSSolver
+
+_REGISTRY = {"lu": LUSolver, "hhl": HHLSolver, "vqls": VQLSSolver}
+
+
+def get_solver(spec="lu", **kwargs) -> LinearSolver:
+    """Return a solver from a name (``"lu"``, ``"hhl"``, ``"vqls"``) or pass an instance through."""
+    if isinstance(spec, LinearSolver):
+        if kwargs:
+            raise TypeError("set options when you construct the solver instance")
+        return spec
+    try:
+        cls = _REGISTRY[str(spec).lower()]
+    except KeyError:
+        raise ValueError(
+            f"unknown solver {spec!r}; use one of {sorted(_REGISTRY)} or a LinearSolver instance"
+        ) from None
+    return cls(**kwargs)
+
+
+__all__ = ["LinearSolver", "QuantumLinearSolver", "LUSolver", "HHLSolver", "VQLSSolver", "get_solver"]

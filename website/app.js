@@ -1,0 +1,100 @@
+"use strict";
+const id = name => document.getElementById(name);
+const controls = document.querySelectorAll(".switch button");
+const cases = (name, clock) => DATA.rows.filter(row =>
+  row.case + Math.round(row.dt_s * 1e6) === name && row.clock_qubits === Number(clock));
+const fmt = n => n.toLocaleString("en-US");
+const mV = v => (v * 1000).toLocaleString("en-US", {maximumSignificantDigits: 4});
+
+function plot(clock) {
+  controls.forEach(button => button.setAttribute("aria-pressed", String(button.textContent === clock)));
+  const row = cases("line20", clock).find(r => r.method === "unrefined");
+  id("luPeak").textContent = row.lu_peak_v.toFixed(3) + " V";
+  id("hPeak").textContent = row.peak_v.toFixed(3) + " V";
+  id("hErr").textContent = mV(row.max_error_v) + " mV";
+
+  const svg = id("trace");
+  svg.replaceChildren();
+  function draw(tag, attrs, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    if (text !== undefined) node.textContent = text;
+    svg.append(node);
+  }
+  const x = t => 35 + 94 * t;
+  const y = v => 164 - 92 * v;
+  const label = {fill:"#bcd3dc","text-anchor":"end"};
+  for (let i = 0; i <= 4; i++) {
+    const v = i * .4;
+    draw("line",{x1:x(0), x2:x(5), y1:y(v), y2:y(v), stroke:"#385770"});
+    draw("text",{...label, x:27, y:y(v)+4}, v.toFixed(1));
+  }
+  for (let i = 0; i <= 5; i++) {
+    draw("line",{x1:x(i), x2:x(i), y1:y(-.16), y2:y(1.6), stroke:"#34516a"});
+    draw("text",{...label, x:x(i)+4, y:202}, i === 5 ? "5 ms" : i);
+  }
+  for (const name of ["lu", clock]) {
+    const points = DATA.traces[name].map((v, i) => x(i / 50).toFixed(2) + "," + y(v).toFixed(3));
+    draw("polyline", {points:points.join(" "), fill:"none", stroke:name === "lu" ? "#64e9d1" : "#ffc570",
+      "stroke-width":2.6, "stroke-linejoin":"round", "stroke-dasharray":name === "lu" ? "none" : "7 4"});
+  }
+}
+controls.forEach(button => button.addEventListener("click", () => plot(button.textContent)));
+plot("5");
+
+function compare() {
+  const rows = cases(id("case").value, id("clock").value);
+  const labels = {unrefined:"No correction", fixed_2:"Two corrections", adaptive:"Adaptive"};
+  const body = id("summary");
+  body.replaceChildren();
+  for (const [key, name] of Object.entries(labels)) {
+    const r = rows.find(row => row.method === key);
+    const tr = body.insertRow();
+    for (const value of [name, mV(r.max_error_v), mV(r.bound_v), fmt(r.logical_calls)]) {
+      tr.insertCell().textContent = value;
+    }
+  }
+  const adaptive = rows.find(row => row.method === "adaptive");
+  const fixed = rows.find(row => row.method === "fixed_2");
+  const delta = adaptive.logical_calls - fixed.logical_calls;
+  const fixedResult = fixed.max_error_v > fixed.target_v
+    ? "Two fixed corrections left a maximum error of " + mV(fixed.max_error_v) + " mV."
+    : fixed.bound_v > fixed.target_v
+      ? "Two fixed corrections also kept the observed error below 1 mV, though their bound exceeded the target."
+      : "Both strategies kept the error bound below 1 mV.";
+  id("insight").textContent = "Adaptive refinement met the 1 mV target using " +
+    fmt(Math.abs(delta)) + (delta < 0 ? " fewer" : " more") + (Math.abs(delta) === 1 ? " call" : " calls") +
+    " than two fixed corrections. " + fixedResult;
+}
+["case","clock"].forEach(name => id(name).addEventListener("change", compare));
+compare();
+
+document.querySelectorAll("pre").forEach(block => {
+  const code = block.querySelector("code");
+  const button = document.createElement("button");
+  button.textContent = "Copy";
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent = "Selected";
+    }
+    window.setTimeout(() => { button.textContent = "Copy"; }, 2200);
+  });
+  block.append(button);
+});
+const pages = Array.from(document.querySelectorAll("aside a"));
+function markSection() {
+  const visible = pages.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 160);
+  const current = window.scrollY + window.innerHeight >= document.body.offsetHeight - 3
+    ? pages[pages.length-1] : visible[visible.length-1] || pages[0];
+  pages.forEach(a => a === current ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current"));
+}
+window.addEventListener("scroll", markSection, {passive:true});
+markSection();

@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qtransient"
+version = "0.3.0"
+description = "EMT simulation of electric power circuits with classical and quantum (HHL, VQLS) linear solvers"
+readme = "PYPI.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Teng Wang" }]
+requires-python = ">=3.10"
+keywords = [
+    "power systems",
+    "electromagnetic transients",
+    "EMT",
+    "quantum computing",
+    "HHL",
+    "VQLS",
+    "qiskit",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "qiskit>=2.0",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.7"]
+test = ["pytest>=7", "pypower>=5.1"]
+dev = ["pytest>=7", "pypower>=5.1", "matplotlib>=3.7"]
+tutorial = ["matplotlib>=3.7", "pypower>=5.1", "jupyterlab>=4", "ipywidgets>=8", "ipykernel>=6"]
+
+[project.urls]
+Homepage = "https://github.com/TengWANG25/qtransient"
+Source = "https://github.com/TengWANG25/qtransient"
+Documentation = "https://github.com/TengWANG25/qtransient#readme"
+Changelog = "https://github.com/TengWANG25/qtransient/blob/v0.3.0/CHANGELOG.md"
+Issues = "https://github.com/TengWANG25/qtransient/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

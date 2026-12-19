@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use qtransient in your research, please cite it as below, and also cite the algorithm papers listed in the README."
+title: "qtransient: Electromagnetic transients and power flow with classical and simulated quantum linear solvers"
+type: software
+abstract: >-
+  Python research software for comparing sparse LU, simulated HHL and
+  variational quantum linear solvers in electromagnetic transient and
+  power flow studies. The software includes finite-horizon voltage error
+  analysis, adaptive refinement, examples and reproducible benchmarks.
+keywords:
+  - electromagnetic transients
+  - power systems
+  - quantum simulation
+  - numerical analysis
+  - power flow
+version: 0.3.0
+license: MIT
+repository-code: "https://github.com/TengWANG25/qtransient"
+authors:
+  - family-names: Wang
+    given-names: Teng

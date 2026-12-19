@@ -1,0 +1,10 @@
+include CITATION.cff CHANGELOG.md CONTRIBUTING.md ROADMAP.md README.md PYPI.md
+include .gitignore .github/pull_request_template.md
+recursive-include .github *.yml
+recursive-include notebooks *.ipynb *.md
+recursive-include website *.html *.js *.css *.md *.svg
+include tools/build_docs.py
+recursive-include docs *.md
+recursive-include benchmarks *.csv *.png
+recursive-include examples *.py *.png
+recursive-include tests *.py

@@ -1,0 +1,60 @@
+"""Source waveforms.
+
+A waveform is any callable ``f(t) -> float`` with ``t`` in seconds. The helpers
+below cover the common cases; a plain number is also accepted wherever a
+waveform is expected and is treated as a constant.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Callable, Union
+
+Waveform = Callable[[float], float]
+WaveformLike = Union[Waveform, float, int]
+
+
+def constant(value: float) -> Waveform:
+    """Constant (DC) waveform."""
+    value = float(value)
+
+    def f(t: float) -> float:
+        return value
+
+    return f
+
+
+def step(amplitude: float, t_on: float = 0.0) -> Waveform:
+    """Step of ``amplitude`` switched on at ``t_on`` (zero before ``t_on``)."""
+    amplitude = float(amplitude)
+    t_on = float(t_on)
+
+    def f(t: float) -> float:
+        return amplitude if t >= t_on else 0.0
+
+    return f
+
+
+def sine(amplitude: float, freq: float, phase_deg: float = 0.0) -> Waveform:
+    """Sinusoid ``amplitude * sin(2*pi*freq*t + phase)``.
+
+    ``amplitude`` is the peak value. ``phase_deg = 90`` gives a cosine, which
+    is the usual choice for energizing at the voltage peak.
+    """
+    amplitude = float(amplitude)
+    omega = 2.0 * math.pi * float(freq)
+    phase = math.radians(phase_deg)
+
+    def f(t: float) -> float:
+        return amplitude * math.sin(omega * t + phase)
+
+    return f
+
+
+def as_waveform(w: WaveformLike) -> Waveform:
+    """Return ``w`` as a callable waveform (numbers become constants)."""
+    if callable(w):
+        return w
+    if isinstance(w, (int, float)) and math.isfinite(w):
+        return constant(float(w))
+    raise TypeError(f"expected a callable waveform or a finite number, got {w!r}")
