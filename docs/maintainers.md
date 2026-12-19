@@ -1,6 +1,6 @@
-# Release candidate review
+# Preview review
 
-The 0.4.0rc1 branch is for review. Run the [new studies](../README.md#reproduce-the-benchmarks), check the notebook output, build the documentation and test both source and wheel before a release decision. The publishing workflow and the protected PyPI environment still target only the existing 0.3.0 tag. Do not move that tag to publish a newer version.
+The 0.5.0a1 preview builds on the 0.4.0rc1 draft. Review both changesets before integrating this branch into main. Run the [new studies](../README.md#reproduce-the-benchmarks), check the notebook output, build the documentation and test both source and wheel before a release decision. The publishing workflow and the protected PyPI environment still target only the existing 0.3.0 tag. Do not move that tag to publish a newer version.
 
 ## Original 0.3.0 release procedure
 

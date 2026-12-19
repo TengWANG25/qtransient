@@ -18,6 +18,8 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "examples")]
 
 import qtransient as qt
 from line_energization import build_circuit
+from fault_clearing import CLEAR, END, ON, continuous, feeder
+from qtransient.switching import simulate_switched
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
@@ -25,6 +27,11 @@ DOWNLOADS = (
     "benchmarks/scaling.csv",
     "benchmarks/validation.csv",
     "benchmarks/power_flow.csv",
+    "benchmarks/fault_clearing.csv",
+    "benchmarks/spice.csv",
+    "docs/spice.md",
+    "docs/switched_accuracy.md",
+    "notebooks/05_fault_clearing.ipynb",
     "docs/accuracy.md",
     "docs/benchmarking.md",
     "docs/validation.md",
@@ -131,6 +138,36 @@ def scaling_rows(rows):
     return result
 
 
+def fault_traces():
+    """Generate the three curves, checking them against the archived ngspice runs."""
+    circuit, events = feeder()
+    cases = {}
+    with (ROOT / "benchmarks/spice.csv").open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if row["case"] != "fault":
+                continue
+            dt = float(row["dt_s"])
+            key = round(dt * 1e6)
+            ref = simulate_switched(circuit, dt, END, events, align_events=True)
+            t, v = ref.t, ref.v("out")
+            _, exact = continuous(t)
+            peak = float(v[t > CLEAR].max())
+            observed = float(row["lu_vs_ngspice_v"])
+            difference = float(np.abs(v - exact).max())
+            # The difference in two maximum errors is at most the maximum
+            # discrepancy between their references (plus CSV rounding).
+            if (key in cases or len(t) - 1 != int(row["steps"])
+                    or abs(difference - observed) > float(row["ngspice_vs_continuous_v"]) + 1e-8
+                    or float(row["hhl_vs_lu_v"]) > float(row["hhl_solver_bound_v"])
+                    or float(row["hhl_solver_bound_v"]) > 1e-3):
+                raise ValueError(f"inconsistent fault data at {key} microseconds")
+            cases[key] = dict(samples=np.round(np.column_stack([1000 * t, v, exact]), 7).tolist(),
+                              peak=peak, spice=observed, solver=float(row["hhl_vs_lu_v"]))
+    if set(cases) != {20, 10, 5}:
+        raise ValueError("expected three fault time steps")
+    return dict(start=1000 * ON, stop=1000 * CLEAR, cases=cases)
+
+
 def source_files():
     paths = {path for pattern in SOURCE_PATTERNS for path in ROOT.glob(pattern)}
     for path in sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix()):
@@ -147,7 +184,7 @@ def build(out):
         raise ValueError("Choose a separate site output directory")
     rows = benchmark_rows()
     data = json.dumps({"rows": rows, "traces": line_traces(rows),
-                       "scaling": scaling_rows(rows)}, allow_nan=False)
+                       "scaling": scaling_rows(rows), "fault": fault_traces()}, allow_nan=False)
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
@@ -164,7 +201,7 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows and 5 traces")
+    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces and 3 fault grids")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Experimental grid-aligned resistance changes with backward Euler.
+"""Scheduled switching and resistance changes with backward Euler.
 
 The fixed-topology trapezoidal solver and its voltage bound are separate.
 See docs/switching.md for the integration convention and limitations.
@@ -15,13 +15,16 @@ from numbers import Integral
 from typing import Iterable
 
 import numpy as np
+from scipy.sparse.linalg import splu
 
+from .accuracy import SwitchedVoltageGain, VoltageReport, VoltageTolerance, _output_index
 from .circuit import Circuit
-from .emt import _compile, _solve_checked, _time_grid
+from .emt import _compile, _solve_step
 from .linsolve import LinearSolver, get_solver
 from .result import SimulationResult
 
-__all__ = ["ResistanceEvent", "simulate_switched", "synchronous_buck"]
+__all__ = ["ResistanceEvent", "SwitchEvent", "SwitchedVoltageGain", "simulate_switched",
+           "switched_voltage_gain", "synchronous_buck"]
 
 
 @dataclass(frozen=True)
@@ -41,83 +44,211 @@ class ResistanceEvent:
             raise ValueError("switch resistance and conductance must be positive and finite")
 
 
-def _boundary(t, dt):
+@dataclass(frozen=True)
+class SwitchEvent:
+    """Open or reclose an existing resistor after the sample at time_s.
+
+    False removes the conductance entirely. True restores the last finite
+    resistance, including any change made while the switch was open.
+    """
+
+    time_s: float
+    resistor: str
+    closed: bool
+
+    def __post_init__(self):
+        if not isinstance(self.resistor, str) or not self.resistor:
+            raise ValueError("resistor must be a nonempty element name")
+        if not math.isfinite(self.time_s) or self.time_s < 0:
+            raise ValueError("event time must be finite and nonnegative")
+        if not isinstance(self.closed, bool):
+            raise TypeError("closed must be a bool")
+
+
+def _coincident(a, b):
+    # Expressions such as .1 + .2 and .3 can describe the same physical edge.
+    return abs(a - b) <= 8 * max(math.ulp(a), math.ulp(b))
+
+
+def _grid_time(t, dt):
     index = round(t / dt)
-    # Allow ordinary floating-point roundoff from e.g. cycle * period.
-    if not math.isclose(index * dt, t, rel_tol=1e-12, abs_tol=dt * 1e-12):
-        raise ValueError(f"time {t:g} s is not on the simulation grid")
-    return index
+    # Preserve the original grid tolerance for cycle * period roundoff.
+    if math.isclose(index * dt, t, rel_tol=1e-12, abs_tol=dt * 1e-12):
+        return index * dt
+    return None
 
 
-def _schedule(circuit, events, dt, steps):
+def _schedule(circuit, events, dt, t_end, align_events):
+    dt, end = float(dt), float(t_end)
+    if not (math.isfinite(dt) and math.isfinite(end) and dt > 0 and end > 0):
+        raise ValueError("dt and t_end must be positive and finite")
+    if not isinstance(align_events, bool):
+        raise TypeError("align_events must be a bool")
+    snapped = _grid_time(end, dt)
+    if snapped is None and not align_events:
+        raise ValueError("t_end must be on the simulation grid")
+    if snapped == 0:
+        raise ValueError("t_end is too close to zero")
+    end = snapped if snapped is not None else end
+    regular = round(end / dt) if snapped is not None else math.floor(end / dt)
     resistors = {el.name for el in circuit.elements if el.kind == "R"}
-    changes = {0: {}}
+    changes = {0.: {}}
+    inserted = {end} if snapped is None else set()
+    pending = []
     for e in events:
-        if not isinstance(e, ResistanceEvent):
-            raise TypeError("events must contain ResistanceEvent instances")
+        if not isinstance(e, (ResistanceEvent, SwitchEvent)):
+            raise TypeError("expected a ResistanceEvent or SwitchEvent")
         if e.resistor not in resistors:
             raise ValueError(f"{e.resistor!r} must name an existing resistor")
-        k = _boundary(e.time_s, dt)
-        if k >= steps:
+        at = _grid_time(e.time_s, dt)
+        if at is None:
+            if not align_events:
+                raise ValueError(f"time {e.time_s:g} s is not on the simulation grid")
+            at = float(e.time_s)
+        if at >= end or _coincident(at, end):
             raise ValueError("events must occur before t_end")
-        group = changes.setdefault(k, {})
+        pending.append((at, e))
+
+    previous = 0.
+    for at, e in sorted(pending, key=lambda item: item[0]):
+        if _coincident(at, previous):
+            at = previous
+        elif _grid_time(at, dt) is None:
+            inserted.add(at)
+        previous = at
+        group = changes.setdefault(at, {})
         if e.resistor in group:
-            raise ValueError(f"duplicate event for {e.resistor!r} at step {k}")
-        group[e.resistor] = float(e.ohms)
-    return changes
+            raise ValueError(f"duplicate event for {e.resistor!r} at {at:g} s")
+        group[e.resistor] = e
+
+    t = dt * np.arange(regular + 1)
+    if inserted:
+        t = np.sort(np.concatenate((t, list(inserted))))
+    steps = len(t) - 1
+    updates = {int(t.searchsorted(at)): group for at, group in changes.items()}
+    # Isolate each shortened interval. Regular intervals keep the nominal
+    # width, avoiding a solver re-preparation for floating-point noise.
+    split = set()
+    for at in inserted:
+        i = int(t.searchsorted(at))
+        split.update([i - 1, i])
+    cuts = sorted(set(updates) | split | {i + 1 for i in split if i < steps} | {steps})
+    plan = [(i, j, t[i+1] - t[i] if i in split else dt, updates.get(i, {}))
+            for i, j in zip(cuts, cuts[1:])]
+    return t, plan
+
+
+def _segments(circuit, t, plan):
+    active = copy.copy(circuit)
+    opened = set()
+    for first, last, h, changes in plan:
+        values = {n: float(e.ohms) for n, e in changes.items() if isinstance(e, ResistanceEvent)}
+        switches = {n: e.closed for n, e in changes.items() if isinstance(e, SwitchEvent)}
+        for name, closed in switches.items():
+            if closed:
+                opened.discard(name)
+            else:
+                opened.add(name)
+        if values:
+            active.elements = [
+                replace(el, value=values[el.name]) if el.name in values else el
+                for el in active.elements
+            ]
+        # Trapezoidal stamps at twice the actual width give h/L and C/h.
+        try:
+            net = _compile(active, 2 * h, open_resistors=frozenset(opened))
+        except ValueError as exc:
+            raise ValueError(f"at t={t[first]:.12g} s: {exc}") from exc
+        if not np.isfinite(net.br_g).all() or not np.isfinite(net.g_uu.data).all():
+            raise ArithmeticError(f"nonfinite conductance at step {first}")
+        yield first, last, h, net, values, switches
+
+
+def _energy_gain(circuit, t, plan, node):
+    # See docs/switched_accuracy.md. Bound the norm of the energy state
+    # across all preceding intervals, including those before a switch.
+    gains = np.zeros_like(t)
+    accumulated = 0.
+    for first, last, h, net, _, _ in _segments(circuit, t, plan):
+        index = _output_index(net, node)
+        lu = splu(net.g_uu.tocsc())
+        selector = np.zeros(net.unknown.size)
+        selector[index] = 1.
+        z = np.zeros(len(net.nodes) + 1)
+        z[net.unknown] = lu.solve(selector, trans="T")
+        direct = np.linalg.norm(z, 1)
+        dynamic = net.is_l | net.is_c
+        drop = z[net.br_a[dynamic]] - z[net.br_c[dynamic]]
+        history_gain = np.sqrt(np.dot(net.br_g[dynamic], drop**2) / h)
+        increment = np.sqrt(h * np.sum(lu.solve(np.ones_like(selector))))
+        previous = accumulated + increment * np.arange(last - first)
+        gains[first + 1:last + 1] = direct + history_gain * previous
+        accumulated += increment * (last - first)
+    if not np.isfinite(gains).all() or np.any(gains[1:] <= 0):
+        raise ArithmeticError("switched voltage gain must be finite and positive")
+    gains.flags.writeable = False
+    return SwitchedVoltageGain(node, gains)
+
+
+def switched_voltage_gain(circuit: Circuit, dt: float, t_end: float,
+                          events: Iterable[ResistanceEvent | SwitchEvent], node: str, *,
+                          align_events: bool = False) -> SwitchedVoltageGain:
+    """Predict a conservative voltage gain without evaluating source waveforms."""
+    t, plan = _schedule(circuit, events, dt, t_end, align_events)
+    return _energy_gain(circuit, t, plan, node)
 
 
 def simulate_switched(
     circuit: Circuit,
     dt: float,
     t_end: float,
-    events: Iterable[ResistanceEvent],
+    events: Iterable[ResistanceEvent | SwitchEvent],
     solver: str | LinearSolver = "lu",
+    *,
+    align_events: bool = False,
+    accuracy: VoltageTolerance | None = None,
 ) -> SimulationResult:
-    """Run backward Euler with grid-aligned finite-resistance changes.
+    """Run backward Euler from zero energy with scheduled resistance or switch changes.
 
-    Start with zero energy. At a boundary k*dt the returned sample k uses
-    the previous resistance. Changes at the boundary govern integration
-    to sample k+1. Independent sources are evaluated at each step endpoint.
-    Events at zero set the first interval. The circuit is left unchanged.
-
-    A fresh preparation of the supplied solver is made per interval of
-    constant resistance. Inspect result.solver["segments"] for individual
-    statistics. This experimental integrator supplies no voltage bound.
+    A change after sample k governs the interval to sample k+1. Sources
+    use right endpoints. With align_events=True, off-grid events and the
+    final time are inserted without shifting the original sample times.
+    The circuit is left unchanged. Each segment prepares the given solver.
+    The optional bound concerns solver error on this exact integration grid.
     """
     started = time.perf_counter()
-    dt, steps = _time_grid(dt, t_end)
-    _boundary(float(t_end), dt)
-    changes = _schedule(circuit, events, dt, steps)
-    boundaries = sorted(changes) + [steps]
+    t, plan = _schedule(circuit, events, dt, t_end, align_events)
+    steps = len(t) - 1
     lin = get_solver(solver)
-    active = copy.copy(circuit)
+    limit = None
+    gain_time = 0.
+    if accuracy is not None:
+        if not isinstance(accuracy, VoltageTolerance):
+            raise TypeError("accuracy must be a VoltageTolerance")
+        if getattr(lin, "refine_iters", 0):
+            raise ValueError("set refine_iters=0 when using adaptive voltage accuracy")
+        start = time.perf_counter()
+        gain = _energy_gain(circuit, t, plan, accuracy.node)
+        limit = gain.residual_limit_a(accuracy.atol_v)
+        gain_time = time.perf_counter() - start
+        refinements = np.zeros(steps + 1, dtype=int)
     nodes = circuit.nodes
-    t = dt * np.arange(steps + 1)
     volts = np.zeros((steps + 1, len(nodes)))
     currents = {el.name: np.zeros(steps + 1) for el in circuit.elements}
     relative = np.zeros(steps + 1)
     imbalance = np.zeros(steps + 1)
     v = np.zeros(len(nodes) + 1)  # Last slot represents ground.
-    history = None
     segments = []
     prepare_time = solve_time = 0.0
 
-    for first, last in zip(boundaries, boundaries[1:]):
-        group = changes[first]
-        active.elements = [
-            replace(el, value=group[el.name]) if el.name in group else el
-            for el in active.elements
-        ]
-        # The existing trapezoidal stamps at 2*dt equal the backward Euler
-        # conductances dt/L and C/dt. The actual time grid remains dt.
-        net = _compile(active, 2 * dt)
-        if not np.isfinite(net.br_g).all() or not np.isfinite(net.g_uu.data).all():
-            raise ArithmeticError(f"nonfinite conductance at step {first}")
-        if history is None:
+    for first, last, h, net, values, switches in _segments(circuit, t, plan):
+        if first == 0:
             history = np.zeros(len(net.br_names))
-        # Only R values change. Branch order, C/dt and the stored L currents
-        # and capacitor voltages therefore survive each preparation unchanged.
+        else:
+            # Carry physical states, not the old capacitor history source.
+            # C/h changes when an event splits a nominal interval.
+            cap = net.is_c
+            history[cap] = -net.br_g[cap] * (v[net.br_a[cap]] - v[net.br_c[cap]])
         series = {idx for *_, idx in net.norton}
         passive = [(currents[name], j) for j, name in enumerate(net.br_names) if j not in series]
         start = time.perf_counter()
@@ -143,10 +274,10 @@ def simulate_switched(
             b = rhs[net.unknown] - net.g_uk @ v[net.known]
             if not (np.isfinite(inj).all() and np.isfinite(v).all() and np.isfinite(b).all()):
                 raise ArithmeticError(f"nonfinite source or history at step {k}")
-            start = time.perf_counter()
-            x = _solve_checked(lin, b)
-            solve_time += time.perf_counter() - start
-            residual = net.g_uu @ x - b
+            x, residual, extra, elapsed = _solve_step(lin, net.g_uu, b, k, accuracy, limit)
+            solve_time += elapsed
+            if accuracy is not None:
+                refinements[k] = extra
             imbalance[k] = np.max(np.abs(residual))
             norm = np.linalg.norm(b)
             relative[k] = np.linalg.norm(residual) / norm if norm else (np.inf if imbalance[k] else 0.0)
@@ -170,11 +301,13 @@ def simulate_switched(
                 for name, index, _ in net.ideal_v:
                     currents[name][k] = leaving[index]
 
-        segments.append(dict(start_s=t[first], end_s=t[last], changes_ohm=group,
+        segments.append(dict(start_s=t[first], end_s=t[last], step_s=h, changes_ohm=values,
+                             switches_closed=switches,
                              solver=copy.deepcopy(lin.info())))
 
     info = dict(name=segments[0]["solver"]["name"], method="backward_euler",
-                segments=segments, prepare_time_s=prepare_time, solve_time_s=solve_time)
+                segments=segments, prepare_time_s=prepare_time, solve_time_s=solve_time,
+                gain_time_s=gain_time)
     for key in ("solves", "quantum_calls", "expected_postselection_attempts",
                 "statevector_simulations", "evaluations_total", "not_converged"):
         if any(key in seg["solver"] for seg in segments):
@@ -182,7 +315,18 @@ def simulate_switched(
     if info.get("not_converged", 0):
         warnings.warn(f"{info['not_converged']} inner solves missed tolerance",
                       RuntimeWarning, stacklevel=2)
-    return SimulationResult(t=t, nodes=nodes, voltages=volts, currents=currents,
+    report = None
+    if accuracy is not None:
+        missed = np.flatnonzero(imbalance > limit)
+        bound = float(np.max(gain.step_ohm * np.maximum.accumulate(imbalance)))
+        report = VoltageReport(accuracy, gain, limit, bound, refinements, missed)
+        if not report.met:
+            warnings.warn(
+                f"voltage target at {accuracy.node!r} unconfirmed: {missed.size} of {steps} "
+                f"steps exceeded {limit:.6g} A. Check result.accuracy.unmet_steps.",
+                RuntimeWarning, stacklevel=2,
+            )
+    return SimulationResult(t=t, accuracy=report, nodes=nodes, voltages=volts, currents=currents,
                             residual=relative, residual_inf_a=imbalance, solver=info,
                             wall_time=time.perf_counter() - started)
 

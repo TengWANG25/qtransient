@@ -8,6 +8,7 @@ These notebooks run independently in a Python 3.10+ environment. Each contains a
 | [Adaptive voltage accuracy](02_accuracy.ipynb) | How much work does a capacitor voltage target require? | Allowed error and maximum corrections per step |
 | [IEEE 118-bus power flow](03_power_flow.ipynb) | Can apparently accurate angles still fail the power-balance check? | DC correction count and acceptance threshold |
 | [Scaling and independent validation](04_solver_study.ipynb) | Does a better-conditioned matrix always save calls? | Change the time step or clock sizes in the code |
+| [Fault clearing](05_fault_clearing.ipynb) | How does a shunt fault affect voltage recovery? | Compare clock sizes, scaling and the reference waveform |
 
 ## Launch
 
@@ -22,6 +23,6 @@ Choose the kernel from that environment. Select **Run All Cells** before changin
 
 ## Interpret the results
 
-The tutorials use analytic HHL with ideal readout. A logical solver call counts an application of the simulated map. The voltage bound covers errors introduced by the solver for one fixed network and time grid. The DC example deliberately includes a failed tolerance check so you can investigate how correction changes the result.
+The tutorials use analytic HHL with ideal readout. A logical solver call counts an application of the simulated map. The voltage bound covers errors introduced by the solver on the specified integration grid. The fault tutorial uses a [separate bound](../docs/switched_accuracy.md) that accounts for stored state across events. The DC example deliberately includes a failed tolerance check so you can investigate how correction changes the result.
 
 See the [accuracy derivation](../docs/accuracy.md), [benchmark data](../benchmarks/emt_accuracy.csv) and [package guide](../README.md) for details.

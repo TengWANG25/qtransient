@@ -48,7 +48,11 @@ h1{font-size:clamp(42px,4.45vw,64px);line-height:1.08;margin:20px 0 23px;letter-
 #trace{width:100%;display:block;margin:2px 0 10px;font-size:13px}
 .chart-bottom{border-top:1px solid #345167;justify-content:space-between;padding-top:10px}
 .chart-bottom strong{display:block;font-size:clamp(18px,1.6vw,24px);color:white;font-variant-numeric:tabular-nums;line-height:1.4;font-weight:600}
-#luPeak{color:var(--mint)}
+.fault-plot{margin:16px 0 20px}
+.fault-plot .legend{margin-top:0;flex-wrap:wrap}
+#faultTrace{width:100%;display:block;margin:12px 0 4px;font-size:13px}
+.fault-plot .chart-bottom{gap:10px;flex-wrap:wrap}
+#luPeak,#faultPeak{color:var(--mint)}
 #hPeak{color:var(--amber)}
 .note{font-size:13px;line-height:1.45;margin-top:12px}
 .body{display:grid;grid-template-columns:minmax(184px,21%) minmax(0,820px);gap:6%;padding:60px 0}

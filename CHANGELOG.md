@@ -1,3 +1,10 @@
+# 0.5.0a1 · Development preview
+
+- Open or reclose resistor branches exactly with `SwitchEvent`. Insert scheduled events between nominal samples with `align_events=True`. Strict grid checks remain the default.
+- Bound solver errors across switching boundaries and vary the correction count using `VoltageTolerance`. See [the derivation](docs/switched_accuracy.md).
+- Compare a 48 V fault with continuous state equations in [tutorial 5](notebooks/05_fault_clearing.ipynb). Explore the effect of time step in the offline documentation.
+- Check three circuits against [ngspice](docs/spice.md) on three grids. The external executable is optional.
+
 # 0.4.0rc1 · For review
 
 - Wrap a solver with `DiagonalScaling` and compare the original and scaled systems with `benchmark`. See [the paired study](docs/benchmarking.md).

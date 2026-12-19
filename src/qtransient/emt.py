@@ -50,7 +50,8 @@ class _Network:
     g_uk: sp.csr_matrix
 
 
-def _compile(circuit: Circuit, dt: float) -> _Network:
+def _compile(circuit: Circuit, dt: float, *,
+             open_resistors: frozenset[str] = frozenset()) -> _Network:
     if not circuit.elements:
         raise ValueError("circuit has no elements")
     nodes = circuit.nodes
@@ -65,7 +66,12 @@ def _compile(circuit: Circuit, dt: float) -> _Network:
     for el in circuit.elements:
         a, c = idx(el.n1), idx(el.n2)
         if el.kind in ("R", "L", "C"):
-            g = {"R": 1.0 / el.value, "L": dt / (2.0 * el.value), "C": 2.0 * el.value / dt}[el.kind]
+            if el.kind == "R":
+                g = 0.0 if el.name in open_resistors else 1.0 / el.value
+            elif el.kind == "L":
+                g = dt / (2.0 * el.value)
+            else:
+                g = 2.0 * el.value / dt
             br_names.append(el.name)
             br_a.append(a)
             br_c.append(c)
@@ -120,7 +126,9 @@ def _compile(circuit: Circuit, dt: float) -> _Network:
             vals += [-g, -g]
     G = sp.csr_matrix((vals, (rows, cols)), shape=(n, n))
 
-    _check_floating(nodes, unknown, known, br_a, br_c, n)
+    conducting = br_g > 0
+    _check_floating(nodes, unknown, known, br_a[conducting], br_c[conducting], n)
+    G.eliminate_zeros()
 
     return _Network(
         nodes=nodes,
@@ -179,6 +187,36 @@ def _solve_checked(lin, b):
     return x
 
 
+def _solve_step(lin, matrix, b, step, accuracy, limit):
+    """Apply the same residual check in original units for both integrators."""
+    start = time.perf_counter()
+    x = _solve_checked(lin, b)
+    elapsed = time.perf_counter() - start
+    r = matrix @ x - b
+    extra = 0
+    if accuracy is not None:
+        for _ in range(accuracy.max_refinements):
+            if np.max(np.abs(r)) <= limit:
+                break
+            start = time.perf_counter()
+            candidate = x + _solve_checked(lin, -r)
+            elapsed += time.perf_counter() - start
+            extra += 1
+            new_r = matrix @ candidate - b
+            # Accept any correction within budget. Otherwise require progress
+            # in 2-norm since a correction can rotate the residual.
+            if np.max(np.abs(new_r)) > limit and np.linalg.norm(new_r) >= np.linalg.norm(r):
+                break
+            x, r = candidate, new_r
+    imbalance = np.max(np.abs(r))
+    if not np.isfinite(imbalance):
+        raise ArithmeticError(f"nonfinite nodal residual at step {step}")
+    if accuracy is not None and imbalance > limit and accuracy.on_failure == "raise":
+        raise RuntimeError(f"step {step}: residual {imbalance:.6g} A exceeds "
+                           f"{limit:.6g} A for node {accuracy.node!r}")
+    return x, r, extra, elapsed
+
+
 def simulate(
     circuit: Circuit,
     dt: float,
@@ -215,6 +253,7 @@ def simulate(
     net = _compile(circuit, dt)
     lin = get_solver(solver)
     gain_time = 0.0
+    limit = None
     if accuracy is not None:
         if not isinstance(accuracy, VoltageTolerance):
             raise TypeError("accuracy must be a VoltageTolerance")
@@ -271,31 +310,11 @@ def simulate(
 
         if not np.all(np.isfinite(b)) or not np.all(np.isfinite(v_known)):
             raise ArithmeticError(f"nonfinite voltage or current input at step {step}")
-        t0 = time.perf_counter()
-        v_u = _solve_checked(lin, b)
-        solve_time += time.perf_counter() - t0
-
-        r = net.g_uu @ v_u - b
-        if accuracy is not None:
-            for _ in range(accuracy.max_refinements):
-                if np.max(np.abs(r)) <= limit:
-                    break
-                t0 = time.perf_counter()
-                candidate = v_u + _solve_checked(lin, -r)
-                solve_time += time.perf_counter() - t0
-                refinements[step] += 1
-                new_r = net.g_uu @ candidate - b
-                # A correction can rotate the residual, so compare the 2-norm
-                # for progress while always accepting a step within budget.
-                if np.max(np.abs(new_r)) > limit and np.linalg.norm(new_r) >= np.linalg.norm(r):
-                    break
-                v_u, r = candidate, new_r
+        v_u, r, extra, elapsed = _solve_step(lin, net.g_uu, b, step, accuracy, limit)
+        solve_time += elapsed
         residual_inf[step] = np.max(np.abs(r))
-        if not np.isfinite(residual_inf[step]):
-            raise ArithmeticError(f"nonfinite nodal residual at step {step}")
-        if accuracy is not None and residual_inf[step] > limit and accuracy.on_failure == "raise":
-            raise RuntimeError(f"step {step}: residual {residual_inf[step]:.6g} A exceeds "
-                               f"{limit:.6g} A for node {accuracy.node!r}")
+        if accuracy is not None:
+            refinements[step] = extra
         nb = np.linalg.norm(b)
         residual[step] = np.linalg.norm(r) / nb if nb else (np.inf if residual_inf[step] else 0.)
 

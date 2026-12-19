@@ -42,6 +42,56 @@ function plot(clock) {
 controls.forEach(button => button.addEventListener("click", () => plot(button.textContent)));
 plot("5");
 
+function plotFault() {
+  const study = DATA.fault;
+  const run = study.cases[id("faultStep").value];
+  const error = id("faultPlot").value === "error";
+  const svg = id("faultTrace");
+  svg.replaceChildren();
+  const label = error ? "Absolute error (V)" : "Load voltage (V)";
+  svg.setAttribute("aria-label", label + " over 20 ms with the fault from 8.01 to 12.01 ms");
+  id("faultUnits").textContent = label;
+  id("faultLU").textContent = error ? "LU vs continuous" : "Sparse LU";
+  id("faultExact").hidden = error;
+  id("faultPeak").textContent = run.peak.toFixed(3) + " V";
+  id("spiceDelta").textContent = run.spice.toFixed(3) + " V";
+  id("solverDelta").textContent = (run.solver * 1e6).toFixed(3) + " µV";
+  const max = error ? 1.6 : 80;
+  const x = t => 38 + 25.5 * t;
+  const y = v => 178 - 155 * v / max;
+  function draw(tag, attrs, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    if (text !== undefined) node.textContent = text;
+    svg.append(node);
+  }
+  draw("rect", {x:x(study.start), y:19, width:x(study.stop)-x(study.start), height:159, fill:"#633e37"});
+  const text = {fill:"#c7dce4", "text-anchor":"middle"};
+  draw("text",{...text, x:x(10), y:14, fill:"#ffc5a9"}, "Fault");
+  for (let k = 0; k <= 4; k++) {
+    const v = max*k/4;
+    draw("line",{x1:x(0), x2:x(20), y1:y(v), y2:y(v), stroke:"#3e5b70"});
+    draw("text",{...text,x:29,y:y(v)+4,"text-anchor":"end"}, v.toFixed(error ? 1 : 0));
+  }
+  for (let t = 0; t <= 20; t += 4) {
+    draw("text",{...text, x:x(t), y:200}, t === 20 ? "20 ms" : t);
+  }
+  for (const index of error ? [1] : [1,2]) {
+    const points = run.samples.map(s => {
+      const value = error ? Math.abs(s[1] - s[2]) : s[index];
+      return x(s[0]).toFixed(3) + "," + y(value).toFixed(3);
+    });
+    draw("polyline",{points:points.join(" "), fill:"none", stroke:index === 1 ? "#64e9d1" : "#ffc570",
+      "stroke-width":2.25,"stroke-linejoin":"round","stroke-dasharray":index === 1 ? "none" : "6 4"});
+  }
+  const largest = Math.max(...run.samples.map(s => Math.abs(s[1] - s[2])));
+  id("faultNote").textContent = "Across " + fmt(run.samples.length - 1) +
+    " intervals, the largest difference between LU and the continuous solution was " +
+    largest.toFixed(3) + " V. The 1 mV target applies only to the linear solver on this grid.";
+}
+["faultStep","faultPlot"].forEach(name => id(name).addEventListener("change", plotFault));
+plotFault();
+
 function compare() {
   const rows = cases(id("case").value, id("clock").value);
   const labels = {unrefined:"No correction", fixed_2:"Two corrections", adaptive:"Adaptive"};

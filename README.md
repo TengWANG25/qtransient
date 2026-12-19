@@ -7,10 +7,12 @@
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**0.4.0rc1 is a release candidate.** It adds diagonal preconditioning, a benchmark API and continuous-time validation of two EMT circuits. The stable GitHub release remains 0.3.0.
+**0.5.0a1 is a development preview.** It builds on the [0.4 draft](https://github.com/TengWANG25/qtransient/pull/1) with scheduled switching, a voltage error bound across events and checks against ngspice. The official release remains 0.3.0.
 
 | Research question | Start here |
 | --- | --- |
+| How much error comes from the solver during a fault? | [Fault-clearing notebook](notebooks/05_fault_clearing.ipynb) and [switched bound](docs/switched_accuracy.md) |
+| Does the waveform agree with another simulator? | [Nine ngspice comparisons](docs/spice.md) |
 | Can a smaller condition number increase HHL calls? | [72-run comparison](docs/benchmarking.md) and [worked notebook](notebooks/04_solver_study.ipynb) |
 | How close is a waveform to the continuous solution? | [Reference equations and six validation cases](docs/validation.md) |
 | How does a sparse Newton reference perform on 14 to 300 buses? | [AC and DC comparisons](docs/power_flow.md) |
@@ -21,7 +23,7 @@ The included studies run on classical computers. The main EMT and power flow sol
 
 ## Install
 
-Use Python 3.10 or later in a virtual environment. From this checkout or the unpacked release candidate ZIP, enter the directory containing `pyproject.toml` and run
+Use Python 3.10 or later in a virtual environment. From this checkout or the unpacked preview ZIP, enter the directory containing `pyproject.toml` and run
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -71,17 +73,56 @@ In the included 500-step RLC benchmark the adaptive simulation differs from LU b
 
 Without `accuracy=` the original interface is unchanged. For example, pass `solver=qt.HHLSolver(clock_qubits=8, refine_iters=2)` for up to two corrections per solve, or `solver=qt.VQLSSolver(seed=1)` for a reproducible initial parameter sequence. Set the solver's `refine_iters` to zero when using `VoltageTolerance`.
 
+## Apply and clear a fault
+
+A 48 V feeder supplies a 12 Ω load and 200 µF capacitor through 1 Ω and 1 mH.
+A 0.6 Ω shunt closes at 8.01 ms and opens at 12.01 ms. Both changes fall
+between nominal 20 µs samples. This example inserts the two boundaries
+and retains the original samples.
+
+```python
+import qtransient as qt
+from qtransient.switching import SwitchEvent, simulate_switched
+
+c = qt.Circuit("48 V feeder")
+c.add_voltage_source("Vs", "send", "0", 48, r_series=1)
+c.add_inductor("L", "send", "out", 1e-3)
+c.add_capacitor("C", "out", "0", 200e-6)
+c.add_resistor("load", "out", "0", 12)
+c.add_resistor("fault", "out", "0", 0.6)
+events = [SwitchEvent(0, "fault", False), SwitchEvent(8.01e-3, "fault", True),
+          SwitchEvent(12.01e-3, "fault", False)]
+ref = simulate_switched(c, 20e-6, .02, events, align_events=True)
+run = simulate_switched(c, 20e-6, .02, events, solver=qt.HHLSolver(6),
+                        align_events=True,
+                        accuracy=qt.VoltageTolerance("out", 1e-3, 8, "raise"))
+print(len(run.t) - 1, run.accuracy.met, run.max_error(ref, "out"))
+```
+
+The [five-run study](benchmarks/fault_clearing.csv) recorded a 77.724 V sampled
+peak after clearing with backward Euler and LU. For the six-clock unscaled
+case above the largest HHL–LU difference was 1.30 µV. The maximum difference
+between LU and ngspice was **1.560 V**. Reducing the nominal step to 5 µs
+reduced that difference to **0.407 V**. A solver tolerance alone cannot
+establish waveform accuracy. See the [comparison protocol](docs/spice.md)
+for the ngspice switch model, source conventions and numerical settings.
+
 ## Reproduce the benchmarks
 
-Run the release candidate studies in a separate output directory.
+Run the preview studies in a separate output directory.
 
 ```bash
 python examples/benchmark_solvers.py --check --out benchmark-run
 python examples/validate_emt.py --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
 python examples/switched_circuits.py
+python examples/fault_clearing.py --out benchmark-run
 python examples/measure_hhl.py
 ```
+
+With the optional ngspice console executable on your path, run
+`python examples/validate_spice.py --out benchmark-run` for the three
+independent circuit decks and all nine comparisons.
 
 In [12 adaptive pairs](benchmarks/scaling.csv), diagonal scaling reduced logical calls in seven and estimated post-selection attempts in all 12. Both methods satisfied the 1 mV solver bound in every pair. The [continuous reference](benchmarks/validation.csv) exposes separate time-grid and source initialization errors. For the 20 µs line with six HHL clock qubits, unscaled adaptive HHL differed from LU by 0.0338 mV, while LU differed from the continuous-time solution by 22.253 mV.
 
@@ -178,7 +219,7 @@ DC solves once in angles relative to the first reference bus and restores that a
 
 The tests check analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The checked-in benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
 
-EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver and voltage bound require fixed topology and time step. The separate backward-Euler switching experiment supports grid-aligned finite-resistance changes. Its three phases are uncoupled. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits or establish separate references for disconnected islands automatically. Quantum backends reject unsupported matrices.
+EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver requires fixed topology and time step. The separate backward Euler simulator supports scheduled opening, reclosing and resistance changes, with an energy-based voltage bound. Only existing resistors can switch. Its three phases are uncoupled. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits or establish separate references for disconnected islands automatically. Quantum backends reject unsupported matrices.
 
 ## Related work and next steps
 
