@@ -56,7 +56,7 @@ def continuous(t):
     return states[:, 0], states[:, 1]
 
 
-def study():
+def study(*, check_circuits=False):
     """Compare five trajectories at identical observation times."""
     circuit, events = feeder()
     lu = simulate_switched(circuit, DT, END, events, align_events=True)
@@ -84,30 +84,60 @@ def study():
             expected_attempts=run.solver.get("expected_postselection_attempts"),
         )
 
-    rows = [summarize(lu)]
+    def simulate_hhl(clock, scaling, mode):
+        solver = qt.HHLSolver(clock, mode=mode)
+        if scaling == "diagonal":
+            solver = qt.DiagonalScaling(solver)
+        return simulate_switched(circuit, DT, END, events, solver,
+                                 align_events=True, accuracy=goal)
+
+    rows, checks = [summarize(lu)], []
     for m in (5, 6):
         for scaling in ("none", "diagonal"):
-            solver = qt.HHLSolver(m, mode="analytic")
-            if scaling == "diagonal":
-                solver = qt.DiagonalScaling(solver)
-            run = simulate_switched(circuit, DT, END, events, solver,
-                                    align_events=True, accuracy=goal)
+            run = simulate_hhl(m, scaling, "analytic")
             rows.append(summarize(run, m, scaling))
-    return rows
+            if not check_circuits:
+                continue
+            other = simulate_hhl(m, scaling, "circuit")
+            difference_v = other.max_error(run, "out")
+            difference_a = float(np.max(np.abs(other.i("L") - run.i("L"))))
+            if not (difference_v < 1e-8 and difference_a < 1e-8
+                    and np.array_equal(other.accuracy.refinements, run.accuracy.refinements)
+                    and other.solver["quantum_calls"] == run.solver["quantum_calls"]):
+                raise ArithmeticError(f"circuit and analytic HHL disagree for {m} clocks, {scaling}")
+            checks.append(dict(
+                clock_qubits=m, scaling=scaling, dt_s=DT, steps=len(run.t) - 1,
+                max_voltage_difference_v=difference_v, max_current_difference_a=difference_a,
+                circuit_vs_lu_v=other.max_error(lu, "out"), bound_v=other.accuracy.error_bound_v,
+                logical_calls=other.solver["quantum_calls"],
+                statevectors=other.solver["statevector_simulations"],
+            ))
+    return rows, checks
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=Path("benchmark-run"))
-    args = parser.parse_args()
-    rows = study()
-    args.out.mkdir(exist_ok=True, parents=True)
-    path = args.out / "fault_clearing.csv"
+def write_csv(path, rows):
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
         for row in rows:
             writer.writerow({k: f"{v:.10g}" if isinstance(v, float) else v for k, v in row.items()})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=Path("benchmark-run"))
+    parser.add_argument("--check-circuits", action="store_true",
+                        help="compare each adaptive run with an ideal Qiskit statevector simulation")
+    args = parser.parse_args()
+    rows, checks = study(check_circuits=args.check_circuits)
+    args.out.mkdir(exist_ok=True, parents=True)
+    path = args.out / "fault_clearing.csv"
+    write_csv(path, rows)
+    if checks:
+        write_csv(args.out / "fault_circuit_check.csv", checks)
+        print(f"Checked {len(checks)} Qiskit runs. Largest circuit vs analytic differences "
+              f"{max(r['max_voltage_difference_v'] for r in checks):.4g} V and "
+              f"{max(r['max_current_difference_a'] for r in checks):.4g} A")
     print(f"LU sampled peak after clearing {rows[0]['peak_after_clear_v']:.4f} V, "
           f"maximum difference from continuous solution {rows[0]['vs_continuous_v']:.4f} V")
     print("HHL clock / scaling     vs LU (mV)    bound (mV)     calls    est. attempts")

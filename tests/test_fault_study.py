@@ -39,7 +39,8 @@ def test_off_grid_shunt_matches_continuous_feeder_with_step_refinement():
 def test_fault_table_reproduces_shipped_error_and_cost_comparisons():
     with (ROOT / "benchmarks" / "fault_clearing.csv").open(encoding="utf-8") as stream:
         saved = list(csv.DictReader(stream))
-    rows = example["study"]()
+    rows, checks = example["study"]()
+    assert checks == []
     assert len(rows) == len(saved) == 5
     assert rows[0]["solver"] == "lu"
     assert {(r["clock_qubits"], r["scaling"]) for r in rows[1:]} == {

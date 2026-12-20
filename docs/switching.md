@@ -35,6 +35,19 @@ and shows how scaling changes logical calls and estimated attempts.
 a sampled peak of 77.724 V after clearing at a sample time of 12.78 ms.
 This is a transient in the idealized model.
 
+### Check the quantum circuit implementation
+
+Run `python examples/fault_clearing.py --check-circuits --out benchmark-run`
+to compare the analytic HHL map with ideal Qiskit statevectors for both
+five and six clock qubits, with and without diagonal scaling. Each mode
+prepares a cached linear map for each segment. The script compares all
+1,003 samples, the correction counts at each step and the total logical
+calls. It requires absolute voltage and current differences below
+$10^{-8}$ V and $10^{-8}$ A, respectively. The optional
+`fault_circuit_check.csv` records the differences and number of statevector
+simulations. This is an implementation check under ideal readout. It
+excludes device noise and the sampling cost of reconstructing voltages.
+
 ### Scheduling rules
 
 - The default requires grid-aligned events and end time. Set `align_events=True` to split intervals at specified times and allow a partial final interval. Source discontinuities are not detected automatically.

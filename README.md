@@ -116,7 +116,7 @@ python examples/benchmark_solvers.py --check --out benchmark-run
 python examples/validate_emt.py --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
 python examples/switched_circuits.py
-python examples/fault_clearing.py --out benchmark-run
+python examples/fault_clearing.py --check-circuits --out benchmark-run
 python examples/measure_hhl.py
 ```
 
