@@ -71,8 +71,11 @@ The gain calculation below is specific to this implementation.
 
 Let $G$ be the reduced nodal conductance and $R=G^{-1}$. Let $D$ contain the
 oriented incidence columns of the dynamic branches on the unknown rows.
-The diagonal matrix $g$ contains the positive companion conductances and $S$
-has signs $+1$ for inductors and $-1$ for capacitors. At step $k$, write
+The symmetric matrix $g$ contains the companion conductances. It is
+diagonal for independent branches. A [group of coupled inductors](mutual.md)
+contributes a block $(\Delta t/2)L^{-1}$. The diagonal matrix $S$ has signs
+$+1$ for inductors and $-1$ for capacitors. Every coupled block acts on
+inductors alone, so $S$ and $g$ commute. At step $k$, write
 $r_k=G\hat v_k-\hat b_k$ for the residual of the approximate solve. Define
 $e_k$ as its voltage error and $h_k$ as the error in the branch history
 entering that step. Identical initial conditions give $h_1=0$.

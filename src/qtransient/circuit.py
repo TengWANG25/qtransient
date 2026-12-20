@@ -59,6 +59,7 @@ class Circuit:
         self.name = name
         self.elements: list[Element] = []
         self._names: set[str] = set()
+        self._mutual: dict[tuple[str, str], float] = {}
 
     # ------------------------------------------------------------------ helpers
     def _add(self, element: Element) -> "Circuit":
@@ -85,6 +86,29 @@ class Circuit:
         """Inductor in henries between ``n1`` and ``n2``."""
         val = _check_positive(name, "inductance", inductance)
         return self._add(Element(name, "L", n1, n2, value=val))
+
+    def add_mutual_inductance(self, first: str, second: str, mutual_h: float) -> "Circuit":
+        """Couple two existing inductors with signed mutual inductance in henries.
+
+        The first terminal of each winding is the dot reference. Positive
+        mutual inductance gives aiding flux for currents entering both dots.
+        The complete inductance matrix is checked at simulation or gain setup
+        so that the order of pair declarations does not matter.
+        """
+        if not all(isinstance(n, str) and n in self._names and self.element(n).kind == "L"
+                   for n in (first, second)):
+            raise ValueError("both names must refer to existing inductors")
+        if first == second:
+            raise ValueError("mutual inductance requires two distinct inductors")
+        pair = tuple(sorted((first, second)))
+        if pair in self._mutual:
+            raise ValueError(f"duplicate mutual inductance for {pair}")
+        m = float(mutual_h)
+        limit = math.sqrt(self.element(first).value) * math.sqrt(self.element(second).value)
+        if not math.isfinite(m) or abs(m) >= limit:
+            raise ValueError("mutual inductance must be finite with |M| < sqrt(L1 L2)")
+        self._mutual[pair] = m
+        return self
 
     def add_capacitor(self, name: str, n1: str, n2: str, capacitance: float) -> "Circuit":
         """Capacitor in farads between ``n1`` and ``n2``."""
@@ -155,6 +179,8 @@ class Circuit:
                 lines.append(f"  V {el.name:<8} {el.n1} -> {el.n2}{extra}")
             else:
                 lines.append(f"  I {el.name:<8} {el.n1} -> {el.n2}")
+        for (first, second), m in self._mutual.items():
+            lines.append(f"  M {first} <-> {second}  {m:g} H")
         return "\n".join(lines)
 
     def __repr__(self) -> str:

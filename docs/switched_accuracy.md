@@ -11,8 +11,9 @@ A separate [ngspice comparison](spice.md) checks time integration and modeling.
 
 Only passive resistor values and connections may change. Each connected
 component of the stamped circuit must have a path to ground or a prescribed
-voltage. Ideal voltage nodes are eliminated. Inductances and capacitances
-are positive, constant and uncoupled. Event times are prescribed in advance.
+voltage. Ideal voltage nodes are eliminated. The inductance matrix is constant, symmetric and positive definite.
+It may include [mutual terms](mutual.md). Capacitances are positive,
+constant and uncoupled. Event times are prescribed in advance.
 Both trajectories start from the same zero-energy state. The inequalities
 assume exact arithmetic for the residual, gains and history updates.
 Floating-point roundoff is outside this guarantee.
@@ -20,7 +21,7 @@ Floating-point roundoff is outside this guarantee.
 ## Step equations
 
 Write $A_L,A_C$ for the oriented branch incidence matrices restricted to
-unknown nodes, and $L,C$ for diagonal matrices of element values.
+unknown nodes, with $L$ the inductance matrix and $C$ the diagonal matrix of capacitances.
 Let $G_R$ include all conducting resistors and source series conductances.
 For an interval of width $h$, define
 
@@ -65,18 +66,22 @@ $e=G^{-1}r$ and
 $$
 \|s\|_2^2 = h e^T G_D e
 \le h r^T G^{-1}r
-\le h \mathbf{1}^T G^{-1}\mathbf{1}\,\|r\|_\infty^2.
+\le h \mathbf{1}^T |G^{-1}|\mathbf{1}\,\|r\|_\infty^2.
 $$
 
-To see the last inequality, a nonnegative injection cannot yield a
-negative minimum voltage. At such a minimum all outgoing branch currents
+The final inequality applies the triangle inequality entry by entry. The
+vertical bars denote entrywise absolute value. Magnetic coupling can give
+$G^{-1}$ negative entries, so dropping those bars can underestimate error.
+
+For **uncoupled** branches the absolute values can be omitted. In that
+case a nonnegative injection cannot yield a negative minimum voltage. At such a minimum all outgoing branch currents
 would be nonpositive. Current balance would force each neighbor to share
 the minimum, contradicting the path to a fixed zero-error node. Applying
 this argument to each basis injection shows that $G^{-1}$ has nonnegative
 entries.
 
 The triangle inequality now propagates the norm across the entire schedule.
-With $a_j=\sqrt{h_j\mathbf{1}^T G_j^{-1}\mathbf{1}}$ and
+With $a_j=\sqrt{h_j\mathbf{1}^T |G_j^{-1}|\mathbf{1}}$ and
 $\rho_k=\max_{1\le j\le k}\|r_j\|_\infty$,
 
 $$
@@ -103,8 +108,10 @@ $$
 
 `switched_voltage_gain` returns $g_k$ in ohms as `step_ohm` with a leading
 zero. Each constant-matrix segment needs a classical sparse LU factorization
-and two solves, one for $z$ and one for $G^{-1}\mathbf{1}$. It never needs
-the full inverse or a reference trajectory. This work adds to solver cost.
+and one solve for $z$. Without coupling, one additional solve gives
+$G^{-1}\mathbf{1}$. With mutual inductance and $n$ unknowns, $n$ additional
+solves yield columns of the inverse one at a time. The calculation sums
+their absolute entries as it goes. This work adds to solver cost.
 
 `simulate_switched` uses the uniform current limit
 $\mathrm{atol}_V/\max_k g_k$ and checks residuals in the original units

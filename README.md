@@ -7,10 +7,12 @@
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**0.5.0a1 is a development preview.** It builds on the [0.4 draft](https://github.com/TengWANG25/qtransient/pull/1) with scheduled switching, a voltage error bound across events and checks against ngspice. The official release remains 0.3.0.
+**0.6.0a1 is a development preview.** It builds on the [0.5 draft](https://github.com/TengWANG25/qtransient/pull/2) with mutually coupled windings, a three-phase PWM inverter and independent ngspice checks. The official release remains 0.3.0.
 
 | Research question | Start here |
 | --- | --- |
+| How do PWM and winding connections affect a three-phase load? | [Inverter guide](docs/inverter.md) and [worked notebook](notebooks/06_inverter.ipynb) |
+| How close are the three winding currents to ngspice? | [Independent inverter validation](docs/inverter_spice.md) and [benchmark data](benchmarks/inverter_spice.csv) |
 | How much error comes from the solver during a fault? | [Fault-clearing notebook](notebooks/05_fault_clearing.ipynb) and [switched bound](docs/switched_accuracy.md) |
 | Does the waveform agree with another simulator? | [Nine ngspice comparisons](docs/spice.md) |
 | Can a smaller condition number increase HHL calls? | [72-run comparison](docs/benchmarking.md) and [worked notebook](notebooks/04_solver_study.ipynb) |
@@ -73,6 +75,38 @@ In the included 500-step RLC benchmark the adaptive simulation differs from LU b
 
 Without `accuracy=` the original interface is unchanged. For example, pass `solver=qt.HHLSolver(clock_qubits=8, refine_iters=2)` for up to two corrections per solve, or `solver=qt.VQLSSolver(seed=1)` for a reproducible initial parameter sequence. Set the solver's `refine_iters` to zero when using `VoltageTolerance`.
 
+## Run a coupled three-phase inverter
+
+This 48 V bridge drives three RL windings in a delta. The example uses
+a 50 Hz reference, a 1 kHz carrier and two fundamental cycles. Each
+winding has 2 mH self inductance and +0.4 mH mutual inductance with each
+neighbor. Pass the gate schedule so each leg has one conducting device.
+
+```python
+import qtransient as qt
+from qtransient.inverter import three_phase_inverter, cycle_metrics
+from qtransient.switching import simulate_switched
+
+c, gates = three_phase_inverter()
+args = dict(dt=20e-6, t_end=.04, events=gates, align_events=True)
+lu = simulate_switched(c, **args)
+hhl = simulate_switched(c, **args, solver=qt.DiagonalScaling(qt.HHLSolver(6)),
+                        accuracy=qt.VoltageTolerance("a", 1e-3, 8, "raise"))
+print(cycle_metrics(lu.t, lu.i("Lab")))
+print(hhl.accuracy.met, hhl.max_error(lu, "a"))
+```
+
+The last cycle gives **3.847 A RMS** in AB with LU. All four scaled
+[HHL runs](benchmarks/inverter.csv) met the 1 mV pole-A solver bound.
+At eight clock qubits the unscaled bound missed the target despite a
+small measured error. At nine the unscaled error itself reached 15.7 mV.
+
+A [separate check](docs/inverter_spice.md) compares all three winding
+currents against ngspice and a closed-form solution. For the LU run the
+maximum current difference from ngspice fell from 104.3 mA to 27.1 mA
+when the nominal step decreased from 20 to 5 µs. See [the inverter
+guide](docs/inverter.md) for floating-wye loads and custom duty tables.
+
 ## Apply and clear a fault
 
 A 48 V feeder supplies a 12 Ω load and 200 µF capacitor through 1 Ω and 1 mH.
@@ -117,12 +151,15 @@ python examples/validate_emt.py --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
 python examples/switched_circuits.py
 python examples/fault_clearing.py --check-circuits --out benchmark-run
+python examples/inverter_study.py --check-circuits --out benchmark-run
 python examples/measure_hhl.py
 ```
 
 With the optional ngspice console executable on your path, run
 `python examples/validate_spice.py --out benchmark-run` for the three
-independent circuit decks and all nine comparisons.
+independent circuit decks and all nine comparisons. Run
+`python examples/validate_inverter.py --out benchmark-run` for a fourth
+deck and the inverter comparison on three grids.
 
 In [12 adaptive pairs](benchmarks/scaling.csv), diagonal scaling reduced logical calls in seven and estimated post-selection attempts in all 12. Both methods satisfied the 1 mV solver bound in every pair. The [continuous reference](benchmarks/validation.csv) exposes separate time-grid and source initialization errors. For the 20 µs line with six HHL clock qubits, unscaled adaptive HHL differed from LU by 0.0338 mV, while LU differed from the continuous-time solution by 22.253 mV.
 
@@ -219,7 +256,7 @@ DC solves once in angles relative to the first reference bus and restores that a
 
 The tests check analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The checked-in benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
 
-EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver requires fixed topology and time step. The separate backward Euler simulator supports scheduled opening, reclosing and resistance changes, with an energy-based voltage bound. Only existing resistors can switch. Its three phases are uncoupled. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits or establish separate references for disconnected islands automatically. Quantum backends reject unsupported matrices.
+EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver requires fixed topology and time step. The separate backward Euler simulator supports scheduled opening, reclosing and resistance changes, with an energy-based voltage bound. Only existing resistors can switch. The [inverter](docs/inverter.md) supports delta and floating-wye loads with linear [mutual inductance](docs/mutual.md). Its PWM is open loop with idealized complementary switches. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits or establish separate references for disconnected islands automatically. Quantum backends reject unsupported matrices.
 
 ## Related work and next steps
 

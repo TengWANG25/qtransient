@@ -137,10 +137,13 @@ def _gain(net: _Network, dt: float, n_steps: int, node: str) -> VoltageGain:
         inc_t = inc.T.tocsr()
         sign = np.where(net.is_l[dynamic], 1., -1.)
         twice_g = 2 * net.br_g[dynamic]
+        # The adjoint uses the same symmetric winding blocks as the solve.
+        coupled = None if net.br_matrix is None else 2 * net.br_matrix[dynamic][:, dynamic]
         z = -(inc_t @ y)
         for k in range(1, n_steps):
             w = sign * z
-            y = lu.solve(inc @ (twice_g * w), trans="T")
+            drive = twice_g * w if coupled is None else coupled @ w
+            y = lu.solve(inc @ drive, trans="T")
             lag[k] = np.linalg.norm(y, 1)
             z = w - inc_t @ y
     peak = np.sum(lag)

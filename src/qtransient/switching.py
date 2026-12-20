@@ -178,9 +178,23 @@ def _energy_gain(circuit, t, plan, node):
         z[net.unknown] = lu.solve(selector, trans="T")
         direct = np.linalg.norm(z, 1)
         dynamic = net.is_l | net.is_c
-        drop = z[net.br_a[dynamic]] - z[net.br_c[dynamic]]
-        history_gain = np.sqrt(np.dot(net.br_g[dynamic], drop**2) / h)
-        increment = np.sqrt(h * np.sum(lu.solve(np.ones_like(selector))))
+        if net.br_matrix is None:
+            drop = z[net.br_a[dynamic]] - z[net.br_c[dynamic]]
+            history_gain = np.sqrt(np.dot(net.br_g[dynamic], drop**2) / h)
+            inverse_sum = np.sum(lu.solve(np.ones_like(selector)))
+        else:
+            drop = z[net.br_a] - z[net.br_c]
+            drop[~dynamic] = 0.
+            history_gain = np.sqrt(np.dot(drop, net.conduct(drop)) / h)
+            # Coupling can make entries of the inverse negative. Bound the
+            # quadratic form with absolute entries, streaming one column.
+            inverse_sum = 0.
+            basis = np.zeros_like(selector)
+            for j in range(basis.size):
+                basis[j] = 1.
+                inverse_sum += np.linalg.norm(lu.solve(basis), 1)
+                basis[j] = 0.
+        increment = np.sqrt(h * inverse_sum)
         previous = accumulated + increment * np.arange(last - first)
         gains[first + 1:last + 1] = direct + history_gain * previous
         accumulated += increment * (last - first)
@@ -284,7 +298,7 @@ def simulate_switched(
             v[net.unknown] = x
             volts[k] = v[:-1]
             drop = v[net.br_a] - v[net.br_c]
-            current = net.br_g * drop + history
+            current = net.conduct(drop) + history
             if not (np.isfinite(current).all() and np.isfinite(imbalance[k])):
                 raise ArithmeticError(f"nonfinite branch current or residual at step {k}")
             history[net.is_l] = current[net.is_l]

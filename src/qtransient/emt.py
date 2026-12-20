@@ -7,6 +7,9 @@ branch voltage v = v_a - v_c and current i (a to c):
 * inductor L:  i(t) = G_L v(t) + I_h,  G_L = dt / (2 L),  I_h = i(t - dt) + G_L v(t - dt)
 * capacitor C: i(t) = G_C v(t) + I_h,  G_C = 2 C / dt,    I_h = -i(t - dt) - G_C v(t - dt)
 
+For coupled windings, G_L is the symmetric block (dt / 2) times
+the inverse of the group's inductance matrix.
+
 With a fixed time step the nodal conductance matrix G is constant. Nodes held
 by ideal voltage sources are known, so each step solves
 
@@ -25,6 +28,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.linalg import cho_factor, cho_solve
 
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
@@ -42,12 +46,64 @@ class _Network:
     br_a: np.ndarray
     br_c: np.ndarray
     br_g: np.ndarray
+    br_matrix: sp.csr_matrix | None  # full branch conductance if mutual terms exist
     is_l: np.ndarray
     is_c: np.ndarray
     isrc: list  # (name, pos index, neg index, waveform)
     norton: list  # (name, pos index, neg index, waveform, r, branch index)
     g_uu: sp.csr_matrix
     g_uk: sp.csr_matrix
+
+    def conduct(self, drop):
+        """Return the linear part of branch current, before history."""
+        return self.br_g * drop if self.br_matrix is None else self.br_matrix @ drop
+
+
+def _coupled_branches(circuit, dt, br_names, kinds, br_g):
+    """Invert only the connected groups of magnetically coupled coils."""
+    neighbors = {}
+    for (a, b), mutual in circuit._mutual.items():
+        if mutual:
+            neighbors.setdefault(a, {})[b] = mutual
+            neighbors.setdefault(b, {})[a] = mutual
+    if not neighbors:
+        return None
+
+    position = {br_names[i]: i for i in np.flatnonzero(kinds == "L")}
+    values = {el.name: el.value for el in circuit.elements if el.kind == "L"}
+    matrix = sp.diags(br_g, format="lil")
+    visited = set()
+    for start in neighbors:
+        if start in visited:
+            continue
+        group = set()
+        stack = [start]
+        while stack:
+            name = stack.pop()
+            if name not in group:
+                group.add(name)
+                stack.extend(neighbors[name])
+        visited.update(group)
+        names = sorted(group, key=position.get)
+        ix = {name: j for j, name in enumerate(names)}
+        # Normalize by self inductances before testing positive definiteness.
+        scale = np.sqrt([values[name] for name in names])
+        corr = np.eye(len(names))
+        for j, name in enumerate(names):
+            for other, mutual in neighbors[name].items():
+                k = ix[other]
+                corr[j, k] = mutual / (scale[j] * scale[k])
+        eigenvalues = np.linalg.eigvalsh(corr)
+        if eigenvalues[0] <= np.finfo(float).eps * len(names) * eigenvalues[-1]:
+            raise ValueError(f"inductance matrix for {names} must be positive definite "
+                             "and numerically nonsingular")
+        inv = cho_solve(cho_factor(corr), np.eye(len(names)))
+        block = (dt / 2) * ((inv + inv.T) / 2) / np.outer(scale, scale)
+        if not np.isfinite(block).all():
+            raise ArithmeticError(f"nonfinite mutual conductance for {names}")
+        indices = [position[name] for name in names]
+        matrix[np.ix_(indices, indices)] = block
+    return matrix.tocsr()
 
 
 def _compile(circuit: Circuit, dt: float, *,
@@ -108,23 +164,33 @@ def _compile(circuit: Circuit, dt: float, *,
     kinds = np.array(kinds)
 
     # Nodal conductance matrix, ground row/column dropped.
-    rows: list[int] = []
-    cols: list[int] = []
-    vals: list[float] = []
-    for a, c, g in zip(br_a, br_c, br_g):
-        if a < n:
-            rows.append(a)
-            cols.append(a)
-            vals.append(g)
-        if c < n:
-            rows.append(c)
-            cols.append(c)
-            vals.append(g)
-        if a < n and c < n:
-            rows += [a, c]
-            cols += [c, a]
-            vals += [-g, -g]
-    G = sp.csr_matrix((vals, (rows, cols)), shape=(n, n))
+    br_matrix = _coupled_branches(circuit, dt, br_names, kinds, br_g)
+    if br_matrix is None:
+        rows: list[int] = []
+        cols: list[int] = []
+        vals: list[float] = []
+        for a, c, g in zip(br_a, br_c, br_g):
+            if a < n:
+                rows.append(a)
+                cols.append(a)
+                vals.append(g)
+            if c < n:
+                rows.append(c)
+                cols.append(c)
+                vals.append(g)
+            if a < n and c < n:
+                rows += [a, c]
+                cols += [c, a]
+                vals += [-g, -g]
+        G = sp.csr_matrix((vals, (rows, cols)), shape=(n, n))
+    else:
+        br_g = br_matrix.diagonal()
+        j = np.arange(len(br_g))
+        ones = np.ones(len(j))
+        inc = sp.csr_matrix((np.r_[ones, -ones], (np.r_[br_a, br_c], np.r_[j, j])),
+                            shape=(n + 1, len(j)))[:n]
+        G = inc @ br_matrix @ inc.T
+        G = ((G + G.T) * 0.5).tocsr()
 
     conducting = br_g > 0
     _check_floating(nodes, unknown, known, br_a[conducting], br_c[conducting], n)
@@ -139,6 +205,7 @@ def _compile(circuit: Circuit, dt: float, *,
         br_a=br_a,
         br_c=br_c,
         br_g=br_g,
+        br_matrix=br_matrix,
         is_l=kinds == "L",
         is_c=kinds == "C",
         isrc=isrc,
@@ -322,8 +389,9 @@ def simulate(
         v_ext[net.known] = v_known
         v_ext[n] = 0.0
         vb = v_ext[net.br_a] - v_ext[net.br_c]
-        ib = net.br_g * vb + hist
-        hist = np.where(net.is_l, ib + net.br_g * vb, np.where(net.is_c, -ib - net.br_g * vb, 0.0))
+        conduct = net.conduct(vb)
+        ib = conduct + hist
+        hist = np.where(net.is_l, ib + conduct, np.where(net.is_c, -ib - conduct, 0.0))
         hist[~dynamic] = 0.0
 
         volts[step] = v_ext[:n]

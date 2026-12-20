@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore diagonal scaling and continuous-time validation in the qtransient 0.5.0a1 preview.">
+<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore coupled PWM inverters and independent ngspice validation in the qtransient 0.6.0a1 preview.">
 <title>qtransient · Power system simulation in Python</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script><script defer src="app.js"></script>
@@ -12,13 +12,13 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
 <nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#tutorials">Tutorials</a><a href="#benchmarks">Benchmarks</a><a href="#api">API</a><a href="#project">Project</a></nav>
-<a class="download" href="files/qtransient-0.5.0a1.zip" download>Get 0.5.0a1</a></div></header>
+<a class="download" href="files/qtransient-0.6.0a1.zip" download>Get 0.6.0a1</a></div></header>
 <main id="main">
 <section class="intro"><div class="wrap split">
 <div><div class="label">Python library &nbsp; / &nbsp; Alpha preview</div>
 <h1>Quantum solvers<br>for power systems</h1>
 <p class="lead">Compare simulated quantum linear solvers with sparse LU. See how a small error in one time step changes the voltage waveform that follows.</p>
-<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#benchmarks">Explore the data</a></div>
+<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#inverter">Explore the inverter</a></div>
 <p class="meta">Python 3.10+ &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; Runs on a CPU</p></div>
 <div class="scope"><div class="chart-top"><h2>Line energization</h2><div class="switch" aria-label="HHL clock qubits" role="group">
 <span>Clock qubits</span><button aria-pressed="true">5</button><button aria-pressed="false">6</button><button aria-pressed="false">7</button><button aria-pressed="false">8</button></div></div>
@@ -28,11 +28,11 @@
 <p class="note">First 5 ms shown. Peaks and error cover 20 ms with 20 µs steps, ideal HHL and no refinement.</p></div>
 </div></section>
 <div class="wrap body">
-<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
+<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
 <div class="article">
 <section id="start">
 <div class="label">Getting started</div><h2>Run a series RLC circuit</h2>
-<p>Extract the <a href="files/qtransient-0.5.0a1.zip" download>preview ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
+<p>Extract the <a href="files/qtransient-0.6.0a1.zip" download>preview ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
 <pre><code>python -m pip install -e ".[dev]"
 python -m pytest -q</code></pre>
 <h3>Compare the capacitor voltage</h3>
@@ -56,7 +56,7 @@ print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 </section>
 <section id="tutorials">
 <div class="label">JupyterLab</div><h2>Experiment with the solvers</h2>
-<p>All five notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
+<p>All six notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
 <pre><code>python -m pip install -e ".[tutorial]"
 python -m jupyterlab notebooks</code></pre>
 <div class="rows">
@@ -65,7 +65,25 @@ python -m jupyterlab notebooks</code></pre>
 <a href="files/03_power_flow.ipynb" download><strong>Power flow</strong><span>Inspect the bus angles and the power mismatch behind a convergence flag.</span><em>Download .ipynb</em></a>
 <a href="files/04_solver_study.ipynb" download><strong>Scaling and validation</strong><span>Compare HHL call counts and the continuous-time voltage reference.</span><em>Download .ipynb</em></a>
 <a href="files/05_fault_clearing.ipynb" download><strong>Fault clearing</strong><span>Check a feeder transient against a piecewise continuous solution.</span><em>Download .ipynb</em></a>
+<a href="files/06_inverter.ipynb" download><strong>Three-phase PWM</strong><span>Trace an unbalanced delta load through three coupled windings.</span><em>Download .ipynb</em></a>
 </div></section>
+<section id="inverter">
+<div class="label">Three-phase PWM &nbsp; / &nbsp; Delta load</div>
+<h2>What changes when one winding draws more current?</h2>
+<p>A 48 V bridge drives three magnetically coupled windings. Change the resistance of AB from 6 Ω to 3 Ω, then compare the winding currents with the currents in the supply lines. BC and CA stay at 6 Ω.</p>
+<div class="filters">
+<label>AB resistance<select id="invLoad"><option value="6">6 Ω · Balanced</option><option value="3">3 Ω · Unbalanced</option></select></label>
+<label>Current traces<select id="invView"><option value="0">Windings</option><option value="3">Supply lines</option></select></label>
+</div>
+<div class="scope inverter-plot">
+<div class="legend"><span>Current (A)</span><span id="legA" class="lu"></span><span id="legB" class="hhl"></span><span id="legC" class="coil-c"></span></div>
+<svg id="inverterTrace" role="img" aria-label="Three currents during the last cycle" viewBox="0 0 570 237"></svg>
+<div class="chart-bottom" id="invRms" aria-live="polite"></div>
+</div>
+<p id="invSummary" class="result" aria-live="polite"></p>
+<p>These sparse LU runs use a 50 Hz reference, a 1 kHz carrier and a 20 µs nominal step. The plot shows the second cycle. RMS values weight each interval by its duration, including the extra samples at gate changes.</p>
+<p><a href="files/06_inverter.ipynb" download>Notebook 6</a> &nbsp; · &nbsp; <a href="files/inverter.md" download>Model and controls</a> &nbsp; · &nbsp; <a href="files/inverter.csv" download>Eight HHL runs</a> &nbsp; · &nbsp; <a href="files/inverter_spice.md" download>ngspice protocol</a> &nbsp; · &nbsp; <a href="files/inverter_spice.csv" download>Current errors</a></p>
+</section>
 <section id="fault">
 <div class="label">Switched circuits &nbsp; / &nbsp; 48 V feeder</div>
 <h2>How high does the voltage rise after clearing?</h2>
@@ -109,6 +127,7 @@ python -m jupyterlab notebooks</code></pre>
 python examples/benchmark_solvers.py --check --out benchmark-run
 python examples/validate_emt.py --out benchmark-run
 python examples/fault_clearing.py --check-circuits --out benchmark-run
+python examples/inverter_study.py --check-circuits --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
 python examples/line_energization.py
 python examples/ieee118_power_flow.py</code></pre>
@@ -118,6 +137,8 @@ python examples/ieee118_power_flow.py</code></pre>
 <div class="label">Python reference</div><h2>Core functions</h2>
 <p>Import the package as <code>qt</code>. Voltages are in volts, currents in amperes and time in seconds unless shown otherwise.</p>
 <details open><summary>qt.Circuit(name)</summary><p>Build a fixed linear network with <code>add_resistor</code>, <code>add_inductor</code>, <code>add_capacitor</code>, <code>add_voltage_source</code> and <code>add_current_source</code>. Each takes a name, two nodes and a value or waveform. Use <code>"0"</code> for ground. Ideal voltage sources require a grounded negative terminal.</p></details>
+<details><summary>qt.inverter.three_phase_inverter</summary><p>Returns the bridge circuit and its complementary gate events. Use <code>connection="delta"</code> or <code>connection="wye"</code>. Pass the gates to <code>simulate_switched</code> with <code>align_events=True</code>. Supply a custom duty table with <code>qt.inverter.pwm_events</code>.</p></details>
+<details><summary>qt.Circuit.add_mutual_inductance</summary><p>Provide two inductor names and their signed mutual inductance in henries. The first terminal of each winding is its dot reference. The group must have a positive-definite inductance matrix. See the <a href="files/mutual.md" download>coupled-coil derivation</a>.</p></details>
 <details><summary>qtransient.switching.simulate_switched</summary><p>Pass a circuit, nominal step, end time and list of events. A <code>SwitchEvent(time_s, resistor, closed)</code> disconnects or restores a resistor after the boundary sample. Set <code>align_events=True</code> to split intervals at those times and <code>accuracy=goal</code> to track a voltage tolerance across events. See the <a href="files/switching.md" download>switching guide</a>.</p></details>
 <details><summary>qt.simulate(circuit, dt, t_end, solver="lu", *, accuracy=None)</summary><p>Returns a <code>SimulationResult</code>. Read <code>t</code>, <code>v(node)</code>, <code>i(element)</code>, <code>residual_inf_a</code> and <code>solver</code>. The default is sparse LU. The network starts de-energized and takes <code>round(t_end / dt)</code> steps.</p></details>
 <details><summary>qt.HHLSolver and qt.VQLSSolver</summary><p>Both require a real symmetric positive definite matrix. HHL uses an analytic map by default. Set <code>mode="circuit"</code> for ideal Qiskit simulations up to 14 total qubits. VQLS optimizes a real-amplitude state. Set <code>seed</code> for repeatable starts. All final vector readout is ideal.</p></details>
@@ -142,5 +163,5 @@ report.to_json("results.json")</code></pre>
 <p>qtransient is MIT-licensed research software by Teng Wang. Cite the software version and the algorithms you use. The source archive contains the test suite, contribution guide and development roadmap.</p>
 <p class="links"><a href="files/CITATION.cff" download>Citation file</a><a href="files/CONTRIBUTING.md" download>Contributing</a><a href="files/ROADMAP.md" download>Roadmap</a><a href="files/LICENSE.txt" download>MIT license</a></p>
 </section></div></div>
-</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.5.0a1 &nbsp; / &nbsp; Alpha preview</span><a href="#main">Back to top</a></div></footer>
+</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.6.0a1 &nbsp; / &nbsp; Alpha preview</span><a href="#main">Back to top</a></div></footer>
 </body></html>
