@@ -9,7 +9,9 @@ from typing import Optional
 
 import numpy as np
 
-from ..linsolve import LinearSolver, get_solver
+from ..linsolve import (
+    DiagonalScaling, DilationSolver, LinearSolver, LUSolver, SchurSolver, get_solver,
+)
 from .case import BUS_I, BUS_TYPE, GEN_BUS, GEN_STATUS, GS, NONE, VA, VG, VM, Case
 from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
 
@@ -63,7 +65,7 @@ def _validate_tol(tol: float) -> None:
 def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult:
     """DC power flow: solve ``B theta = P`` for the non-reference bus angles.
 
-    ``solver`` is a name (``"lu"``, ``"hhl"``, ``"vqls"``) or a solver
+    ``solver`` is a name (``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"vqls"``) or a solver
     instance. The solve uses angles relative to the first reference bus,
     preserving any differences between prescribed reference angles.
     ``converged`` is true if the maximum absolute non-reference active power
@@ -101,6 +103,18 @@ def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult
         mismatch=np.array([mismatch]),
         wall_time=time.perf_counter() - t0,
     )
+
+
+def _independent_solver(solver):
+    """Clone the configuration for B-double-prime without copying SuperLU."""
+    if type(solver) is LUSolver:
+        return LUSolver()
+    if type(solver) in (DiagonalScaling, SchurSolver, DilationSolver):
+        # prepare() replaces the wrapper's matrix-dependent state.
+        clone = copy.copy(solver)
+        clone.solver = _independent_solver(solver.solver)
+        return clone
+    return copy.deepcopy(solver)
 
 
 def ac_power_flow(
@@ -153,7 +167,10 @@ def ac_power_flow(
 
     lin_p = get_solver(solver)
     second = solver if solver_q is None else solver_q
-    lin_q = copy.deepcopy(second) if isinstance(second, LinearSolver) and second is solver else get_solver(second)
+    if isinstance(second, LinearSolver) and second is solver:
+        lin_q = _independent_solver(second)
+    else:
+        lin_q = get_solver(second)
     if pvpq.size:
         lin_p.prepare(Bp[pvpq][:, pvpq])
     if pq.size:

@@ -1,3 +1,10 @@
+# 0.8.0a1 · Development preview
+
+- Add [signed HHL](docs/signed_hhl.md) for nonsingular symmetric systems with either sign of eigenvalue. The existing positive definite solvers keep their original matrix requirements.
+- Allow a caller-supplied Newton solver, including symmetric dilation and sparse Schur elimination. Report classical factor storage and work alongside ideal quantum resource estimates.
+- Generate [synthetic meshes](docs/synthetic.md) with known DC angles. Compare [72 power flows](benchmarks/large_networks.csv), including missed tolerances and the 300-bus indefinite DC case. Explore the comparisons in [tutorial 8](notebooks/08_scaling.ipynb).
+- Handle common extreme changes of units during quantum norm recovery and reject complex right-hand sides. Preserve solver labels and reduced gate counts in EMT reports.
+
 # 0.7.0a1 · Development preview
 
 - Extract a fixed-network nodal system and its sparse LU voltage with `voltage_probe`.

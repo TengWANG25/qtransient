@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qtransient"
-version = "0.7.0a1"
+version = "0.8.0a1"
 description = "EMT simulation of electric power circuits with classical and quantum (HHL, VQLS) linear solvers"
 readme = "PYPI.md"
 license = "MIT"

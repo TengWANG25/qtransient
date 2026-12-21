@@ -7,10 +7,12 @@
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**0.7.0a1 is a development preview.** It builds on the [0.6 draft](https://github.com/TengWANG25/qtransient/pull/3) and adds signed HHL voltage measurements with local noise models. The official release remains 0.3.0.
+**0.8.0a1 is a development preview.** It builds on the [0.7 draft](https://github.com/TengWANG25/qtransient/pull/4) with a signed HHL solver, sparse elimination and hybrid Newton power flow. The official release remains 0.3.0.
 
 | Research question | Start here |
 | --- | --- |
+| How much of a 16,384-bus network reaches HHL? | [Scaling study](docs/large_networks.md), [tutorial 8](notebooks/08_scaling.ipynb) and [72 results](benchmarks/large_networks.csv) |
+| Can HHL handle an indefinite DC matrix or a nonsymmetric AC Jacobian? | [Signed phases and symmetric dilation](docs/signed_hhl.md) |
 | Can more shots remove voltage bias? | [Measurement guide](docs/readout.md), [tutorial 7](notebooks/07_readout.ipynb) and [36 simulations](benchmarks/readout.csv) |
 | How do PWM and winding connections affect a three-phase load? | [Inverter guide](docs/inverter.md) and [worked notebook](notebooks/06_inverter.ipynb) |
 | How close are the three winding currents to ngspice? | [Independent inverter validation](docs/inverter_spice.md) and [benchmark data](benchmarks/inverter_spice.csv) |
@@ -47,6 +49,38 @@ python -m jupyterlab notebooks
 Start with [line energization](notebooks/01_line.ipynb), then try [adaptive refinement](notebooks/02_accuracy.ipynb) and [power flow](notebooks/03_power_flow.ipynb). See the [notebook guide](notebooks/README.md) for details.
 
 The [documentation site](website/README.md) can also be built locally. For development, see the [contribution guide](CONTRIBUTING.md), [roadmap](ROADMAP.md) and [release guide](docs/maintainers.md).
+
+## Run a hybrid power flow
+
+Build a [synthetic mesh](docs/synthetic.md), retain eight variables from
+each Newton correction and solve the remaining equations by sparse LU.
+The small nonsymmetric system becomes a 16-dimensional symmetric matrix
+through dilation. The signed clock represents both signs of eigenvalue.
+
+```python
+import qtransient as qt
+
+case = qt.powerflow.grid_case(32, 32)
+hhl = qt.SignedHHLSolver(clock_qubits=12, refine_iters=4)
+solver = qt.SchurSolver(qt.DilationSolver(hhl), size=8)
+result = qt.powerflow.newton_power_flow(case, solver=solver)
+print(result.converged, result.mismatch[-1])
+print(result.solver["eliminated_size"], result.solver["retained_size"])
+print(result.solver["quantum_calls"], result.solver["factor_bytes"])
+```
+
+The [72-run study](docs/large_networks.md) includes a 16,384-bus synthetic
+AC case. Of 24,575 unknowns, classical LU handled 24,567 per Newton
+correction. The remaining eight went to an ideal, simulated signed HHL
+solver after dilation. The hybrid run needed four accepted Newton steps,
+with a final mismatch of 1.58 × 10⁻¹⁰ pu. Its median time was **0.542 s**
+versus **0.417 s** for full sparse LU over three local runs per method.
+
+The same study solves the indefinite 300-bus DC case directly with
+signed HHL. At 18 clock qubits the maximum mismatch fell from
+8.49 × 10⁻⁸ pu with four corrections to 1.97 × 10⁻¹² pu with eight.
+Both the clock and the correction budget matter. Nine of the 72 runs
+missed the target and remain in the [CSV](benchmarks/large_networks.csv).
 
 ## Run an EMT study
 
@@ -178,6 +212,7 @@ Run the preview studies in a separate output directory.
 python examples/benchmark_solvers.py --check --out benchmark-run
 python examples/validate_emt.py --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
+python examples/large_networks.py --repeats 3 --out benchmark-run
 python examples/switched_circuits.py
 python examples/fault_clearing.py --check-circuits --out benchmark-run
 python examples/inverter_study.py --check-circuits --out benchmark-run
@@ -282,7 +317,7 @@ DC solves once in angles relative to the first reference bus and restores that a
 
 - **EMT.** Dommel's trapezoidal companion models [1] replace inductors and capacitors by conductances and history currents. Ideal source voltages are prescribed. The remaining nodal equation is `G_uu v_u = i_u − G_uk v_k`. The system starts de-energized, with sources sampled from the first step. A step at zero enters as a ramp over the first interval. The analytical tests account for the resulting half-step shift.
 - **Sparse LU.** SciPy factors the constant matrix once with `splu` [6]. The solver interface separates `prepare(A)` from `solve(b)`. A custom `LinearSolver` can use the same interface.
-- **Quantum simulations.** Both methods require a real symmetric positive definite matrix. The code pads to a power of two using the largest eigenvalue, normalizes the input and recovers the solution scale by least squares. The default system-register limit is five qubits, or 32 unknowns. Larger cases require explicit `max_qubits`. Dense spectral preprocessing limits practical size.
+- **Quantum simulations.** The original `HHLSolver` and `VQLSSolver` require a real symmetric positive definite matrix. `SignedHHLSolver` accepts real symmetric nonsingular systems including indefinite ones. The code pads to a power of two using the spectral radius, normalizes the input and recovers the solution scale by least squares. The default system-register limit is five qubits, or 32 unknowns. Larger cases require explicit `max_qubits`. Dense spectral preprocessing limits practical size.
 - **HHL.** The default `mode="analytic"` computes the post-selected map from the eigensystem and finite-clock phase-estimation probabilities. For padded dimension N and m clock qubits the profile calculation costs O(N 2^m), in addition to the dense eigensystem. `mode="circuit"` builds a Qiskit circuit and simulates each basis input once, up to 14 total qubits. Both modes cache the map. The 20-qubit IEEE example uses the analytic model. Clock resolution relative to conditioning matters, and errors can vary nonmonotonically with clock size.
 - **VQLS.** The real-amplitude ansatz uses a normalized global cost [3], BFGS and warm starts by default. The exact-state cost threshold is `(tol / kappa)^2`. An optional `estimator=` can drive optimization from Qiskit EstimatorV2 expectation values. The final state and convergence check still use the ideal simulated ansatz. An invalid denominator or nonfinite estimate raises an error.
 
@@ -290,7 +325,7 @@ DC solves once in angles relative to the first reference bus and restores that a
 
 ## Validation and limits
 
-The tests check analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The checked-in benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
+The tests cover signed-clock circuits, Schur reduction, nonsymmetric Newton steps, synthetic nodal balances and analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The original EMT benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
 
 EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver requires fixed topology and time step. The separate backward Euler simulator supports scheduled opening, reclosing and resistance changes, with an energy-based voltage bound. Only existing resistors can switch. The [inverter](docs/inverter.md) supports delta and floating-wye loads with linear [mutual inductance](docs/mutual.md). Its PWM is open loop with idealized complementary switches. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits or establish separate references for disconnected islands automatically. Quantum backends reject unsupported matrices.
 
@@ -298,7 +333,7 @@ EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage
 
 Zhou, Feng and Zhang used HHL with residual correction in [QEMTP, Eq. (11) and Fig. 8](https://par.nsf.gov/servlets/purl/10267290#page=2). Their [NISQ-QEMTP paper, Section III and Table III](https://par.nsf.gov/servlets/purl/10347664) describes a VQLS formulation and hardware experiments. Quantum power flow [15] and [Feng et al., Section 4.3](https://www.sciopen.com/article/10.23919/IEN.2023.0008) provide related power-flow studies. QuGrid [8] covers other quantum grid applications. ANDES [7] is a reference for classical dynamic simulation.
 
-See the [roadmap](ROADMAP.md) for the remaining work on topology changes, coupled phases, quantum measurements and hardware evaluation. The [accuracy notes](docs/accuracy.md) describe what would need to change for variable topology.
+See the [roadmap](ROADMAP.md) for proposed studies on network partitions, closed-loop controls, quantum measurements and hardware evaluation. The [accuracy notes](docs/accuracy.md) describe what would need to change for variable topology.
 
 ## Citing
 

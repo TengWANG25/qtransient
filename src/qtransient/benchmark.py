@@ -16,7 +16,7 @@ from .accuracy import VoltageTolerance, _output_index
 from .circuit import Circuit
 from .comparison import _shared_sources
 from .emt import _compile, _time_grid, simulate
-from .linsolve import DiagonalScaling, HHLSolver, LinearSolver, get_solver
+from .linsolve import DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, SchurSolver, get_solver
 
 
 @dataclass
@@ -91,10 +91,15 @@ def benchmark(
         report = run.accuracy
         info = run.solver
         scaled = isinstance(lin, DiagonalScaling)
-        inner = lin.solver if scaled else lin
+        label_solver = lin.solver if scaled else lin
+        inner = label_solver
+        reduced = False
+        while isinstance(inner, (DiagonalScaling, DilationSolver, SchurSolver)):
+            reduced |= isinstance(inner, SchurSolver)
+            inner = inner.solver
         counts = inner.resource_counts() if count_gates and isinstance(inner, HHLSolver) else {}
         condition = info.get("kappa")
-        if condition is None and kappa is not None:
+        if condition is None and kappa is not None and not reduced:
             if scaled:
                 D = sp.diags(1 / np.sqrt(matrix.diagonal()))
                 condition = float(np.linalg.cond((D @ matrix @ D).toarray()))
@@ -102,7 +107,7 @@ def benchmark(
                 condition = kappa
         delta = run.v(node) - ref.v(node)
         rows.append(dict(
-            case=circuit.name, label=label, solver=info.get("inner_solver", info.get("name", lin.name)),
+            case=circuit.name, label=label, solver=label_solver.name,
             scaling=info.get("preconditioner", "none"), mode=info.get("mode"),
             dt_s=dt, end_s=float(ref.t[-1]), steps=steps, node=node, current=current,
             size=matrix.shape[0], nnz=matrix.nnz, original_kappa=kappa, solver_kappa=condition,

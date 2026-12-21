@@ -8,7 +8,7 @@ How much can a small error in a linear solve change a voltage waveform? qtransie
 python -m pip install .
 ```
 
-Python 3.10 or later is required. The simulations run locally with NumPy, SciPy and Qiskit. Use `python -m pip install ".[tutorial]"` for JupyterLab, interactive controls, Matplotlib and PYPOWER. The source checkout includes seven worked notebooks. Version 0.7.0a1 adds signed voltage measurements at selected transient steps. Install `python -m pip install ".[noise]"` for the optional Qiskit Aer gate and readout models.
+Python 3.10 or later is required. The simulations run locally with NumPy, SciPy and Qiskit. Use `python -m pip install ".[tutorial]"` for JupyterLab, interactive controls, Matplotlib and PYPOWER. The source checkout includes eight worked notebooks. Version 0.8.0a1 adds signed HHL for indefinite matrices, a sparse Schur complement solver and hybrid AC Newton power flow. The scale study reaches 16,384 synthetic buses with eight variables retained for the simulated quantum solve. Install `python -m pip install ".[noise]"` for the optional Qiskit Aer gate and readout models.
 
 ## Test a 1 mV voltage tolerance
 

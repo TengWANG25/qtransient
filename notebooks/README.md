@@ -11,6 +11,7 @@ These notebooks run independently in a Python 3.10+ environment. Each contains a
 | [Fault clearing](05_fault_clearing.ipynb) | How does a shunt fault affect voltage recovery? | Compare clock sizes, scaling and the reference waveform |
 | [Three-phase PWM inverter](06_inverter.ipynb) | Can a winding current change without changing the current in line C? | Vary a delta branch resistance, modulation and HHL corrections |
 | [Signed HHL readout](07_readout.ipynb) | Can more shots remove voltage bias? | Change the shot counts, clock size and readout flip probability |
+| [Large synthetic grids](08_scaling.ipynb) | How much of a large grid reaches the quantum solver? | Change the retained angles, clock size and correction budget |
 
 ## Launch
 
@@ -28,5 +29,7 @@ Choose the kernel from that environment. Select **Run All Cells** before changin
 In the waveform tutorials, analytic HHL assumes ideal readout. A logical solver call counts an application of the simulated map. The voltage bound covers errors introduced by the solver on the specified integration grid. The fault tutorial uses a [separate bound](../docs/switched_accuracy.md) that accounts for stored state across events. The DC example deliberately includes a failed tolerance check so you can investigate how correction changes the result.
 
 The [signed readout tutorial](07_readout.ipynb) samples a local Qiskit circuit for a single node. The 95% intervals quantify sampling uncertainty. Compare them with the shifts caused by the finite clock and simulated readout flips. See [signed HHL readout](../docs/readout.md) for the measurement model.
+
+The [large grid tutorial](08_scaling.ipynb) compares DC power flow on five [synthetic meshes](../docs/synthetic.md). Check the known angles and full-network mismatch alongside the sparse LU storage, solve counts and modeled HHL width. See [the larger network study](../docs/large_networks.md) for the benchmark protocol.
 
 See the [accuracy derivation](../docs/accuracy.md), [benchmark data](../benchmarks/emt_accuracy.csv) and [package guide](../README.md) for details.

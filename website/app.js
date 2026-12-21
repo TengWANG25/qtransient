@@ -194,6 +194,43 @@ function compare() {
 ["case","clock"].forEach(name => id(name).addEventListener("change", compare));
 compare();
 
+function compareGrid() {
+  const name = id("gridName").value;
+  const flow = id("gridFlow").value;
+  const rows = DATA.networks.filter(r => r.case === name && r.flow === flow);
+  const sample = rows.find(r => r.method === "schur_hhl_12");
+  const labels = {
+    lu:"Sparse LU", schur_lu:"Schur + LU", schur_hhl_6:"Hybrid · 6 clock qubits",
+    schur_hhl_12:"Hybrid · 12 clock qubits", direct_12:"Direct · 12 clock qubits",
+    direct_18_r4:"Direct · 18 bits, 4 corrections", direct_18_r8:"Direct · 18 bits, 8 corrections",
+    direct_19_r4:"Direct · 19 bits, 4 corrections"
+  };
+  id("gridOrder").textContent = fmt(sample.matrix_size);
+  id("gridInterior").textContent = fmt(sample.eliminated_size);
+  id("gridSmall").textContent = fmt(sample.retained_size);
+  const note = flow === "ac" ? "Dilation takes the reduced Jacobian from 8 to 16 dimensions."
+    : "The reduced DC system goes directly to signed HHL.";
+  id("gridDetail").textContent = note + " The model uses " + sample.total_qubits
+    + " qubits in total. The eliminated block required " + (sample.setup_rhs + sample.solve_rhs)
+    + " LU solves and up to " + fmt(Math.round(sample.factor_bytes / 1024)) + " KiB for its factors.";
+  const table = id("gridRows");
+  table.replaceChildren();
+  for (const row of rows) {
+    const tr = table.insertRow();
+    if (row === sample) tr.className = "focus-row";
+    const fields = [labels[row.method], row.mismatch_pu.toExponential(2),
+                    row.met ? "Met" : "Missed", row.quantum_calls ?? "–",
+                    (row.median_s * 1000).toFixed(2)];
+    for (const [i, value] of fields.entries()) {
+      const cell = tr.insertCell();
+      cell.textContent = value;
+      if (i === 2 && !row.met) cell.className = "missed";
+    }
+  }
+}
+["gridName", "gridFlow"].forEach(field => id(field).addEventListener("change", compareGrid));
+compareGrid();
+
 function compareReadout() {
   const step = Number(id("sampleStep").value), clock = Number(id("sampleClock").value);
   const rows = DATA.readout.filter(r => r.step === step && r.clock_qubits === clock);

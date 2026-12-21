@@ -77,17 +77,19 @@ class QuantumLinearSolver(LinearSolver):
         self._reset_stats()
         self._prepare_encoding()
 
-    def _solve_padded(self, rhs: np.ndarray) -> np.ndarray:
+    def _solve_padded(self, rhs: np.ndarray, matrix: np.ndarray) -> np.ndarray:
         nrm = np.linalg.norm(rhs)
         if nrm == 0.0:
             return np.zeros_like(rhs)
         state = self._solve_state(rhs / nrm)
-        return recover_norm(self.encoding.matrix, state, rhs)
+        return recover_norm(matrix, state, rhs)
 
     def solve(self, b: np.ndarray) -> np.ndarray:
         if self.encoding is None:
             raise RuntimeError("call prepare(A) before solve(b)")
         enc = self.encoding
+        if np.iscomplexobj(b):
+            raise ValueError("expected a real right-hand side")
         b = np.asarray(b, dtype=float).ravel()
         if b.size != enc.n:
             raise ValueError(f"b has {b.size} entries, matrix has {enc.n} rows")
@@ -95,16 +97,30 @@ class QuantumLinearSolver(LinearSolver):
         if not np.any(bp):
             self._stats["calls"].append(0)
             return np.zeros(enc.n)
-        x = self._solve_padded(bp)
+        # Avoid underflow/overflow when squaring very small/large physical
+        # values in both the state norm and the least-squares dot products.
+        matrix = enc.matrix
+        units = 1.0
+        magnitude = float(np.max(np.abs(bp)))
+        if not (1e-120 <= magnitude <= 1e120 and 1e-120 <= enc.scale <= 1e120):
+            matrix = enc.scaled
+            bp /= magnitude
+            units = magnitude / enc.scale
+            if units == 0 or not np.isfinite(units):
+                raise ArithmeticError("solution scale outside the floating-point range")
+        x = self._solve_padded(bp, matrix)
         calls = 1
         for _ in range(self.refine_iters):
-            r = bp - enc.matrix @ x
+            r = bp - matrix @ x
             if np.linalg.norm(r) <= self.refine_tol * np.linalg.norm(bp):
                 break
-            x = x + self._solve_padded(r)
+            x = x + self._solve_padded(r, matrix)
             calls += 1
         self._stats["calls"].append(calls)
-        return x[: enc.n]
+        result = x[: enc.n] * units
+        if not np.isfinite(result).all():
+            raise ArithmeticError("nonfinite quantum solution")
+        return result
 
     def info(self) -> dict:
         out: dict[str, Any] = {"name": self.name, "refine_iters": self.refine_iters}

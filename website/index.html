@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore signed HHL voltage measurements and simulated noise in the qtransient 0.7.0a1 preview.">
+<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore hybrid AC and DC power flow on synthetic networks through 16,384 buses in the qtransient 0.8.0a1 preview.">
 <title>qtransient · Power system simulation in Python</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script><script defer src="app.js"></script>
@@ -12,13 +12,13 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
 <nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#tutorials">Tutorials</a><a href="#benchmarks">Benchmarks</a><a href="#api">API</a><a href="#project">Project</a></nav>
-<a class="download" href="files/qtransient-0.7.0a1.zip" download>Get 0.7.0a1</a></div></header>
+<a class="download" href="files/qtransient-0.8.0a1.zip" download>Get 0.8.0a1</a></div></header>
 <main id="main">
 <section class="intro"><div class="wrap split">
 <div><div class="label">Python library &nbsp; / &nbsp; Alpha preview</div>
 <h1>Quantum solvers<br>for power systems</h1>
 <p class="lead">Compare simulated quantum linear solvers with sparse LU. See how a small error in one time step changes the voltage waveform that follows.</p>
-<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#readout">Explore shot noise</a></div>
+<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#networks">Explore larger grids</a></div>
 <p class="meta">Python 3.10+ &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; Runs on a CPU</p></div>
 <div class="scope"><div class="chart-top"><h2>Line energization</h2><div class="switch" aria-label="HHL clock qubits" role="group">
 <span>Clock qubits</span><button aria-pressed="true">5</button><button aria-pressed="false">6</button><button aria-pressed="false">7</button><button aria-pressed="false">8</button></div></div>
@@ -28,11 +28,11 @@
 <p class="note">First 5 ms shown. Peaks and error cover 20 ms with 20 µs steps, ideal HHL and no refinement.</p></div>
 </div></section>
 <div class="wrap body">
-<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#readout">Signed voltages</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
+<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
 <div class="article">
 <section id="start">
 <div class="label">Getting started</div><h2>Run a series RLC circuit</h2>
-<p>Extract the <a href="files/qtransient-0.7.0a1.zip" download>preview ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
+<p>Extract the <a href="files/qtransient-0.8.0a1.zip" download>preview ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
 <pre><code>python -m pip install -e ".[dev]"
 python -m pytest -q</code></pre>
 <h3>Compare the capacitor voltage</h3>
@@ -56,7 +56,7 @@ print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 </section>
 <section id="tutorials">
 <div class="label">JupyterLab</div><h2>Experiment with the solvers</h2>
-<p>All seven notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
+<p>All eight notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
 <pre><code>python -m pip install -e ".[tutorial]"
 python -m jupyterlab notebooks</code></pre>
 <div class="rows">
@@ -67,7 +67,38 @@ python -m jupyterlab notebooks</code></pre>
 <a href="files/05_fault_clearing.ipynb" download><strong>Fault clearing</strong><span>Check a feeder transient against a piecewise continuous solution.</span><em>Download .ipynb</em></a>
 <a href="files/06_inverter.ipynb" download><strong>Three-phase PWM</strong><span>Trace an unbalanced delta load through three coupled windings.</span><em>Download .ipynb</em></a>
 <a href="files/07_readout.ipynb" download><strong>Signed voltage readout</strong><span>Reverse the current and compare shot uncertainty with measurement bias.</span><em>Download .ipynb</em></a>
+<a href="files/08_scaling.ipynb" download><strong>Scaling to 16,384 buses</strong><span>Measure the work behind an eight-variable quantum subproblem.</span><em>Download .ipynb</em></a>
 </div></section>
+<section id="networks">
+<div class="label">Power flow &nbsp; / &nbsp; 72 simulations</div>
+<h2>How much of the network reaches HHL?</h2>
+<p>Classical elimination leaves eight variables for the smaller solve. Change the network or power flow model to compare sparse LU, two hybrid clocks and direct signed HHL where available.</p>
+<div class="filters">
+<label>Network<select id="gridName">
+<option value="case14">PYPOWER · 14 buses</option>
+<option value="case57">PYPOWER · 57 buses</option>
+<option value="case118">PYPOWER · 118 buses</option>
+<option value="case300">PYPOWER · 300 buses</option>
+<option value="grid_16x16">Synthetic · 256 buses</option>
+<option value="grid_32x32">Synthetic · 1,024 buses</option>
+<option value="grid_64x64">Synthetic · 4,096 buses</option>
+<option value="grid_128x128" selected>Synthetic · 16,384 buses</option>
+</select></label>
+<label>Power flow<select id="gridFlow"><option value="ac">AC · Newton</option><option value="dc">DC · Linear</option></select></label>
+</div>
+<div class="scope network-plot" aria-live="polite">
+<div class="label">Hybrid method · 12 clock qubits</div>
+<div class="chart-bottom">
+<div><small>Full system</small><strong id="gridOrder"></strong></div>
+<div><small>Eliminated by LU</small><strong id="gridInterior"></strong></div>
+<div><small>Retained</small><strong id="gridSmall"></strong></div>
+</div>
+<div id="gridDetail" class="note"></div>
+</div>
+<div class="tablebox"><table aria-label="Power flow comparison"><thead><tr><th>Method</th><th>Mismatch (pu)</th><th>Target</th><th>Calls</th><th>Time (ms)</th></tr></thead><tbody id="gridRows"></tbody></table></div>
+<p>Every row uses a 10⁻⁸ pu target in the full network. Calls count ideal HHL applications. Times are medians of three local CPU runs. Direct methods skip elimination. All HHL rows allow four corrections unless labeled otherwise. The largest grids are synthetic.</p>
+<p><a href="files/large_networks.csv" download>72 results</a> &nbsp; · &nbsp; <a href="files/large_networks.md" download>Study guide</a> &nbsp; · &nbsp; <a href="files/signed_hhl.md" download>Signed clock</a> &nbsp; · &nbsp; <a href="files/synthetic.md" download>Synthetic grids</a> &nbsp; · &nbsp; <a href="files/08_scaling.ipynb" download>Tutorial 8</a></p>
+</section>
 <section id="readout">
 <div class="label">Finite shots &nbsp; / &nbsp; RC transient</div>
 <h2>Can more shots remove voltage bias?</h2>
@@ -152,6 +183,7 @@ python examples/validate_emt.py --out benchmark-run
 python examples/fault_clearing.py --check-circuits --out benchmark-run
 python examples/inverter_study.py --check-circuits --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
+python examples/large_networks.py --repeats 3 --out benchmark-run
 python examples/readout_study.py --out benchmark-run
 python examples/line_energization.py
 python examples/ieee118_power_flow.py</code></pre>
@@ -170,6 +202,8 @@ python examples/ieee118_power_flow.py</code></pre>
 <details><summary>qt.HHLSolver and qt.VQLSSolver</summary><p>Both require a real symmetric positive definite matrix. HHL uses an analytic map by default. Set <code>mode="circuit"</code> for ideal Qiskit simulations up to 14 total qubits. VQLS optimizes a real-amplitude state. Set <code>seed</code> for repeatable starts. All final vector readout is ideal.</p></details>
 <details><summary>qt.voltage_gain and qt.VoltageTolerance</summary><p>Call <code>qt.voltage_gain(c, dt, end, node)</code> to compute a finite-horizon gain in ohms. The tolerable current residual is the voltage budget divided by this gain. Pass <code>qt.VoltageTolerance(node, atol_v)</code> as the accuracy argument with solver refinement disabled. Inspect <code>run.accuracy.met</code> and <code>unmet_steps</code>. The bound applies to a single unknown voltage with fixed topology and time step.</p></details>
 <details><summary>qt.compare_histories(circuit, dt, t_end, solver, node)</summary><p>Compare <code>max_isolated_error_v</code> using right-hand sides from the LU trajectory with <code>max_feedback_error_v</code> using the candidate solver’s own history. The two maxima may occur at different times.</p></details>
+<details><summary>qt.SignedHHLSolver and qt.DilationSolver</summary><p>The signed clock handles both signs of eigenvalue on a real symmetric nonsingular system. Wrap it in a dilation solver to handle a real nonsymmetric Newton matrix at twice the dimension.</p></details>
+<details><summary>qt.SchurSolver and qt.powerflow.newton_power_flow</summary><p>For a large Jacobian use <code>qt.SchurSolver(qt.DilationSolver(qt.SignedHHLSolver(12, refine_iters=4)), size=8)</code> as the Newton solver. Check the original mismatch and the cost of classical elimination.</p></details>
 <details><summary>qt.powerflow.dc_power_flow and ac_power_flow</summary><p>Use <code>qt.powerflow.from_ppc</code> for a PYPOWER case. Check <code>converged</code> and <code>mismatch[-1]</code>. DC checks the largest absolute non-reference active power imbalance in per unit. Fast decoupled AC checks voltage-scaled P and Q mismatches. Angles are in degrees and magnitudes in per unit.</p></details>
 </section>
 <section id="studies"><div class="label">New in the preview</div><h2>Compare solvers in Python</h2>
@@ -189,5 +223,5 @@ report.to_json("results.json")</code></pre>
 <p>qtransient is MIT-licensed research software by Teng Wang. Cite the software version and the algorithms you use. The source archive contains the test suite, contribution guide and development roadmap.</p>
 <p class="links"><a href="files/CITATION.cff" download>Citation file</a><a href="files/CONTRIBUTING.md" download>Contributing</a><a href="files/ROADMAP.md" download>Roadmap</a><a href="files/LICENSE.txt" download>MIT license</a></p>
 </section></div></div>
-</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.7.0a1 &nbsp; / &nbsp; Alpha preview</span><a href="#main">Back to top</a></div></footer>
+</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.8.0a1 &nbsp; / &nbsp; Alpha preview</span><a href="#main">Back to top</a></div></footer>
 </body></html>

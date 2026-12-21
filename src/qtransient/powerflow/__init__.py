@@ -1,4 +1,4 @@
-"""DC and fast decoupled AC with pluggable solvers and a classical Newton reference.
+"""DC, fast decoupled AC and Newton power flow with pluggable linear solvers.
 
 >>> import qtransient as qt
 >>> from qtransient import powerflow as pf
@@ -11,6 +11,7 @@ from .case import Case, from_ppc, load_matpower
 from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
 from .solve import PowerFlowResult, ac_power_flow, dc_power_flow
 from .newton import newton_power_flow
+from .synthetic import grid_case
 
 __all__ = [
     "Case",
@@ -19,6 +20,7 @@ __all__ = [
     "bus_types",
     "dc_power_flow",
     "from_ppc",
+    "grid_case",
     "load_matpower",
     "make_b_xb",
     "make_bdc",

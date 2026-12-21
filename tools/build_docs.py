@@ -28,6 +28,11 @@ from qtransient.probe import voltage_probe
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
+    "benchmarks/large_networks.csv",
+    "notebooks/08_scaling.ipynb",
+    "docs/large_networks.md",
+    "docs/signed_hhl.md",
+    "docs/synthetic.md",
     "benchmarks/readout.csv",
     "docs/readout.md",
     "notebooks/07_readout.ipynb",
@@ -245,6 +250,41 @@ def readout_rows():
     return rows
 
 
+def network_rows():
+    """Validate the saved comparison without requiring PYPOWER at site build time."""
+    cases = ("case14", "case57", "case118", "case300")
+    grids = tuple(f"grid_{s}x{s}" for s in (16, 32, 64, 128))
+    expected = {(case, flow, method) for case in cases + grids for flow in ("dc", "ac")
+                for method in ("lu", "schur_lu", "schur_hhl_6", "schur_hhl_12")}
+    expected.update((case, "dc", "direct_12") for case in cases)
+    expected.add(("case14", "ac", "direct_12"))
+    expected.update(("case300", "dc", method)
+                    for method in ("direct_18_r4", "direct_18_r8", "direct_19_r4"))
+    rows = []
+    with (ROOT / "benchmarks/large_networks.csv").open(encoding="utf-8") as f:
+        for item in csv.DictReader(f):
+            key = item["case"], item["flow"], item["method"]
+            if key not in expected:
+                raise ValueError(f"unexpected large network result {key}")
+            expected.remove(key)
+            row = dict(case=key[0], flow=key[1], method=key[2])
+            for field in ("matrix_size", "retained_size", "eliminated_size", "total_qubits",
+                          "quantum_calls", "factor_bytes", "setup_rhs", "solve_rhs"):
+                row[field] = int(item[field]) if item[field] else None
+            for field in ("median_s", "mismatch_pu"):
+                row[field] = float(item[field])
+            row["met"] = row["mismatch_pu"] < 1e-8
+            if str(row["met"]) != item["converged"] or row["median_s"] <= 0:
+                raise ValueError(f"inconsistent network result {key}")
+            if key[2].startswith("schur") and (row["retained_size"] != 8
+                    or row["eliminated_size"] + row["retained_size"] != row["matrix_size"]):
+                raise ValueError(f"incorrect partition for {key}")
+            rows.append(row)
+    if expected:
+        raise ValueError("incomplete scaling data")
+    return rows
+
+
 def source_files():
     paths = {path for pattern in SOURCE_PATTERNS for path in ROOT.glob(pattern)}
     for path in sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix()):
@@ -262,7 +302,8 @@ def build(out):
     rows = benchmark_rows()
     data = json.dumps({"rows": rows, "traces": line_traces(rows),
                        "scaling": scaling_rows(rows), "fault": fault_traces(),
-                       "inverter": inverter_traces(), "readout": readout_rows()}, allow_nan=False)
+                       "inverter": inverter_traces(), "readout": readout_rows(),
+                       "networks": network_rows()}, allow_nan=False)
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
@@ -279,7 +320,7 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads and 36 readout cases")
+    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads, 36 readout cases and 72 power flows")
 
 
 if __name__ == "__main__":
