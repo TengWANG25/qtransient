@@ -7,10 +7,11 @@
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**0.6.0a1 is a development preview.** It builds on the [0.5 draft](https://github.com/TengWANG25/qtransient/pull/2) with mutually coupled windings, a three-phase PWM inverter and independent ngspice checks. The official release remains 0.3.0.
+**0.7.0a1 is a development preview.** It builds on the [0.6 draft](https://github.com/TengWANG25/qtransient/pull/3) and adds signed HHL voltage measurements with local noise models. The official release remains 0.3.0.
 
 | Research question | Start here |
 | --- | --- |
+| Can more shots remove voltage bias? | [Measurement guide](docs/readout.md), [tutorial 7](notebooks/07_readout.ipynb) and [36 simulations](benchmarks/readout.csv) |
 | How do PWM and winding connections affect a three-phase load? | [Inverter guide](docs/inverter.md) and [worked notebook](notebooks/06_inverter.ipynb) |
 | How close are the three winding currents to ngspice? | [Independent inverter validation](docs/inverter_spice.md) and [benchmark data](benchmarks/inverter_spice.csv) |
 | How much error comes from the solver during a fault? | [Fault-clearing notebook](notebooks/05_fault_clearing.ipynb) and [switched bound](docs/switched_accuracy.md) |
@@ -74,6 +75,34 @@ print(study.max_isolated_error_v, study.max_feedback_error_v)
 In the included 500-step RLC benchmark the adaptive simulation differs from LU by at most **0.115 mV** at the capacitor. The residual bound is **0.935 mV**. This bound covers the effect of inexact linear solves on the chosen time grid. A separate convergence study is needed for time-discretization error.
 
 Without `accuracy=` the original interface is unchanged. For example, pass `solver=qt.HHLSolver(clock_qubits=8, refine_iters=2)` for up to two corrections per solve, or `solver=qt.VQLSSolver(seed=1)` for a reproducible initial parameter sequence. Set the solver's `refine_iters` to zero when using `VoltageTolerance`.
+
+## Measure one signed voltage
+
+A 1 A current leaves node b in this two-node RC network. The first 100 µs
+step gives −2/3 V at b. The probe captures the matrix, the right-hand side
+and the sparse LU result at the chosen step.
+
+```python
+import qtransient as qt
+from qtransient.probe import voltage_probe
+from qtransient.measurement import prepare_hhl_readout
+
+c = qt.Circuit("RC pair")
+c.add_resistor("link", "a", "b", 1)
+for node in ("a", "b"):
+    c.add_resistor("R" + node, node, "0", 2)
+    c.add_capacitor("C" + node, node, "0", 25e-6)
+c.add_current_source("I", "b", "0", 1.0)
+p = voltage_probe(c, 100e-6, step=1, node="b")
+plan = prepare_hhl_readout(p.matrix, p.rhs, p.component, clock_qubits=2)
+r = plan.run(shots=4096, seed=7)
+print(p.reference_v, r.ideal_value, r.value, r.ci95)
+```
+
+The signed measurement uses every shot. Its interval describes sampling
+uncertainty for one observed signal. The [readout study](docs/readout.md)
+separates that uncertainty from finite-clock and noise bias. The probe
+uses classical history, so these estimates never feed back into the network.
 
 ## Run a coupled three-phase inverter
 
@@ -153,7 +182,14 @@ python examples/switched_circuits.py
 python examples/fault_clearing.py --check-circuits --out benchmark-run
 python examples/inverter_study.py --check-circuits --out benchmark-run
 python examples/measure_hhl.py
+python examples/readout_study.py --out benchmark-run
+python examples/readout_backend.py
 ```
+
+Install `python -m pip install -e ".[noise]"` and run
+`python examples/readout_study.py --aer --out benchmark-run` to reproduce
+all 36 rows, including the synthetic gate errors. The backend example
+uses a local six-qubit test target. Neither command submits hardware jobs.
 
 With the optional ngspice console executable on your path, run
 `python examples/validate_spice.py --out benchmark-run` for the three

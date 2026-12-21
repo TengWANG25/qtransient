@@ -22,7 +22,7 @@ from .linsolve import DiagonalScaling, HHLSolver, LinearSolver, LUSolver, VQLSSo
 from .result import SimulationResult
 from .sources import constant, sine, step
 
-__version__ = "0.6.0a1"
+__version__ = "0.7.0a1"
 
 __all__ = [
     "Circuit",
