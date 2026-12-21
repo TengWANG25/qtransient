@@ -1,5 +1,9 @@
 # Power flow across four network sizes
 
+This earlier study uses positive definite HHL. For the signed solver,
+see the [v0.8 comparison](large_networks.md), which includes the
+indefinite DC system of case300 and hybrid AC Newton solves.
+
 Use the sparse Newton solver as a classical AC reference. Use the DC and
 fast decoupled interfaces for experiments with approximate linear solvers.
 
@@ -37,7 +41,7 @@ requires maximum non-reference active power mismatch below 1e-8 per unit.
 For case118 scaling reduced the condition number from about 2,896 to 597
 but left a 0.0145 per unit mismatch. The reduced DC matrix of case300 has
 a minimum eigenvalue of approximately -1.398. Its mixed-sign spectrum
-precludes the built-in positive definite HHL encoding. The driver skips
+precludes the original positive definite HHL encoding. The driver skips
 both quantum runs and retains the classical result.
 
 ## Newton equations

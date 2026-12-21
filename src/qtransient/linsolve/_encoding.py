@@ -11,11 +11,11 @@ import scipy.sparse as sp
 
 @dataclass
 class Encoding:
-    """A real symmetric positive definite matrix prepared for a quantum solver.
+    """A real symmetric matrix prepared for a quantum solver.
 
     ``matrix`` is the padded matrix in original units. ``scaled`` is
-    ``matrix / scale`` with eigenvalues in ``[1/kappa, 1]``. Padding uses the
-    largest eigenvalue on the extra diagonal entries, so the condition number
+    ``matrix / scale`` with eigenvalue magnitudes in ``[1/kappa, 1]``.
+    Padding uses the spectral radius on the extra diagonal entries, so the condition number
     does not change, and the padded entries of ``b`` are zero.
     """
 
@@ -33,7 +33,8 @@ class Encoding:
 
     @property
     def kappa(self) -> float:
-        return float(self.eigvals[-1] / self.eigvals[0])
+        magnitudes = np.abs(self.eigvals)
+        return float(magnitudes.max() / magnitudes.min())
 
 
 def to_dense(A) -> np.ndarray:
@@ -43,6 +44,11 @@ def to_dense(A) -> np.ndarray:
 
 
 def encode_spd(A, max_qubits: int) -> Encoding:
+    return encode_symmetric(A, max_qubits, positive=True)
+
+
+def encode_symmetric(A, max_qubits: int, *, positive: bool = False) -> Encoding:
+    """Scale by spectral radius, optionally enforcing positive definiteness."""
     # A sparse case may be far too large to materialize, even temporarily.
     if not sp.issparse(A):
         A = np.asarray(A)
@@ -60,15 +66,17 @@ def encode_spd(A, max_qubits: int) -> Encoding:
     A = to_dense(A)
     if not np.isfinite(A).all():
         raise ValueError("matrix entries must be finite")
-    scale_hint = max(1.0, float(np.abs(A).max()))
+    scale_hint = float(np.abs(A).max())
     if not np.allclose(A, A.T, rtol=1e-10, atol=1e-12 * scale_hint):
         raise ValueError("the quantum solvers need a real symmetric matrix")
-    A = 0.5 * (A + A.T)
+    A = 0.5 * A + 0.5 * A.T
     w = np.linalg.eigvalsh(A)
-    if w[0] <= 0.0:
+    if positive and w[0] <= 0.0:
         raise ValueError(f"matrix must be positive definite (smallest eigenvalue {w[0]:.3e})")
     N = 2**q
-    lam_max = float(w[-1])
+    lam_max = float(np.max(np.abs(w)))
+    if not positive and np.min(np.abs(w)) <= n * np.finfo(float).eps * lam_max:
+        raise ValueError("signed HHL requires a numerically nonsingular matrix")
     padded = np.zeros((N, N))
     padded[:n, :n] = A
     if N > n:

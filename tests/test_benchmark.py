@@ -132,3 +132,17 @@ def test_wrong_monitor():
     with pytest.raises(ValueError, match="benchmark node"):
         qt.benchmark(rc(), 1e-5, 1e-3, "out", {"candidate": "lu"},
                      accuracy=qt.VoltageTolerance("a", 1e-3))
+
+
+def test_schur_metadata_reports_inner_resources_without_losing_the_reduction():
+    tree = qt.SchurSolver(qt.LUSolver(), size=1)
+    signed = qt.SchurSolver(qt.SignedHHLSolver(3), size=1)
+    report = qt.benchmark(rc(), 1e-5, 2e-5, "out", {"lu8": tree, "q": signed},
+                          count_gates=True)
+    _, classical, quantum = report.rows
+    assert classical["solver"] == "schur(lu)"
+    assert classical["solver_kappa"] is None
+    assert quantum["solver"] == "schur(signed_hhl)"
+    assert quantum["solver_kappa"] == pytest.approx(1)
+    assert quantum["representative_cx"] > 0 and quantum["representative_depth"] > 0
+    assert quantum["logical_calls"] == 2

@@ -114,6 +114,10 @@ class HHLSolver(QuantumLinearSolver):
 
     # ---------------------------------------------------------------- settings
     @property
+    def _levels(self) -> int:
+        return (1 << self.clock_qubits) - 1
+
+    @property
     def evolution_time(self) -> float:
         """``t0`` such that the largest scaled eigenvalue (1) maps to clock value ``2^m - 1``."""
         Nc = 2**self.clock_qubits
@@ -132,16 +136,17 @@ class HHLSolver(QuantumLinearSolver):
     # ----------------------------------------------------------------- prepare
     def _prepare_encoding(self) -> None:
         enc = self.encoding
-        Nc = 2**self.clock_qubits
-        if enc.eigvals[0] * (Nc - 1) < 1.0:
+        smallest = float(np.min(np.abs(enc.eigvals)))
+        levels = self._levels
+        if smallest * levels < 1.0 - 1e-12:
             warnings.warn(
-                f"HHL: kappa = {enc.kappa:.3g} exceeds the clock resolution 2^m - 1 = {Nc - 1}; "
-                "small eigenvalues will be lost. Increase clock_qubits.",
+                f"HHL: kappa = {enc.kappa:.3g} exceeds the clock resolution of {levels} positive levels. "
+                "Small eigenvalues are under-resolved. Increase clock_qubits.",
                 RuntimeWarning,
                 stacklevel=3,
             )
         if self.rotation_constant is None:
-            self._c = max(1.0, np.floor(enc.eigvals[0] * (Nc - 1))) / (Nc - 1)
+            self._c = max(1.0, np.floor(smallest * levels)) / levels
         else:
             self._c = self.rotation_constant
         if self.mode == "analytic":
@@ -192,6 +197,8 @@ class HHLSolver(QuantumLinearSolver):
         m = self.clock_qubits
         qc = QuantumCircuit(m + 1, name="1/lambda")
         for k, a_k in enumerate(self.rotation_amplitudes(), start=1):
+            if a_k == 0:
+                continue
             gate = RYGate(2.0 * np.arcsin(a_k)).control(m, ctrl_state=k, annotated=False)
             qc.append(gate, list(range(m)) + [m])
         return qc
@@ -211,10 +218,15 @@ class HHLSolver(QuantumLinearSolver):
         anc = QuantumRegister(1, "anc")
         qc = QuantumCircuit(sys_reg, clk, anc, name="HHL")
         if b is not None:
+            if np.iscomplexobj(b):
+                raise ValueError("expected a real right-hand side")
             b = np.asarray(b, dtype=float).ravel()
             if b.size != enc.n:
                 raise ValueError(f"b has {b.size} entries, matrix has {enc.n} rows")
             bp = pad(b, enc.dim)
+            magnitude = np.max(np.abs(bp))
+            if magnitude and not 1e-120 <= magnitude <= 1e120:
+                bp /= magnitude
             nrm = np.linalg.norm(bp)
             if nrm == 0.0:
                 raise ValueError("b must be nonzero")

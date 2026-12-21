@@ -39,6 +39,12 @@ jobs:
         run: |
           python examples/readout_study.py --aer --out benchmark-run
           python examples/readout_backend.py
+      - name: Check direct and hybrid power flow through 16,384 buses
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: python examples/large_networks.py --out benchmark-run
       - name: Check the finite-horizon benchmark
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: python examples/emt_accuracy.py --no-plot --check-circuits --out benchmark-run

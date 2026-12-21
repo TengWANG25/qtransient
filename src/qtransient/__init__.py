@@ -18,11 +18,14 @@ from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
-from .linsolve import DiagonalScaling, HHLSolver, LinearSolver, LUSolver, VQLSSolver, get_solver
+from .linsolve import (
+    DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, SchurSolver,
+    SignedHHLSolver, VQLSSolver, get_solver,
+)
 from .result import SimulationResult
 from .sources import constant, sine, step
 
-__version__ = "0.7.0a1"
+__version__ = "0.8.0a1"
 
 __all__ = [
     "Circuit",
@@ -41,6 +44,9 @@ __all__ = [
     "DiagonalScaling",
     "LUSolver",
     "HHLSolver",
+    "SignedHHLSolver",
+    "DilationSolver",
+    "SchurSolver",
     "VQLSSolver",
     "get_solver",
     "constant",
