@@ -246,8 +246,34 @@ function compareReadout() {
   // Keep each time point on a fixed scale as the budget changes.
   const lo = Math.floor(10 * Math.min(reference, ...rows.map(r => r.lo_v))) / 10;
   const hi = Math.ceil(10 * Math.max(reference, ...rows.map(r => r.hi_v))) / 10;
+  intervalPlot(selection, names, "readoutTrace", "sampleRows", lo, hi, reference);
+}
+["sampleStep", "sampleClock", "sampleShots"].forEach(name =>
+  id(name).addEventListener("change", compareReadout));
+compareReadout();
+
+function compareDevices() {
+  const sign = Number(id("deviceSign").value), seed = Number(id("deviceSeed").value);
+  const rows = DATA.hardware.filter(r => r.sign === sign && r.seed === seed);
+  const names = {fake_lima:"Lima · 2021", fake_manila:"Manila · 2024"};
+  const {exact, ideal_v} = rows[0];
+  id("deviceExact").textContent = exact.toFixed(4) + " V";
+  id("deviceLU").textContent = ideal_v.toFixed(4) + " V";
+  id("deviceError").textContent = (1000 * Math.abs(ideal_v - exact)).toFixed(2) + " mV";
+  intervalPlot(rows, names, "deviceTrace", "deviceRows", sign > 0 ? .4 : -.8,
+               sign > 0 ? .8 : -.4, ideal_v, exact);
+  id("deviceNote").textContent = "Shift from ideal HHL to the noisy model mean — " +
+    rows.map(r => names[r.channel].split(" ")[0] + " " + (1000 * (r.mean_v - ideal_v)).toFixed(1)
+      + " mV").join(", ") + ".";
+}
+["deviceSign", "deviceSeed"].forEach(name => id(name).addEventListener("change", compareDevices));
+compareDevices();
+id("meshCheck").textContent = "The hybrid solver met the 10⁻⁸ pu target on four standard cases and nine perturbed meshes in both AC and DC studies. The largest active branch flow difference from PYPOWER was "
+  + DATA.meshMaxMW.toExponential(2) + " MW.";
+
+function intervalPlot(selection, names, plotId, tableId, lo, hi, reference, exact) {
   const x = v => 142 + 447 * (v - lo) / (hi - lo);
-  const svg = id("readoutTrace");
+  const svg = id(plotId);
   svg.replaceChildren();
   function draw(tag, attrs, text) {
     const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -261,10 +287,17 @@ function compareReadout() {
     draw("text",{x:x(v), y:179, fill:"#c7dce4","text-anchor":"middle"},v.toFixed(3));
   }
   draw("line",{x1:x(reference), x2:x(reference), y1:9, y2:154, stroke:"#64e9d1","stroke-width":2});
-  const table = id("sampleRows");
+  if (exact !== undefined) {
+    draw("line",{x1:x(exact),x2:x(exact),y1:9,y2:154,stroke:"#ccafff","stroke-width":3,"stroke-dasharray":"3 5"});
+  }
+  const table = id(tableId);
   table.replaceChildren();
   selection.forEach((r,i) => {
-    const y = 32 + i * 50;
+    const y = exact === undefined ? 32 + i * 50 : 52 + i * 72;
+    if (exact !== undefined) {
+      draw("rect",{x:x(r.mean_v)-4,y:y-21,width:8,height:8,fill:"none",stroke:"white",
+                    transform:"rotate(45 " + x(r.mean_v) + " " + (y-17) + ")"});
+    }
     draw("text",{x:0, y:y+5, fill:"#e0edf2"},names[r.channel]);
     draw("line",{x1:x(r.lo_v),x2:x(r.hi_v),y1:y,y2:y,stroke:"#ffc570","stroke-width":3});
     for (const v of [r.lo_v,r.hi_v]) {
@@ -272,16 +305,12 @@ function compareReadout() {
     }
     draw("circle",{cx:x(r.estimate_v),cy:y,r:5,fill:"#ffc570"});
     const tr = table.insertRow();
-    for (const value of [names[r.channel], r.mean_v.toFixed(4), r.estimate_v.toFixed(4),
+    for (const value of [names[r.channel], ...(r.zeros === undefined ? [] : [fmt(r.zeros)]), r.mean_v.toFixed(4), r.estimate_v.toFixed(4),
                          "[" + r.lo_v.toFixed(4) + ", " + r.hi_v.toFixed(4) + "]"]) {
       tr.insertCell().textContent = value;
     }
   });
 }
-["sampleStep", "sampleClock", "sampleShots"].forEach(name =>
-  id(name).addEventListener("change", compareReadout));
-compareReadout();
-
 document.querySelectorAll("pre").forEach(block => {
   const code = block.querySelector("code");
   const button = document.createElement("button");

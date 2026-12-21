@@ -8,7 +8,7 @@ The first question for qtransient is how much linear-solver accuracy a transient
 - [History replay and a finite-horizon voltage bound](docs/accuracy.md) for one unknown node on a fixed network.
 - [EMT benchmark data](benchmarks/emt_accuracy.csv) and [IEEE 118-bus power flow](examples/ieee118_power_flow.py).
 
-## Development preview · 0.8.0a1
+## Development preview · 0.9.0a1
 
 The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation.md) are ready for review. The later milestones below are proposed release goals. Experimental modules in this branch demonstrate parts of them.
 
@@ -17,8 +17,9 @@ The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation
 | 0.4 | Diagonal scaling, 72 EMT cases, six independent continuous-time checks | Review API and reproduce the [ngspice comparisons](docs/spice.md) on more platforms |
 | 0.5 | Scheduled openings and reclosing, off-grid events, fault clearing and [voltage bounds through switching](docs/switched_accuracy.md) | State-triggered events, arbitrary topologies, and validation on measured data |
 | 0.6 | Synchronous buck, [coupled PWM inverter](docs/inverter.md), delta and floating-wye loads, [ngspice current checks](docs/inverter_spice.md) | Closed-loop control, dead time, semiconductor models and experimental waveforms |
-| 0.7 | [Signed voltage estimates](docs/readout.md), shot intervals, simulated gate and readout noise, V2 sampler and target compilation | Device-calibrated channels, hardware data and uncertainty over a trajectory |
+| 0.7 | [Signed voltage estimates](docs/readout.md), shot intervals, simulated gate and readout noise, V2 sampler and target compilation | Current device data and uncertainty over a trajectory |
 | 0.8 | [Signed HHL](docs/signed_hhl.md), hybrid Newton, sparse elimination and [72 AC/DC runs](docs/large_networks.md) through 16,384 synthetic buses | Alternative partitions, irregular meshes and repeated studies with measured device costs |
+| 0.9 | [Device snapshot simulations](docs/hardware.md), [RC ramp error analysis](docs/readout_spice.md) and [26 PYPOWER comparisons](docs/mesh_validation.md) | Repeated physical runs with measured costs, accuracy over time and external replication |
 | 1.0 | Regression tests, versioned benchmark schema and tutorials | Public API stability review, independent replications and migration policy |
 
 ## Next studies
@@ -33,7 +34,7 @@ The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation
 
 **Converters and line models.** Add dead time and a feedback controller to the buck example. Compare steady-state ripple and transient peaks with independent waveforms. Investigate a travelling-wave line using propagation delay and reflection tests.
 
-**Quantum measurement.** Compare the [36 simulated readout cases](benchmarks/readout.csv) with repeated runs on a named device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
+**Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 
 **Power flow.** Vary the retained variables and their locations in the Schur complement. Compare sparse fill, residuals, clock resolution and state preparation on irregular networks. Keep the acceptance test in the original power equations.
 

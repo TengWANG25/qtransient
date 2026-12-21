@@ -1,0 +1,115 @@
+# Can five qubits recover a signed voltage?
+
+The sign survived all 12 local simulations of the two-node RC ramp.
+The estimated magnitude fell short in every run. Each individual 95%
+interval contained the corresponding noise-model mean and excluded the
+ideal circuit mean. See the [raw counts and routes](../benchmarks/hardware.csv)
+and [tutorial 9](../notebooks/09_hardware.ipynb).
+
+**All archived runs used local simulation.** The snapshots describe
+historical device properties. See the limitations in the
+[IBM fake provider guide](https://quantum.cloud.ibm.com/docs/en/api/qiskit-ibm-runtime/fake-provider).
+These data establish neither present device accuracy nor a quantum speedup.
+
+## Reproduce the study
+
+Use Python 3.12 in the source directory. The optional `hardware` extra
+requires Python 3.11 or later. No account is needed for this study.
+
+```bash
+python -m pip install -e ".[test,hardware]"
+python examples/hardware_study.py --out benchmark-run
+python -m pytest -q tests/test_hardware.py
+```
+
+The [driver](../examples/hardware_study.py) used Python 3.12.10, Qiskit
+2.6.3, Aer 0.18.4 and IBM Runtime 0.53.0 on Windows. For each snapshot it
+routes the two polarities separately at optimization level 2 with compiler
+seeds 17, 42 and 97. Each pair goes to a local `BackendSamplerV2` with
+8,192 shots per circuit. The CSV lists the six sample seeds. Compiler
+seeds can produce repeated routes on the same calibration. Versions,
+platforms and routing can change results.
+
+## Interpret one row
+
+For +1 A, Lima and compiler seed 42, the decoder used 6,344 zeros and
+1,848 ones. The scale is 1 V, so the estimate is (6344 − 1848) / 8192 V.
+Its individual 95% interval is [0.530411, 0.566854] V.
+
+| Quantity at node b after 100 µs | Voltage | Change from preceding row |
+| --- | ---: | ---: |
+| Continuous RC solution | 0.747669 V | |
+| One trapezoidal step, sparse LU | 0.666667 V | −81.002 mV |
+| Ideal routed circuit | 0.666667 V | <0.001 mV |
+| Lima noise model, expected value | 0.540478 V | −126.188 mV |
+| Finite sample | 0.548828 V | +8.350 mV |
+
+The [ngspice comparison](readout_spice.md) uses the same physical ramp.
+Shortening the time step changes the linear system and finite-clock
+error. This five-qubit experiment deliberately uses one step with both
+eigenvalues on the phase grid. Each run measures a single voltage. No
+sampled voltage feeds the next transient step.
+
+The driver checks the routed ideal expectation using a statevector.
+It constructs `NoiseModel.from_backend` from each snapshot and uses the
+same model for sampling and a density-matrix prediction. The prediction
+propagates gate noise up to measurement and applies the measured physical
+qubit's assignment matrix once. Aer samples the measured circuit directly.
+The results retain every shot without post-selection or mitigation.
+
+| Snapshot | Absolute shift of model mean from ideal | Two-qubit gates | Depth |
+| --- | ---: | ---: | ---: |
+| Lima, 15 March 2021 | 92.2 to 187.4 mV | 14–17 | 36–50 |
+| Manila, 27 May 2024 | 96.8 to 115.4 mV | 13–14 | 38–41 |
+
+The [decoder](readout.md) transforms exact binomial intervals for the
+zero probability to volts. Each interval assumes independent identical
+shots on one fixed circuit. It excludes uncertainty in device properties,
+time discretization, correlations and drift. The driver checks samples
+against the model with a two-sided Hoeffding bound at a per-row tail
+probability of 1e-9. Coverage of a 95% interval is a reported outcome.
+
+## A future physical run
+
+The separate [job script](../examples/hardware_job.py) uses a previously
+configured IBM Quantum account. The workflow was tested with a local
+Runtime sampler and simulated service. Authentication, scheduling,
+billing and retrieval from a real device remain unverified. See IBM's
+[Sampler guide](https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/get-started-with-sampler)
+and [job retrieval guide](https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/save-jobs).
+
+1. Choose an authorized physical backend and a new private directory.
+   Replace `BACKEND_NAME` with the same name in both commands below.
+   Preparation retrieves metadata and saves two compiled circuits as QPY.
+   Review `plan.json` for the target, timestamp, measured qubits,
+   depth, gate counts and shots. Use only QPY and receipts you created.
+
+```bash
+python examples/hardware_job.py prepare qpu-runs/pilot --backend BACKEND_NAME --shots 4096
+```
+
+2. Check your account's allocated time, pricing and permissions separately.
+   The example requests 8,192 total shots. The pilot allows at most 8,192
+   shots per circuit. A shot limit does not cap cost or execution time.
+   **Only this command submits a job. It may incur charges.**
+
+```bash
+python examples/hardware_job.py submit qpu-runs/pilot --backend BACKEND_NAME --confirm-total-shots 8192
+```
+
+3. Retrieve the existing job. The decoder checks the plan, archive digest,
+   backend, job ID, run marker, polarity order and both count totals.
+   Review `results.json` alongside the provider's execution and calibration
+   records. The recorded properties can change between preparation and
+   execution.
+
+```bash
+python examples/hardware_job.py fetch qpu-runs/pilot
+```
+
+Keep the private directory outside version control. A submission lock
+prevents an automatic retry after a connection failure. If a lock exists
+without a receipt, inspect IBM Workloads first. After verifying the job
+identity, restore `receipt.json` with a `job_id` string and the unchanged
+contents of `plan.json` as its `plan` object. Never retry blindly.
+Keep account secrets out of source, command arguments and run files.
