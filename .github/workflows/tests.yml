@@ -32,3 +32,11 @@ jobs:
       - name: Check documentation and downloadable examples
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: python tools/build_docs.py
+      - name: Reproduce scaling, continuous-time and power flow studies
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          python examples/benchmark_solvers.py --check --out benchmark-run
+          python examples/validate_emt.py --out benchmark-run
+          python examples/power_flow_study.py --out benchmark-run
+          python examples/switched_circuits.py
+          python examples/measure_hhl.py

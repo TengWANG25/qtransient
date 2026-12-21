@@ -1,4 +1,8 @@
-# Publishing qtransient 0.3.0
+# Release candidate review
+
+The 0.4.0rc1 branch is for review. Run the [new studies](../README.md#reproduce-the-benchmarks), check the notebook output, build the documentation and test both source and wheel before a release decision. The publishing workflow and the protected PyPI environment still target only the existing 0.3.0 tag. Do not move that tag to publish a newer version.
+
+## Original 0.3.0 release procedure
 
 GitHub hosts the reviewed source. Zenodo archives the GitHub release and assigns a DOI. PyPI distributes the wheel and source distribution. These are separate actions. Neither a push nor a GitHub release starts the PyPI upload.
 

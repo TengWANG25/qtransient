@@ -1,4 +1,4 @@
-"""Power flow: DC and fast decoupled AC, with the same LU / HHL / VQLS backends as the EMT solver.
+"""DC and fast decoupled AC with pluggable solvers and a classical Newton reference.
 
 >>> import qtransient as qt
 >>> from qtransient import powerflow as pf
@@ -10,6 +10,7 @@
 from .case import Case, from_ppc, load_matpower
 from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
 from .solve import PowerFlowResult, ac_power_flow, dc_power_flow
+from .newton import newton_power_flow
 
 __all__ = [
     "Case",
@@ -23,4 +24,5 @@ __all__ = [
     "make_bdc",
     "make_sbus",
     "make_ybus",
+    "newton_power_flow",
 ]

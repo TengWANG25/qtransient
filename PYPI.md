@@ -2,13 +2,13 @@
 
 How much can a small error in a linear solve change a voltage waveform? qtransient lets you compare sparse LU, simulated Harrow–Hassidim–Lloyd (HHL) and variational quantum linear solvers (VQLS) on the same circuit. It also provides DC and fast-decoupled AC power flow.
 
-## Install
+## Install the release candidate from a checkout
 
 ```bash
-python -m pip install qtransient==0.3.0
+python -m pip install .
 ```
 
-Python 3.10 or later is required. The simulations run locally with NumPy, SciPy and Qiskit. Install `"qtransient[tutorial]==0.3.0"` for JupyterLab, interactive controls, Matplotlib and PYPOWER. Download the [example notebooks](https://github.com/TengWANG25/qtransient/tree/v0.3.0/notebooks) separately.
+Python 3.10 or later is required. The simulations run locally with NumPy, SciPy and Qiskit. Use `python -m pip install ".[tutorial]"` for JupyterLab, interactive controls, Matplotlib and PYPOWER. The source checkout includes four worked notebooks. Version 0.4.0rc1 adds diagonal scaling, a solver benchmark, continuous-time validation and sparse Newton AC power flow.
 
 ## Test a 1 mV voltage tolerance
 
@@ -32,4 +32,4 @@ For this 500-step example the measured maximum capacitor-voltage difference from
 
 ## Research scope
 
-The transient model uses fixed-topology, lumped linear circuits. The quantum solvers assume ideal readout. Adaptive correction uses classical work to compute a voltage gain. Logical call counts do not establish a runtime advantage. See the [benchmark data](https://github.com/TengWANG25/qtransient/blob/v0.3.0/benchmarks/emt_accuracy.csv), [examples and references](https://github.com/TengWANG25/qtransient/tree/v0.3.0#readme) and [citation metadata](https://github.com/TengWANG25/qtransient/blob/v0.3.0/CITATION.cff).
+The adaptive transient model uses fixed-topology, lumped linear circuits. The quantum solvers assume ideal readout. Adaptive correction uses classical work to compute a voltage gain. Logical call counts do not establish a runtime advantage. The source tree contains separate experiments on switched circuits and finite-shot measurements. See the [project repository](https://github.com/TengWANG25/qtransient) for released examples, references and citation information.

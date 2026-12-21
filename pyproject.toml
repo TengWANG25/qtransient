@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qtransient"
-version = "0.3.0"
+version = "0.4.0rc1"
 description = "EMT simulation of electric power circuits with classical and quantum (HHL, VQLS) linear solvers"
 readme = "PYPI.md"
 license = "MIT"
@@ -42,8 +42,8 @@ tutorial = ["matplotlib>=3.7", "pypower>=5.1", "jupyterlab>=4", "ipywidgets>=8",
 [project.urls]
 Homepage = "https://github.com/TengWANG25/qtransient"
 Source = "https://github.com/TengWANG25/qtransient"
-Documentation = "https://github.com/TengWANG25/qtransient#readme"
-Changelog = "https://github.com/TengWANG25/qtransient/blob/v0.3.0/CHANGELOG.md"
+Documentation = "https://tengwang25.github.io/qtransient/"
+Changelog = "https://github.com/TengWANG25/qtransient/blob/main/CHANGELOG.md"
 Issues = "https://github.com/TengWANG25/qtransient/issues"
 
 [tool.setuptools.packages.find]

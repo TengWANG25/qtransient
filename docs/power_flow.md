@@ -1,0 +1,61 @@
+# Power flow across four network sizes
+
+Use the sparse Newton solver as a classical AC reference. Use the DC and
+fast decoupled interfaces for experiments with approximate linear solvers.
+
+```python
+from pypower.api import case300
+from qtransient import powerflow as pf
+
+case = pf.from_ppc(case300(), "case300")
+result = pf.newton_power_flow(case, tol=1e-10)
+print(result.converged, result.iterations, result.mismatch[-1])
+```
+
+Install the test extra and run `python examples/power_flow_study.py --out benchmark-run`.
+The [driver](../examples/power_flow_study.py) checks the classical AC result
+against PYPOWER's Newton power flow. It then separately compares DC analytic
+HHL against DC sparse LU. See the [full table](../benchmarks/power_flow.csv).
+
+| PYPOWER case | AC Newton steps | DC HHL | DC HHL with diagonal scaling |
+| --- | ---: | --- | --- |
+| 14 | 3 | Passed | Passed |
+| 57 | 3 | Passed | Passed |
+| 118 | 3 | Passed | Missed tolerance |
+| 300 | 5 | Indefinite | Indefinite |
+
+All four AC cases started from the supplied voltages with online generator
+setpoints. The Newton tolerance was 1e-10 per unit. Maximum voltage magnitude
+and wrapped angle differences from PYPOWER were below 1e-9 per unit and
+1e-7 degrees, respectively. Generator reactive limits are disabled. Active
+network losses include shunts. A MATPOWER type-4 bus contributes no injection,
+shunt or incident branch. Its output slot is retained for indexing, and
+its voltage is outside the solved system.
+
+The DC study uses 12 clock qubits and up to four inner refinements. A pass
+requires maximum non-reference active power mismatch below 1e-8 per unit.
+For case118 scaling reduced the condition number from about 2,896 to 597
+but left a 0.0145 per unit mismatch. The reduced DC matrix of case300 has
+a minimum eigenvalue of approximately -1.398. Its mixed-sign spectrum
+precludes the built-in positive definite HHL encoding. The driver skips
+both quantum runs and retains the classical result.
+
+## Newton equations
+
+The implementation follows the polar power balance described in the
+[MATPOWER manual, section 4.1](https://matpower.app/manual/matpower/ACPowerFlow.html).
+For voltages $v$ and current $i=Yv$, power is $S=v\odot\overline{i}$.
+Differentiate it using $dS=\mathrm{diag}(\overline i)dv+
+\mathrm{diag}(v)\overline{Ydv}$. Angle changes give
+$dv=j\mathrm{diag}(v)d\theta$, and magnitude changes give
+$dv=\mathrm{diag}(v/|v|)d|v|$. See the
+[polar derivative formulas](https://matpower.org/docs/ref/matpower7.1/lib/dSbus_dV.html)
+and [Newton residual definition](https://matpower.org/docs/ref/matpower7.1/lib/newtonpf.html).
+
+Keep the active equations at PV and PQ buses and reactive equations at PQ
+buses. Each iteration factors the resulting generally nonsymmetric Jacobian
+using sparse LU and tests a full correction, then up to 12 halvings. A step
+must keep PQ voltage magnitudes positive and decrease the largest absolute
+imbalance. A failed search returns the last accepted state with
+`converged=False`. Inspect `result.solver["stop"]`. Fast decoupled AC uses
+voltage-scaled mismatches, so residual histories have different meanings.

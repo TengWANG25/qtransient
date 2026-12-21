@@ -55,6 +55,16 @@ class _ReplayLU(LUSolver):
         return super().solve(b)
 
 
+def _shared_sources(circuit: Circuit) -> Circuit:
+    """Memoize each waveform by sample time for one controlled comparison."""
+    sampled = copy.copy(circuit)
+    sampled.elements = [
+        replace(el, waveform=lru_cache(maxsize=None)(el.waveform)) if el.waveform is not None else el
+        for el in circuit.elements
+    ]
+    return sampled
+
+
 def compare_histories(
     circuit: Circuit, dt: float, t_end: float, solver: str | LinearSolver, node: str
 ) -> HistoryComparison:
@@ -69,11 +79,7 @@ def compare_histories(
     index = _output_index(_compile(circuit, dt), node)
     candidate = get_solver(solver)
     replay = _ReplayLU(candidate, index)
-    sampled = copy.copy(circuit)
-    sampled.elements = [
-        replace(el, waveform=lru_cache(maxsize=None)(el.waveform)) if el.waveform is not None else el
-        for el in circuit.elements
-    ]
+    sampled = _shared_sources(circuit)
     reference = simulate(sampled, dt, t_end, solver=replay)
     isolated_solver = candidate.info().copy()
     feedback = simulate(sampled, dt, t_end, solver=candidate)

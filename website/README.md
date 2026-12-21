@@ -11,7 +11,7 @@ Open `site-output/index.html` directly, or run `python -m http.server 8000 --bin
 
 The generator checks all 36 configurations in [the CSV](../benchmarks/emt_accuracy.csv), recomputes five line traces and verifies peaks and maximum errors. The chart shows the first 251 samples. The metrics cover all 1,001 samples from 0 through 20 ms. The two controls in the benchmark explorer select existing results. No simulations run in a visitor's browser.
 
-The build includes the source ZIP, three notebooks, data, derivation, license, citation, contribution guide and roadmap. Review the file list in [the builder](../tools/build_docs.py) when adding source directories or downloads. Test the extracted ZIP in a clean environment before a release.
+The builder also checks 24 adaptive scaling rows from the [paired study](../benchmarks/scaling.csv). The build includes the source ZIP, four notebooks, data, derivation, license, citation, contribution guide and roadmap. Review the file list in [the builder](../tools/build_docs.py) when adding source directories or downloads. Test the extracted ZIP in a clean environment before a release.
 
 ## GitHub Pages
 

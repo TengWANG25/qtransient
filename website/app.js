@@ -65,6 +65,27 @@ function compare() {
   id("insight").textContent = "Adaptive refinement met the 1 mV target using " +
     fmt(Math.abs(delta)) + (delta < 0 ? " fewer" : " more") + (Math.abs(delta) === 1 ? " call" : " calls") +
     " than two fixed corrections. " + fixedResult;
+
+  const pair = DATA.scaling.filter(r => r.case + Math.round(r.dt_s * 1e6) === id("case").value
+    && r.clock_qubits === Number(id("clock").value));
+  const [base, scaled] = ["none", "diagonal"].map(name => pair.find(r => r.scaling === name));
+  const table = id("paired");
+  table.replaceChildren();
+  for (const row of [base, scaled]) {
+    const tr = table.insertRow();
+    for (const value of [row === base ? "Original" : "Scaled", row.condition.toFixed(2),
+                         mV(row.error), fmt(row.calls), fmt(Math.round(row.attempts))]) {
+      tr.insertCell().textContent = value;
+    }
+  }
+  function change(a, b) {
+    const pct = 100 * (b / a - 1);
+    return Math.abs(pct) < .05 ? "changed by less than 0.05%" :
+      (pct < 0 ? "fell by " : "rose by ") + Math.abs(pct).toFixed(1) + "%";
+  }
+  id("scalingNote").textContent = "With scaling, logical calls " + change(base.calls, scaled.calls)
+    + " and estimated attempts " + change(base.attempts, scaled.attempts)
+    + ". Both runs met the 1 mV solver target.";
 }
 ["case","clock"].forEach(name => id(name).addEventListener("change", compare));
 compare();

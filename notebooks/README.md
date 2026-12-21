@@ -7,6 +7,7 @@ These notebooks run independently in a Python 3.10+ environment. Each contains a
 | [Line energization](01_line.ipynb) | How far can errors travel through the circuit history? | HHL clock size and residual corrections |
 | [Adaptive voltage accuracy](02_accuracy.ipynb) | How much work does a capacitor voltage target require? | Allowed error and maximum corrections per step |
 | [IEEE 118-bus power flow](03_power_flow.ipynb) | Can apparently accurate angles still fail the power-balance check? | DC correction count and acceptance threshold |
+| [Scaling and independent validation](04_solver_study.ipynb) | Does a better-conditioned matrix always save calls? | Change the time step or clock sizes in the code |
 
 ## Launch
 
