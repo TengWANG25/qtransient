@@ -33,6 +33,7 @@ from scipy.linalg import cho_factor, cho_solve
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
 from .linsolve import LinearSolver, get_solver
+from .linsolve.base import _solve_real
 from .result import SimulationResult
 
 
@@ -246,18 +247,10 @@ def _time_grid(dt, t_end):
     return dt, n_steps
 
 
-def _solve_checked(lin, b):
-    # Keep the original RHS for independent residual checks.
-    x = np.asarray(lin.solve(b.copy()), dtype=float)
-    if x.shape != b.shape or not np.all(np.isfinite(x)):
-        raise ArithmeticError("solver returned invalid or nonfinite nodal voltages")
-    return x
-
-
 def _solve_step(lin, matrix, b, step, accuracy, limit):
     """Apply the same residual check in original units for both integrators."""
     start = time.perf_counter()
-    x = _solve_checked(lin, b)
+    x = _solve_real(lin, b, "nodal voltages")
     elapsed = time.perf_counter() - start
     r = matrix @ x - b
     extra = 0
@@ -266,7 +259,7 @@ def _solve_step(lin, matrix, b, step, accuracy, limit):
             if np.max(np.abs(r)) <= limit:
                 break
             start = time.perf_counter()
-            candidate = x + _solve_checked(lin, -r)
+            candidate = x + _solve_real(lin, -r, "nodal correction")
             elapsed += time.perf_counter() - start
             extra += 1
             new_r = matrix @ candidate - b

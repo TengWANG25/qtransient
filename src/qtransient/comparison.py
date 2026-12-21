@@ -10,8 +10,9 @@ import numpy as np
 
 from .accuracy import _output_index
 from .circuit import Circuit
-from .emt import _compile, _solve_checked, _time_grid, simulate
+from .emt import _compile, _time_grid, simulate
 from .linsolve import LinearSolver, LUSolver, get_solver
+from .linsolve.base import _solve_real
 from .result import SimulationResult
 
 
@@ -51,7 +52,7 @@ class _ReplayLU(LUSolver):
         self.candidate.prepare(A.copy())
 
     def solve(self, b):
-        self.trace.append(_solve_checked(self.candidate, b)[self.index])
+        self.trace.append(_solve_real(self.candidate, b, "nodal voltages")[self.index])
         return super().solve(b)
 
 

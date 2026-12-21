@@ -126,6 +126,11 @@ class VQLSSolver(QuantumLinearSolver):
         self._stats.update(cost=[], estimated_cost=[], evaluations=[], converged=[])
 
     # ----------------------------------------------------------------- prepare
+    def _clear_preparation(self) -> None:
+        super()._clear_preparation()
+        self.num_params = 0
+        self._theta = self._A = self._cx = self._circuit = self._obs_a2 = None
+
     def _prepare_encoding(self) -> None:
         enc = self.encoding
         q = enc.num_qubits
@@ -157,6 +162,8 @@ class VQLSSolver(QuantumLinearSolver):
 
     def state(self, theta: np.ndarray) -> np.ndarray:
         """Ansatz statevector for parameters ``theta`` (real, little endian)."""
+        if self.encoding is None:
+            raise RuntimeError("call prepare(A) first")
         q = self.encoding.num_qubits
         th = np.asarray(theta, dtype=float).reshape(self.reps + 1, q)
         psi = np.zeros(2**q)
@@ -176,6 +183,8 @@ class VQLSSolver(QuantumLinearSolver):
     # -------------------------------------------------------------------- cost
     def cost(self, theta: np.ndarray, bhat: np.ndarray) -> float:
         """Normalized global cost for a unit right-hand side ``bhat`` (padded, scaled problem)."""
+        if self.encoding is None:
+            raise RuntimeError("call prepare(A) first")
         return self._cost_grad_statevector(np.asarray(theta, float), bhat, grad=False)[0]
 
     def _cost_grad_statevector(self, theta, bhat, grad=True):

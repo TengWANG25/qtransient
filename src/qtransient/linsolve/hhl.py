@@ -134,6 +134,10 @@ class HHLSolver(QuantumLinearSolver):
         self._stats["success_probability"] = []
 
     # ----------------------------------------------------------------- prepare
+    def _clear_preparation(self) -> None:
+        super()._clear_preparation()
+        self._c = self._map = None
+
     def _prepare_encoding(self) -> None:
         enc = self.encoding
         smallest = float(np.min(np.abs(enc.eigvals)))

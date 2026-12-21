@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import time
 from dataclasses import dataclass, field
+from numbers import Integral
 from typing import Optional
 
 import numpy as np
@@ -12,6 +13,7 @@ import numpy as np
 from ..linsolve import (
     DiagonalScaling, DilationSolver, LinearSolver, LUSolver, SchurSolver, get_solver,
 )
+from ..linsolve.base import _solve_real
 from .case import BUS_I, BUS_TYPE, GEN_BUS, GEN_STATUS, GS, NONE, VA, VG, VM, Case
 from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
 
@@ -87,7 +89,7 @@ def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult
     if pvpq.size:
         rhs = p[pvpq] - Bbus[pvpq][:, ref] @ theta[ref]
         lin.prepare(Bbus[pvpq][:, pvpq])
-        theta[pvpq] = lin.solve(rhs)
+        theta[pvpq] = _solve_real(lin, rhs, "DC voltage angles")
         va[pvpq] = np.rad2deg(theta[pvpq]) + origin
     residual = (Bbus @ theta - p)[pvpq]
     mismatch = np.max(np.abs(residual), initial=0.0)
@@ -150,6 +152,8 @@ def ac_power_flow(
 
     Generator reactive limits are not enforced.
     """
+    if not isinstance(max_iter, Integral) or isinstance(max_iter, bool) or max_iter < 0:
+        raise ValueError("max_iter must be a nonnegative integer")
     _validate_tol(tol)
     t0 = time.perf_counter()
     ref, pv, pq = bus_types(case)
@@ -187,14 +191,14 @@ def ac_power_flow(
     it = 0
     while not converged and it < max_iter:
         it += 1
-        va[pvpq] -= lin_p.solve(dP)
+        va[pvpq] -= _solve_real(lin_p, dP, "AC angle correction")
         dP, dQ = mismatch(vm, va)
         history.append(max(np.max(np.abs(dP), initial=0), np.max(np.abs(dQ), initial=0)))
         if history[-1] < tol:
             converged = True
             break
         if pq.size:
-            vm[pq] -= lin_q.solve(dQ)
+            vm[pq] -= _solve_real(lin_q, dQ, "AC magnitude correction")
             dP, dQ = mismatch(vm, va)
             history.append(max(np.max(np.abs(dP), initial=0), np.max(np.abs(dQ), initial=0)))
             converged = history[-1] < tol

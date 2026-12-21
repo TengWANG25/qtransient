@@ -7,7 +7,7 @@
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**0.9.0a1 is a development preview.** It builds on the [0.8 draft](https://github.com/TengWANG25/qtransient/pull/5) with device simulations, an opt-in workflow for a future IBM Quantum run and independent checks against ngspice and PYPOWER. The official release remains 0.3.0.
+**1.0.0rc1 is a release candidate.** The six development milestones through [0.9](https://github.com/TengWANG25/qtransient/pull/6) are now in `main`. This candidate adds a [compatibility guide](docs/api_compatibility.md), a [replication protocol](docs/replication.md) and a [local rehearsal](docs/hardware.md) for a future physical experiment. The official release remains 0.3.0.
 
 | Research question | Start here |
 | --- | --- |
@@ -31,7 +31,7 @@ The included studies run on classical computers. The main EMT and power flow sol
 
 ## Install
 
-Use Python 3.10 or later in a virtual environment. From this checkout or the unpacked preview ZIP, enter the directory containing `pyproject.toml` and run
+Use Python 3.10 or later in a virtual environment. From this checkout or the unpacked candidate ZIP, enter the directory containing `pyproject.toml` and run
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -40,6 +40,18 @@ python -m pytest -q
 
 For library use alone, run `python -m pip install .`. NumPy, SciPy and Qiskit are required. The `dev` extra adds pytest, PYPOWER and Matplotlib. The `test` extra omits plotting.
 
+## Replicate three experiments
+
+From the source directory after installing `.[test]` or `.[dev]`, run
+
+```bash
+python examples/replicate.py --out benchmark-run/replication
+```
+
+The [protocol](docs/replication.md) recomputes a line transient, two signed HHL voltage estimates and AC and DC power flow on the 118-bus test case. It compares nodal voltages with a separately implemented state-space model. The optional sixth check compares RC endpoints with ngspice. Add `--require-ngspice` to fail when this check is unavailable.
+
+Review `benchmark-run/replication/report.json` for dependency versions, measured errors, thresholds and skips. No result leaves your machine. [Contributions](CONTRIBUTING.md#reproduce-a-study) can include a discrepancy or a separate implementation.
+
 ## Simulate the device experiment
 
 Use Python 3.11 or later for the optional `hardware` extra. This example runs locally without an account.
@@ -47,7 +59,11 @@ Use Python 3.11 or later for the optional `hardware` extra. This example runs lo
 ```bash
 python -m pip install -e ".[hardware]"
 python examples/hardware_study.py --out benchmark-run
+python examples/rehearse_hardware.py --out benchmark-run/rehearsal
+python examples/rehearse_hardware.py --out benchmark-run/rehearsal --replay
 ```
+
+The rehearsal saves the compiled circuits, a local receipt and simulated bit strings in a new directory. Use `--replay` to recover estimates from disk.
 
 The five-qubit circuit estimates a voltage at the end of a 100 µs ramp. In the [archived runs](benchmarks/hardware.csv), every estimate had the correct sign. All 12 individual 95% intervals contained the simulated noise-model mean and missed the ideal circuit mean. The [experiment guide](docs/hardware.md) separates integration error, circuit bias and sampling error. It also describes how to prepare a separate physical experiment. Only the explicit `hardware_job.py submit` command in that workflow can submit a billable job.
 
@@ -220,7 +236,7 @@ for the ngspice switch model, source conventions and numerical settings.
 
 ## Reproduce the benchmarks
 
-Run the preview studies in a separate output directory.
+Run the studies in a separate output directory.
 
 ```bash
 python examples/benchmark_solvers.py --check --out benchmark-run

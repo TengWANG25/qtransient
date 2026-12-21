@@ -40,6 +40,8 @@ jobs:
           python examples/readout_study.py --aer --out benchmark-run
           python examples/readout_backend.py
           python examples/hardware_study.py --out benchmark-run
+          python examples/rehearse_hardware.py --out benchmark-run/rehearsal
+          python examples/rehearse_hardware.py --out benchmark-run/rehearsal --replay
           python examples/validate_readout.py --out benchmark-run
           python examples/validate_mesh.py --out benchmark-run
       - name: Check direct and hybrid power flow through 16,384 buses
@@ -69,3 +71,29 @@ jobs:
         run: |
           python examples/inverter_study.py --check-circuits --out benchmark-run
           python examples/validate_inverter.py --out benchmark-run
+      - name: Check out the original 0.3.0 compatibility suite
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 0d97255d4b2c2d7b4015465d9fe6bbb336f3505a
+          path: previous-release
+          sparse-checkout: tests
+      - name: Test a clean wheel against 0.3.0 and run the replication protocol
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          python -m venv "$RUNNER_TEMP/clean"
+          fresh="$RUNNER_TEMP/clean/bin/python"
+          wheel=$(echo dist/*.whl)
+          "$fresh" -m pip install "$wheel[test]"
+          "$fresh" -m pip check
+          "$fresh" -c "import pathlib, qtransient, sys; assert pathlib.Path(qtransient.__file__).is_relative_to(sys.prefix)"
+          "$fresh" -m pytest -q previous-release/tests
+          "$fresh" -m pytest -q tests/test_public_api.py tests/test_solver_lifecycle.py
+          "$fresh" examples/replicate.py --require-ngspice --out benchmark-run/replication

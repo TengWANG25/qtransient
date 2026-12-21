@@ -20,7 +20,10 @@ def _factor_storage(lu):
 class LUSolver(LinearSolver):
     """Sparse LU factorization (SuperLU through SciPy), factorized once.
 
-    This is the reference every quantum result is compared against.
+    Accept dense or sparse square matrices. Solve one vector or a matrix
+    of right-hand sides stored as columns, retaining complex components.
+    Both factorization and solves use double precision. A failed prepare
+    invalidates the previous factorization.
     """
 
     name = "lu"
@@ -30,14 +33,36 @@ class LUSolver(LinearSolver):
         self._n_solves = 0
 
     def prepare(self, A) -> None:
-        self._lu = splu(sp.csc_matrix(A))
+        self._lu = None
         self._n_solves = 0
+        if not sp.issparse(A):
+            A = np.asarray(A)
+        if A.ndim != 2 or A.shape[0] != A.shape[1] or not A.shape[0]:
+            raise ValueError("expected a nonempty square matrix")
+        self._complex = np.iscomplexobj(A)
+        matrix = sp.csc_matrix(A, dtype=complex if self._complex else float, copy=True)
+        matrix.sum_duplicates()
+        if not np.isfinite(matrix.data).all():
+            raise ValueError("matrix entries must be finite")
+        self._lu = splu(matrix)
 
     def solve(self, b: np.ndarray) -> np.ndarray:
         if self._lu is None:
             raise RuntimeError("call prepare(A) before solve(b)")
+        rhs = np.asarray(b, dtype=complex if np.iscomplexobj(b) else float)
+        if rhs.ndim not in (1, 2) or rhs.shape[0] != self._lu.shape[0]:
+            raise ValueError("right-hand side must have one row per matrix row")
+        if not np.isfinite(rhs).all():
+            raise ValueError("right-hand side entries must be finite")
+        if not self._complex and np.iscomplexobj(rhs):
+            # A real LU factor can be reused for the two components.
+            x = self._lu.solve(rhs.real) + 1j * self._lu.solve(rhs.imag)
+        else:
+            x = self._lu.solve(rhs)
+        if not np.isfinite(x).all():
+            raise ArithmeticError("nonfinite LU solution")
         self._n_solves += 1
-        return self._lu.solve(np.asarray(b, dtype=float))
+        return x
 
     def info(self) -> dict:
         info = {"name": self.name, "solves": self._n_solves}

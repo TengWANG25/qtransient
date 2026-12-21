@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore hybrid AC and DC power flow on synthetic networks through 16,384 buses in the qtransient 0.9.0a1 preview.">
+<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore hybrid AC and DC power flow on synthetic networks through 16,384 buses in the qtransient 1.0.0rc1 release candidate.">
 <title>qtransient · Power system simulation in Python</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script><script defer src="app.js"></script>
@@ -12,10 +12,10 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
 <nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#tutorials">Tutorials</a><a href="#benchmarks">Benchmarks</a><a href="#api">API</a><a href="#project">Project</a></nav>
-<a class="download" href="files/qtransient-0.9.0a1.zip" download>Get 0.9.0a1</a></div></header>
+<a class="download" href="files/qtransient-1.0.0rc1.zip" download>Get 1.0.0rc1</a></div></header>
 <main id="main">
 <section class="intro"><div class="wrap split">
-<div><div class="label">Python library &nbsp; / &nbsp; Alpha preview</div>
+<div><div class="label">Python library &nbsp; / &nbsp; Release candidate</div>
 <h1>Quantum solvers<br>for power systems</h1>
 <p class="lead">Compare simulated quantum linear solvers with sparse LU. See how a small error in one time step changes the voltage waveform that follows.</p>
 <div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#hardware">Explore simulated hardware</a></div>
@@ -28,11 +28,11 @@
 <p class="note">First 5 ms shown. Peaks and error cover 20 ms with 20 µs steps, ideal HHL and no refinement.</p></div>
 </div></section>
 <div class="wrap body">
-<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#hardware">Simulated hardware</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
+<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#replicate">Replication guide</a><a href="#tutorials">Notebook tutorials</a><a href="#hardware">Simulated hardware</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
 <div class="article">
 <section id="start">
 <div class="label">Getting started</div><h2>Run a series RLC circuit</h2>
-<p>Extract the <a href="files/qtransient-0.9.0a1.zip" download>preview ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
+<p>Extract the <a href="files/qtransient-1.0.0rc1.zip" download>candidate ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
 <pre><code>python -m pip install -e ".[dev]"
 python -m pytest -q</code></pre>
 <h3>Compare the capacitor voltage</h3>
@@ -54,6 +54,16 @@ print(run.accuracy.met)
 print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 <p class="result"><strong>Expected output</strong> &nbsp; <code>True</code> and <code>0.115</code> mV. The comparison uses identical time grids. The bound assumes exact arithmetic and excludes time-discretization and component-model errors.</p>
 </section>
+<section id="replicate">
+<div class="label">Research verification</div>
+<h2>Reproduce three studies on your computer</h2>
+<p>Run this command from the installed source checkout. Five checks cover voltage history, signed readout and 118-bus power flow. A sixth compares two current ramps with ngspice when its console is available.</p>
+<pre><code>python examples/replicate.py --out benchmark-run/replication</code></pre>
+<p>Open <code>benchmark-run/replication/report.json</code> to inspect errors, thresholds, dependency versions and any skipped checks. The report stays local. Add <code>--require-ngspice</code> for a complete run.</p>
+<div class="rows">
+<a href="files/replication.md" download><strong>Replication protocol</strong><span>Review the equations, pass criteria and reporting instructions.</span><em>Guide</em></a>
+<a href="files/api_compatibility.md" download><strong>Migration to 1.0</strong><span>Check existing scripts and identify experimental interfaces.</span><em>Guide</em></a>
+</div></section>
 <section id="tutorials">
 <div class="label">JupyterLab</div><h2>Experiment with the solvers</h2>
 <p>All nine notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
@@ -233,7 +243,7 @@ python examples/ieee118_power_flow.py</code></pre>
 <details><summary>qt.SchurSolver and qt.powerflow.newton_power_flow</summary><p>For a large Jacobian use <code>qt.SchurSolver(qt.DilationSolver(qt.SignedHHLSolver(12, refine_iters=4)), size=8)</code> as the Newton solver. Check the original mismatch and the cost of classical elimination.</p></details>
 <details><summary>qt.powerflow.dc_power_flow and ac_power_flow</summary><p>Use <code>qt.powerflow.from_ppc</code> for a PYPOWER case. Check <code>converged</code> and <code>mismatch[-1]</code>. DC checks the largest absolute non-reference active power imbalance in per unit. Fast decoupled AC checks voltage-scaled P and Q mismatches. Angles are in degrees and magnitudes in per unit.</p></details>
 </section>
-<section id="studies"><div class="label">New in the preview</div><h2>Compare solvers in Python</h2>
+<section id="studies"><div class="label">Solver benchmarks</div><h2>Compare solvers in Python</h2>
 <p>After running the RLC example, compare two variants on the same inputs. Both use ideal readout.</p>
 <pre><code>report = qt.benchmark(c, 1e-5, 5e-3, "out", {
     "plain": qt.HHLSolver(6),
@@ -250,5 +260,5 @@ report.to_json("results.json")</code></pre>
 <p>qtransient is MIT-licensed research software by Teng Wang. Cite the software version and the algorithms you use. The source archive contains the test suite, contribution guide and development roadmap.</p>
 <p class="links"><a href="files/CITATION.cff" download>Citation file</a><a href="files/CONTRIBUTING.md" download>Contributing</a><a href="files/ROADMAP.md" download>Roadmap</a><a href="files/LICENSE.txt" download>MIT license</a></p>
 </section></div></div>
-</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.9.0a1 &nbsp; / &nbsp; Alpha preview</span><a href="#main">Back to top</a></div></footer>
+</main><footer><div class="wrap"><strong>qtransient</strong><span>v1.0.0rc1 &nbsp; / &nbsp; Release candidate</span><a href="#main">Back to top</a></div></footer>
 </body></html>

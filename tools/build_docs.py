@@ -29,6 +29,8 @@ from qtransient.probe import voltage_probe
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
+    "docs/api_compatibility.md",
+    "docs/replication.md",
     "benchmarks/hardware.csv",
     "benchmarks/readout_spice.csv",
     "benchmarks/mesh_validation.csv",

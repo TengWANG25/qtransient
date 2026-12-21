@@ -19,7 +19,7 @@ requires Python 3.11 or later. No account is needed for this study.
 ```bash
 python -m pip install -e ".[test,hardware]"
 python examples/hardware_study.py --out benchmark-run
-python -m pytest -q tests/test_hardware.py
+python -m pytest -q tests/test_hardware.py tests/test_rehearsal.py
 ```
 
 The [driver](../examples/hardware_study.py) used Python 3.12.10, Qiskit
@@ -69,6 +69,47 @@ time discretization, correlations and drift. The driver checks samples
 against the model with a two-sided Hoeffding bound at a per-row tail
 probability of 1e-9. Coverage of a 95% interval is a reported outcome.
 
+## Rehearse a physical trial locally
+
+Use the same environment as the study. Run the first command once in a
+**new** directory. The second command also works after restarting
+Python. Both run offline, without an IBM account, physical processor
+or billed execution.
+
+```bash
+python examples/rehearse_hardware.py --out benchmark-run/rehearsal
+python examples/rehearse_hardware.py --out benchmark-run/rehearsal --replay
+```
+
+The [rehearsal](../examples/rehearse_hardware.py) uses Runtime
+`SamplerV2` in [IBM local testing mode](https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/local-testing-mode)
+on `FakeManilaV2`. The target is fixed in the code. The default is
+4,096 shots per polarity with compiler and simulator seeds of 42.
+An optional `--shots` changes the per-circuit count for a new run.
+This tests the proposed pilot budget and file handling. The earlier
+12-run benchmark uses a different sampler, seeds and shot count.
+
+| Input | Depth | Two-qubit gates | Zeros | Ones | Estimate, V | Individual 95% interval, V |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| +1 A | 38 | 13 | 3,225 | 871 | +0.574707 | [+0.548996, +0.599596] |
+| −1 A | 41 | 14 | 929 | 3,167 | −0.546387 | [−0.571883, −0.520109] |
+
+These example values came from the 27 May 2024 Manila snapshot in
+Runtime 0.53.0 with Qiskit 2.6.3, Aer 0.18.4 and Python 3.12.10 on
+Windows. Both five-qubit circuits measured physical index 1 of the
+simulated target. Reversing the input changed the observed sign.
+Different software versions and layouts can produce different values.
+
+The local run uses the same QPY archive, circuit markers, submission
+lock, receipt checks and voltage decoder as the physical pilot. Inspect
+`plan.json` and compare each route with its row in `results.json`. The
+rehearsal also stores the one-bit outcomes in `samples.json`. Replay
+validates the job ID, backend, run markers and shot counts, then recovers
+the estimates from those bits. It checks an existing result file or
+recreates a missing one without resampling. Local job IDs have no use
+on IBM Workloads. The local and physical scripts reject one another's
+run files.
+
 ## A future physical run
 
 The separate [job script](../examples/hardware_job.py) uses a previously
@@ -113,3 +154,18 @@ without a receipt, inspect IBM Workloads first. After verifying the job
 identity, restore `receipt.json` with a `job_id` string and the unchanged
 contents of `plan.json` as its `plan` object. Never retry blindly.
 Keep account secrets out of source, command arguments and run files.
+
+### What to record for an independent replication
+
+Before collecting data, agree on the backend, number of repetitions,
+time windows, circuit order and usage budget. Treat the first pair of
+circuits as a pilot. The positive and negative circuits may route
+differently. Report both, including unexpected signs and failed jobs.
+
+For each completed pair, retain the unmodified counts, execution time,
+actual calibration information if available, layout and two-qubit gate
+counts. Record the software versions and any mitigation settings.
+Compare each voltage with the corresponding discrete target of ±2/3 V.
+Report changes across repetitions separately from the individual
+binomial intervals. A repeated run on a different day can probe drift.
+Remove private account and job identifiers before sharing data.

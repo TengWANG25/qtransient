@@ -2,13 +2,17 @@
 
 How much can a small error in a linear solve change a voltage waveform? qtransient lets you compare sparse LU, simulated Harrow–Hassidim–Lloyd (HHL) and variational quantum linear solvers (VQLS) on the same circuit. It also provides DC and fast-decoupled AC power flow.
 
-## Install the preview from a checkout
+## Install the release candidate from a checkout
 
 ```bash
 python -m pip install .
 ```
 
-Python 3.10 or later is required. The simulations run locally with NumPy, SciPy and Qiskit. Use `python -m pip install ".[tutorial]"` for JupyterLab, interactive controls, Matplotlib and PYPOWER. The source checkout includes nine worked notebooks. Version 0.9.0a1 adds simulations of an RC voltage using two historical IBM snapshots and independent comparisons with ngspice and PYPOWER. Use Python 3.11 or later with `python -m pip install ".[hardware]"` for the local device study. The package includes signed HHL for indefinite matrices, a sparse Schur complement solver and hybrid AC Newton power flow. The scale study reaches 16,384 synthetic buses with eight variables retained for the simulated quantum solve. Install `python -m pip install ".[noise]"` for the optional Qiskit Aer gate and readout models.
+Python 3.10 or later is required. The simulations run locally with NumPy, SciPy and Qiskit. Use `python -m pip install ".[tutorial]"` for JupyterLab, interactive controls, Matplotlib and PYPOWER. The source checkout includes nine worked notebooks. Version 1.0.0rc1 includes a compatibility guide, local device rehearsal and a replication protocol with reference calculations for transients and power flow. Use Python 3.11 or later with `python -m pip install ".[hardware]"` for the local device study. The package includes signed HHL for indefinite matrices, a sparse Schur complement solver and hybrid AC Newton power flow. The scale study reaches 16,384 synthetic buses with eight variables retained for the simulated quantum solve. Install `python -m pip install ".[noise]"` for the optional Qiskit Aer gate and readout models.
+
+## Reproduce the candidate results
+
+Install `python -m pip install ".[test]"` from the candidate source. Run `python examples/replicate.py --out benchmark-run/replication` to generate a local report with version information, acceptance limits and observed errors. The optional ngspice check is marked as skipped when its console executable is unavailable. No physical device or account is required.
 
 ## Test a 1 mV voltage tolerance
 

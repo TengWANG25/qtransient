@@ -33,6 +33,17 @@ class LinearSolver(ABC):
         return {"name": self.name}
 
 
+def _solve_real(solver, rhs, quantity):
+    """Keep the original RHS and reject invalid backend results before any cast."""
+    result = np.asarray(solver.solve(rhs.copy()))
+    if result.shape != rhs.shape or result.dtype.kind not in "fiu":
+        raise ArithmeticError(f"invalid or nonfinite {quantity}, expected a real vector")
+    result = result.astype(float, copy=False)
+    if not np.isfinite(result).all():
+        raise ArithmeticError(f"invalid or nonfinite {quantity}")
+    return result
+
+
 class QuantumLinearSolver(LinearSolver):
     """Common steps of the quantum solvers.
 
@@ -72,10 +83,21 @@ class QuantumLinearSolver(LinearSolver):
         self._stats = {"calls": []}
 
     # public API --------------------------------------------------------------
-    def prepare(self, A: Any) -> None:
-        self.encoding = encode_spd(A, self.max_qubits)
+    _encode_matrix = staticmethod(encode_spd)
+
+    def _clear_preparation(self) -> None:
+        self.encoding = None
         self._reset_stats()
-        self._prepare_encoding()
+
+    def prepare(self, A: Any) -> None:
+        """Prepare a new system. Failed validation or setup leaves no active system."""
+        self._clear_preparation()
+        self.encoding = self._encode_matrix(A, self.max_qubits)
+        try:
+            self._prepare_encoding()
+        except Exception:
+            self._clear_preparation()
+            raise
 
     def _solve_padded(self, rhs: np.ndarray, matrix: np.ndarray) -> np.ndarray:
         nrm = np.linalg.norm(rhs)

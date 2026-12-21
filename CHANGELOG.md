@@ -1,3 +1,10 @@
+# 1.0.0rc1 · Release candidate
+
+- Define a [proposed 1.x compatibility policy](docs/api_compatibility.md). Test public call signatures, result fields, voltage conventions, solver extensions and power flow. Run the original 0.3.0 tests against an installed wheel in CI.
+- Reset solver state after failed setup. Preserve complex components and accept single-precision inputs in standalone sparse LU. Reject invalid solver output before real-valued transient and power-flow calculations. Require a nonnegative integer iteration budget in fast decoupled AC power flow.
+- Add a [replication protocol](docs/replication.md), a JSON result with explicit skip reasons and a research replication issue form.
+- [Rehearse the IBM experiment locally](docs/hardware.md#rehearse-a-physical-trial-locally). Verify the archived circuits, receipt, polarity order and individual bits when replaying a run. No physical device data are included.
+
 # 0.9.0a1 · Development preview
 
 - Compile batches of signed HHL readouts, inspect routing and decode ordered V2 sampler results.

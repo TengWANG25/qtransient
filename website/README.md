@@ -21,6 +21,8 @@ The large-network explorer uses the [72 saved power flows](../benchmarks/large_n
 
 The [simulated hardware explorer](../docs/hardware.md) decodes 12 count pairs, checks individual 95% intervals and verifies the one-step target against the [RC benchmark](../benchmarks/readout_spice.csv). Model means come from the archived local Aer runs. The builder also checks all 26 [independent power-flow comparisons](../benchmarks/mesh_validation.csv). Building the site requires only the core dependencies. Tutorial 9 reads data and an example script from the unpacked source ZIP.
 
+The replication section links to the [protocol](../docs/replication.md) and [compatibility guide](../docs/api_compatibility.md). The source ZIP includes the drivers. Reports and individual job files stay outside the documentation build.
+
 ## GitHub Pages
 
 In the GitHub repository, open **Settings → Pages** and select **GitHub Actions** as the build source. On the default branch, choose **Actions → Publish documentation → Run workflow**. Inspect the deployment URL and test the downloads. Repeat after a documentation change. This manual workflow deploys the site independently of the [software release](../docs/maintainers.md).

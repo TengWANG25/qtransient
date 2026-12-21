@@ -2,6 +2,10 @@
 
 A small circuit that exposes a numerical error is as useful as a new solver. You can also improve a tutorial, check a derivation or contribute a benchmark with a reference solution. The [roadmap](ROADMAP.md) lists proposed studies.
 
+## Reproduce a study
+
+The [replication guide](docs/replication.md) describes three experiments and their pass criteria. From a checkout with the test dependencies, run `python examples/replicate.py --out benchmark-run/replication`. The script keeps results on your machine. To share a repeat or an independent calculation, review the JSON for private details and select **Research replication** under **Issues**. Include the commit, changes to inputs, errors with units and any skipped checks. Share only data you have permission to publish.
+
 ## Report an issue
 
 Use the repository's **Issues** tab. For a numerical discrepancy, include a runnable case, the reference you used, the observed difference and its units. Give the time step, end time, solver settings and seed where applicable. For power flow, include the case source, initialization, tolerance and solver for each subproblem.

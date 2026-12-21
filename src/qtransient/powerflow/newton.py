@@ -8,6 +8,7 @@ import numpy as np
 from scipy.sparse import bmat, diags
 
 from ..linsolve import LUSolver, get_solver
+from ..linsolve.base import _solve_real
 from .case import BUS_I, VA, Case
 from .network import bus_types, make_sbus, make_ybus
 from .solve import PowerFlowResult, _gen_voltage_start, _validate_tol
@@ -98,9 +99,7 @@ def newton_power_flow(case: Case, *, tol: float = 1e-8, max_iter: int = 20,
     reason = "iteration limit"
     while norm >= tol and stats["preparations"] < max_iter:
         lin.prepare(_jacobian(Y, v, free, pq))
-        step = np.asarray(lin.solve(-f))
-        if step.shape != f.shape or np.iscomplexobj(step) or not np.isfinite(step).all():
-            raise ArithmeticError("invalid or nonfinite Newton correction")
+        step = _solve_real(lin, -f, "Newton correction")
         _record_step(stats, lin)
         for k in range(13):
             alpha = 2.0 ** -k
