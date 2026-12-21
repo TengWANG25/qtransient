@@ -8,14 +8,14 @@ The first question for qtransient is how much linear-solver accuracy a transient
 - [History replay and a finite-horizon voltage bound](docs/accuracy.md) for one unknown node on a fixed network.
 - [EMT benchmark data](benchmarks/emt_accuracy.csv) and [IEEE 118-bus power flow](examples/ieee118_power_flow.py).
 
-## Release candidate · 0.4.0rc1
+## Development preview · 0.5.0a1
 
 The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation.md) are ready for review. The later milestones below are proposed release goals. Experimental modules in this branch demonstrate parts of them.
 
 | Milestone | In this branch | Still to demonstrate |
 | --- | --- | --- |
-| 0.4 | Diagonal scaling, 72 EMT cases, six independent continuous-time checks | Review API and benchmark reproducibility, validate against a separate circuit simulator |
-| 0.5 | Scheduled finite-resistance changes and fault clearing | General topology changes, event localization and propagation of error across events |
+| 0.4 | Diagonal scaling, 72 EMT cases, six independent continuous-time checks | Review API and reproduce the [ngspice comparisons](docs/spice.md) on more platforms |
+| 0.5 | Scheduled openings and reclosing, off-grid events, fault clearing and [voltage bounds through switching](docs/switched_accuracy.md) | State-triggered events, arbitrary topologies, and validation on measured data |
 | 0.6 | Synchronous buck and three uncoupled phases | Coupled networks, device models and validation of switching waveforms |
 | 0.7 | Finite-shot basis probabilities, readout flips, caller-supplied V2 sampler | Signed observable recovery, realistic noise and device runs |
 | 0.8 | Classical sparse Newton and a 14–300 bus comparison | More network families, scalability measurements and handling of unsupported quantum matrices |
@@ -27,7 +27,7 @@ The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation
 | --- | --- | --- |
 | How conservative is the voltage bound? | Vary damping, time step and horizon across RC, RLC and line models. | Peak error, residual bound, LU preparation time, correction counts and missed targets. |
 | When does scaling save work? | Extend the [paired study](benchmarks/scaling.csv) across damping ratios, clock sizes and line lengths. | Condition number, load waveform error, logical calls and expected post-selection attempts, including regressions. |
-| How should topology changes affect the analysis? | Extend the [switching experiment](docs/switching.md) to derive how prior errors propagate across an event. | A reference waveform, state continuity test and bound for the full run. |
+| How much extra work does the [switched bound](docs/switched_accuracy.md) require? | Sweep fault duration, damping and grid spacing. | Voltage error relative to LU and ngspice, bound conservatism, setup time and solve counts. |
 
 ## Longer-term directions
 

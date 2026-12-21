@@ -162,11 +162,11 @@ def test_invalid_schedule(events, msg):
         simulate_switched(shunt_fault(), .001, .003, events)
 
 
-def test_invalid_horizon_and_no_fixed_gain():
+def test_invalid_horizon_and_accuracy_type():
     with pytest.raises(ValueError, match="grid"):
         simulate_switched(shunt_fault(), .001, .0031, [])
     with pytest.raises(TypeError, match="accuracy"):
-        simulate_switched(shunt_fault(), .001, .003, [], accuracy=qt.VoltageTolerance("out", .1))
+        simulate_switched(shunt_fault(), .001, .003, [], accuracy=object())
 
 
 @pytest.mark.parametrize("options", [

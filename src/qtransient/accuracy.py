@@ -1,4 +1,4 @@
-"""Finite-horizon voltage bounds for a fixed trapezoidal RLC network.
+"""Finite-horizon voltage bounds for trapezoidal and switched RLC networks.
 
 See docs/accuracy.md for the discrete error dynamics and adjoint recurrence.
 These are bounds on errors from inexact linear solves on the same time grid.
@@ -71,6 +71,26 @@ class VoltageGain:
 
 
 @dataclass(frozen=True)
+class SwitchedVoltageGain:
+    """Energy-based gain for each stored sample on a switched grid.
+
+    step_ohm[k] multiplies the maximum absolute nodal residual through
+    sample k. The first entry is zero for the initial state.
+    """
+
+    node: str
+    step_ohm: np.ndarray
+
+    @property
+    def peak_ohm(self) -> float:
+        return float(np.max(self.step_ohm))
+
+    def residual_limit_a(self, atol_v: float) -> float:
+        _positive_voltage(atol_v)
+        return float(atol_v / self.peak_ohm)
+
+
+@dataclass(frozen=True)
 class VoltageReport:
     """Diagnostics for a simulation using VoltageTolerance.
 
@@ -80,7 +100,7 @@ class VoltageReport:
     """
 
     target: VoltageTolerance
-    gain: VoltageGain
+    gain: VoltageGain | SwitchedVoltageGain
     residual_limit_a: float
     error_bound_v: float
     refinements: np.ndarray
