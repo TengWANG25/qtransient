@@ -42,6 +42,60 @@ function plot(clock) {
 controls.forEach(button => button.addEventListener("click", () => plot(button.textContent)));
 plot("5");
 
+function plotInverter() {
+  const load = id("invLoad").value;
+  const run = DATA.inverter[load];
+  const view = Number(id("invView").value);
+  const labels = view === 0 ? ["AB", "BC", "CA"] : ["A", "B", "C"];
+  const svg = id("inverterTrace");
+  svg.replaceChildren();
+  svg.setAttribute("aria-label", (view ? "Line" : "Winding") + " currents with " + load +
+    " ohms in AB, from 20 to 40 milliseconds");
+  const rms = id("invRms");
+  rms.replaceChildren();
+  const x = t => 36 + 25.5 * (t - 20);
+  const limit = view ? 20 : 12;
+  const y = i => 109 - 93 * i / limit;
+  const colors = ["#64e9d1", "#ffc570", "#ccafff"];
+  function draw(tag, attrs, text) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k,v] of Object.entries(attrs)) element.setAttribute(k, v);
+    if (text !== undefined) element.textContent = text;
+    svg.append(element);
+  }
+  for (let k = -2; k <= 2; k++) {
+    const value = k * limit / 2;
+    draw("line", {x1:x(20), x2:x(40), y1:y(value), y2:y(value), stroke:k ? "#36546a" : "#69869b"});
+    draw("text", {x:28, y:y(value)+4, fill:"#c7dce4", "text-anchor":"end"}, value);
+  }
+  for (let t = 20; t <= 40; t += 4) {
+    draw("text", {x:x(t), y:225, fill:"#c7dce4", "text-anchor":"middle"}, t === 40 ? "40 ms" : t);
+  }
+  labels.forEach((label, j) => {
+    id("leg"+"ABC"[j]).textContent = label;
+    const points = run.samples.map(s => x(s[0]).toFixed(3)+","+y(s[1+view+j]).toFixed(3));
+    draw("polyline", {points:points.join(" "), stroke:colors[j], fill:"none", "stroke-width":1.9,
+      "stroke-linejoin":"round", "stroke-dasharray":["none","7 3","2 2"][j]});
+    const item = document.createElement("div");
+    const name = document.createElement("small");
+    name.textContent = label + " RMS";
+    const value = document.createElement("strong");
+    value.textContent = run.rms[view+j].toFixed(3) + " A";
+    value.style.color = colors[j];
+    item.append(name, value);
+    rms.append(item);
+  });
+  const lineC = run.rms[5].toFixed(3) + " A RMS";
+  id("invSummary").textContent = load === "6"
+    ? "The three winding currents sum to zero within numerical precision. Line C carries " +
+      lineC + ". Try lowering the AB resistance."
+    : "The circulating component rises to " + run.circulating.toFixed(3) +
+      " A RMS. The current changes in CA and BC cancel in their difference, so line C still carries " +
+      lineC + " in this model.";
+}
+["invLoad","invView"].forEach(name => id(name).addEventListener("change", plotInverter));
+plotInverter();
+
 function plotFault() {
   const study = DATA.fault;
   const run = study.cases[id("faultStep").value];

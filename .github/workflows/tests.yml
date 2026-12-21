@@ -47,3 +47,8 @@ jobs:
           python examples/fault_clearing.py --check-circuits --out benchmark-run
           python examples/validate_spice.py --out benchmark-run
           python examples/measure_hhl.py
+      - name: Check coupled inverter against Qiskit and ngspice
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          python examples/inverter_study.py --check-circuits --out benchmark-run
+          python examples/validate_inverter.py --out benchmark-run

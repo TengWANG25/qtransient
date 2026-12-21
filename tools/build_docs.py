@@ -20,6 +20,8 @@ import qtransient as qt
 from line_energization import build_circuit
 from fault_clearing import CLEAR, END, ON, continuous, feeder
 from qtransient.switching import simulate_switched
+from qtransient.inverter import cycle_metrics, three_phase_inverter
+from validate_inverter import exact_delta
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
@@ -29,6 +31,12 @@ DOWNLOADS = (
     "benchmarks/power_flow.csv",
     "benchmarks/fault_clearing.csv",
     "benchmarks/spice.csv",
+    "benchmarks/inverter.csv",
+    "benchmarks/inverter_spice.csv",
+    "docs/inverter.md",
+    "docs/inverter_spice.md",
+    "docs/mutual.md",
+    "notebooks/06_inverter.ipynb",
     "docs/spice.md",
     "docs/switched_accuracy.md",
     "notebooks/05_fault_clearing.ipynb",
@@ -168,6 +176,38 @@ def fault_traces():
     return dict(start=1000 * ON, stop=1000 * CLEAR, cases=cases)
 
 
+def inverter_traces():
+    """Solve both load cases. Check the balanced waveform before rounding for display."""
+    with (ROOT / "benchmarks/inverter_spice.csv").open(encoding="utf-8", newline="") as stream:
+        check = next(row for row in csv.DictReader(stream) if float(row["dt_s"]) == 20e-6)
+    with (ROOT / "benchmarks/inverter.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    expected = {(m, scaling) for m in range(6, 10) for scaling in ("none", "diagonal")}
+    if len(rows) != 8 or {(int(r["clock_qubits"]), r["scaling"]) for r in rows} != expected:
+        raise ValueError("incomplete inverter study")
+    data = {}
+    for resistance in (6, 3):
+        circuit, gates = three_phase_inverter(resistance_ohm=(resistance, 6, 6))
+        run = simulate_switched(circuit, 20e-6, .04, gates, align_events=True)
+        coils = np.column_stack([run.i(name) for name in ("Lab", "Lbc", "Lca")])
+        lines = coils - np.roll(coils, 1, axis=1)
+        if resistance == 6:
+            delta = np.max(np.abs(coils - exact_delta(run.t)))
+            if abs(delta - float(check["lu_vs_exact_a"])) > 1e-8:
+                raise ValueError("balanced inverter differs from recorded waveform check")
+            balanced_c = lines[:, 2]
+        elif not np.allclose(lines[:, 2], balanced_c, atol=1e-10, rtol=0):
+            raise ValueError("line C changed unexpectedly")
+        rms = [cycle_metrics(run.t, v).rms for v in np.column_stack([coils, lines]).T]
+        if resistance == 6 and any(abs(float(r["lu_ab_rms_a"]) - rms[0]) > 1e-8 for r in rows):
+            raise ValueError("inverter RMS mismatch")
+        keep = run.t >= .02
+        data[resistance] = dict(
+            samples=np.round(np.column_stack([run.t * 1000, coils, lines])[keep], 7).tolist(),
+            rms=rms, circulating=cycle_metrics(run.t, coils.mean(axis=1)).rms)
+    return data
+
+
 def source_files():
     paths = {path for pattern in SOURCE_PATTERNS for path in ROOT.glob(pattern)}
     for path in sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix()):
@@ -184,7 +224,8 @@ def build(out):
         raise ValueError("Choose a separate site output directory")
     rows = benchmark_rows()
     data = json.dumps({"rows": rows, "traces": line_traces(rows),
-                       "scaling": scaling_rows(rows), "fault": fault_traces()}, allow_nan=False)
+                       "scaling": scaling_rows(rows), "fault": fault_traces(),
+                       "inverter": inverter_traces()}, allow_nan=False)
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
@@ -201,7 +242,7 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces and 3 fault grids")
+    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids and 2 inverter loads")
 
 
 if __name__ == "__main__":

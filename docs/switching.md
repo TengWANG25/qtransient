@@ -124,6 +124,10 @@ the fixed solver, set `refine_iters=0` when specifying a voltage target.
 
 ## Three phases and a buck converter
 
+For electrically and magnetically coupled loads, start with the
+[three-phase inverter](inverter.md). The older shunt example below
+deliberately isolates the three phases.
+
 Run `python examples/switched_circuits.py` from the checkout. The [example](../examples/switched_circuits.py) models three uncoupled 230 V RMS sources at 50 Hz separated by 120 degrees, each with a 1 Ω, 2 mH feeder and a grounded 20 Ω load. A phase A shunt changes from 1 MΩ to 0.25 Ω at 20 ms and clears at 40 ms. At 20 µs per step, the three consecutive one-cycle RMS voltages on A are 218.930 V, 40.960 V and 239.231 V using sparse LU. The last window includes the clearing transient. The other phases are electrically independent in this model.
 
 ```python

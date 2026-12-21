@@ -9,6 +9,7 @@ These notebooks run independently in a Python 3.10+ environment. Each contains a
 | [IEEE 118-bus power flow](03_power_flow.ipynb) | Can apparently accurate angles still fail the power-balance check? | DC correction count and acceptance threshold |
 | [Scaling and independent validation](04_solver_study.ipynb) | Does a better-conditioned matrix always save calls? | Change the time step or clock sizes in the code |
 | [Fault clearing](05_fault_clearing.ipynb) | How does a shunt fault affect voltage recovery? | Compare clock sizes, scaling and the reference waveform |
+| [Three-phase PWM inverter](06_inverter.ipynb) | Can a winding current change without changing the current in line C? | Vary a delta branch resistance, modulation and HHL corrections |
 
 ## Launch
 

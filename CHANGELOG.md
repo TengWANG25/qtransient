@@ -1,3 +1,10 @@
+# 0.6.0a1 · Development preview
+
+- Define signed [mutual inductances](docs/mutual.md) for multi-winding groups. Both transient integrators and both solver-error bounds include the coupling.
+- Model a [two-level three-phase inverter](docs/inverter.md) with a delta or floating-wye load. Generate sinusoidal PWM or specify per-leg duties. Compute duration-weighted RMS and fundamental RMS on variable grids.
+- Compare eight analytic HHL configurations, check a carrier period with ideal Qiskit and [compare three winding currents with ngspice](docs/inverter_spice.md).
+- Explore an unbalanced delta in [tutorial 6](notebooks/06_inverter.ipynb) and the offline documentation.
+
 # 0.5.0a1 · Development preview
 
 - Open or reclose resistor branches exactly with `SwitchEvent`. Insert scheduled events between nominal samples with `align_events=True`. Strict grid checks remain the default.

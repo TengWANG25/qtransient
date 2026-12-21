@@ -12,7 +12,7 @@
 True
 """
 
-from . import powerflow
+from . import inverter, powerflow
 from .accuracy import VoltageGain, VoltageReport, VoltageTolerance, voltage_gain
 from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
@@ -22,7 +22,7 @@ from .linsolve import DiagonalScaling, HHLSolver, LinearSolver, LUSolver, VQLSSo
 from .result import SimulationResult
 from .sources import constant, sine, step
 
-__version__ = "0.5.0a1"
+__version__ = "0.6.0a1"
 
 __all__ = [
     "Circuit",
@@ -46,6 +46,7 @@ __all__ = [
     "constant",
     "sine",
     "step",
+    "inverter",
     "powerflow",
     "__version__",
 ]
