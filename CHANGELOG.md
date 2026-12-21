@@ -1,3 +1,10 @@
+# 0.9.0a1 · Development preview
+
+- Compile batches of signed HHL readouts, inspect routing and decode ordered V2 sampler results.
+- Compare [12 local device simulations](docs/hardware.md) using historical Lima and Manila snapshots. Explore the results in [tutorial 9](notebooks/09_hardware.ipynb) and the interactive documentation.
+- Prepare a separate opt-in IBM Runtime pilot with an explicit shot budget, saved circuits and a job receipt. No physical device results are included.
+- Check [16 RC endpoint calculations](docs/readout_spice.md) against an analytical solution and ngspice. Verify [26 hybrid AC and DC runs](docs/mesh_validation.md) against PYPOWER and independently reconstruct branch powers.
+
 # 0.8.0a1 · Development preview
 
 - Add [signed HHL](docs/signed_hhl.md) for nonsingular symmetric systems with either sign of eigenvalue. The existing positive definite solvers keep their original matrix requirements.

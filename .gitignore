@@ -10,6 +10,7 @@ venv/
 .ipynb_checkpoints/
 .DS_Store
 benchmark-run/
+qpu-runs/
 site-output/
 .ipython/
 .jupyter/

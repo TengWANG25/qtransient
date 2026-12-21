@@ -24,9 +24,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install
         run: python -m pip install -e ".[test]"
-      - name: Install optional gate noise simulator
+      - name: Install Aer and the IBM snapshot provider
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
-        run: python -m pip install -e ".[noise]"
+        run: python -m pip install -e ".[hardware]"
       - name: Install the external circuit simulator
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: |
@@ -39,6 +39,9 @@ jobs:
         run: |
           python examples/readout_study.py --aer --out benchmark-run
           python examples/readout_backend.py
+          python examples/hardware_study.py --out benchmark-run
+          python examples/validate_readout.py --out benchmark-run
+          python examples/validate_mesh.py --out benchmark-run
       - name: Check direct and hybrid power flow through 16,384 buses
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         env:

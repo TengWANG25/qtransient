@@ -12,6 +12,7 @@ These notebooks run independently in a Python 3.10+ environment. Each contains a
 | [Three-phase PWM inverter](06_inverter.ipynb) | Can a winding current change without changing the current in line C? | Vary a delta branch resistance, modulation and HHL corrections |
 | [Signed HHL readout](07_readout.ipynb) | Can more shots remove voltage bias? | Change the shot counts, clock size and readout flip probability |
 | [Large synthetic grids](08_scaling.ipynb) | How much of a large grid reaches the quantum solver? | Change the retained angles, clock size and correction budget |
+| [Device simulations](09_hardware.ipynb) | How much error comes from the time step, device model and sampling? | Switch current polarity, snapshot and compilation seed |
 
 ## Launch
 
@@ -22,7 +23,7 @@ python -m pip install -e ".[tutorial]"
 python -m jupyter lab notebooks
 ```
 
-Choose the kernel from that environment. Select **Run All Cells** before changing a slider. If the widget panel is unavailable, change the arguments to `compare()`, `assess()` or `check_dc()` in the worked example and rerun that cell. The saved charts show the default settings. Interactive widget state is intentionally omitted so that each kernel creates fresh controls.
+Choose the kernel from that environment. Select **Run All Cells** before changing a slider. If the widget panel is unavailable, change the arguments to `compare()`, `assess()` or `check_dc()` in the worked example and rerun that cell. Tutorial 9 reads two CSV files from the source checkout. Keep its `benchmarks` folder beside `notebooks`. The saved charts show the default settings. Interactive widget state is intentionally omitted so that each kernel creates fresh controls.
 
 ## Interpret the results
 

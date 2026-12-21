@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore hybrid AC and DC power flow on synthetic networks through 16,384 buses in the qtransient 0.8.0a1 preview.">
+<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore hybrid AC and DC power flow on synthetic networks through 16,384 buses in the qtransient 0.9.0a1 preview.">
 <title>qtransient · Power system simulation in Python</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script><script defer src="app.js"></script>
@@ -12,13 +12,13 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
 <nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#tutorials">Tutorials</a><a href="#benchmarks">Benchmarks</a><a href="#api">API</a><a href="#project">Project</a></nav>
-<a class="download" href="files/qtransient-0.8.0a1.zip" download>Get 0.8.0a1</a></div></header>
+<a class="download" href="files/qtransient-0.9.0a1.zip" download>Get 0.9.0a1</a></div></header>
 <main id="main">
 <section class="intro"><div class="wrap split">
 <div><div class="label">Python library &nbsp; / &nbsp; Alpha preview</div>
 <h1>Quantum solvers<br>for power systems</h1>
 <p class="lead">Compare simulated quantum linear solvers with sparse LU. See how a small error in one time step changes the voltage waveform that follows.</p>
-<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#networks">Explore larger grids</a></div>
+<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#hardware">Explore simulated hardware</a></div>
 <p class="meta">Python 3.10+ &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; Runs on a CPU</p></div>
 <div class="scope"><div class="chart-top"><h2>Line energization</h2><div class="switch" aria-label="HHL clock qubits" role="group">
 <span>Clock qubits</span><button aria-pressed="true">5</button><button aria-pressed="false">6</button><button aria-pressed="false">7</button><button aria-pressed="false">8</button></div></div>
@@ -28,11 +28,11 @@
 <p class="note">First 5 ms shown. Peaks and error cover 20 ms with 20 µs steps, ideal HHL and no refinement.</p></div>
 </div></section>
 <div class="wrap body">
-<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
+<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#tutorials">Notebook tutorials</a><a href="#hardware">Simulated hardware</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
 <div class="article">
 <section id="start">
 <div class="label">Getting started</div><h2>Run a series RLC circuit</h2>
-<p>Extract the <a href="files/qtransient-0.8.0a1.zip" download>preview ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
+<p>Extract the <a href="files/qtransient-0.9.0a1.zip" download>preview ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
 <pre><code>python -m pip install -e ".[dev]"
 python -m pytest -q</code></pre>
 <h3>Compare the capacitor voltage</h3>
@@ -56,7 +56,7 @@ print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 </section>
 <section id="tutorials">
 <div class="label">JupyterLab</div><h2>Experiment with the solvers</h2>
-<p>All eight notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
+<p>All nine notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
 <pre><code>python -m pip install -e ".[tutorial]"
 python -m jupyterlab notebooks</code></pre>
 <div class="rows">
@@ -68,7 +68,31 @@ python -m jupyterlab notebooks</code></pre>
 <a href="files/06_inverter.ipynb" download><strong>Three-phase PWM</strong><span>Trace an unbalanced delta load through three coupled windings.</span><em>Download .ipynb</em></a>
 <a href="files/07_readout.ipynb" download><strong>Signed voltage readout</strong><span>Reverse the current and compare shot uncertainty with measurement bias.</span><em>Download .ipynb</em></a>
 <a href="files/08_scaling.ipynb" download><strong>Scaling to 16,384 buses</strong><span>Measure the work behind an eight-variable quantum subproblem.</span><em>Download .ipynb</em></a>
+<a href="files/09_hardware.ipynb" download><strong>Device noise and voltage error</strong><span>Decode archived counts in the source ZIP and separate three sources of error.</span><em>Download .ipynb</em></a>
 </div></section>
+<section id="hardware">
+<div class="label">Simulated hardware &nbsp; / &nbsp; Five qubits</div>
+<h2>How much does noise shift the voltage?</h2>
+<p>Ramp a current from zero to ±1 A over 100 µs in a two-node RC circuit. Compare two local Aer simulations based on historical Lima and Manila calibrations. Each estimate uses 8,192 simulated shots. No physical processor ran these circuits.</p>
+<div class="filters">
+<label>Current at 100 µs<select id="deviceSign"><option value="1">+1 A · Injection</option><option value="-1">−1 A · Withdrawal</option></select></label>
+<label>Compiler seed<select id="deviceSeed"><option>17</option><option selected>42</option><option>97</option></select></label>
+</div>
+<div class="scope readout-plot">
+<div class="legend"><span>Voltage at b (V)</span><span class="coil-c">Continuous</span><span class="lu">One-step LU</span><span>◇ Model mean</span><span class="sample-key">Estimate and 95% interval</span></div>
+<svg id="deviceTrace" viewBox="0 0 620 194" role="img" aria-label="Simulated Lima and Manila estimates with individual 95% intervals"></svg>
+<div class="chart-bottom" aria-live="polite">
+<div><small>Continuous RC</small><strong id="deviceExact"></strong></div>
+<div><small>LU and ideal HHL</small><strong id="deviceLU"></strong></div>
+<div><small>Integration error</small><strong id="deviceError"></strong></div>
+</div>
+</div>
+<div class="tablebox"><table aria-label="Simulated hardware results"><thead><tr><th>Snapshot</th><th>Zeros</th><th>Mean (V)</th><th>Estimate (V)</th><th>95% interval (V)</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+<p id="deviceNote" class="result" aria-live="polite"></p>
+<p>One trapezoidal step and the ideal HHL circuit give the same discrete voltage. The gap to the continuous solution comes from the step size. Each interval covers sampling uncertainty under a fixed noise model. Changing the seed can change the compiled gates and the sampled counts.</p>
+<p><a href="files/hardware.csv" download>12 simulated runs</a> &nbsp; · &nbsp; <a href="files/hardware.md" download>Experiment guide</a> &nbsp; · &nbsp; <a href="files/09_hardware.ipynb" download>Tutorial 9</a></p>
+<p><a href="files/readout_spice.md" download>RC derivation and ngspice check</a> &nbsp; · &nbsp; <a href="files/readout_spice.csv" download>16 endpoint comparisons</a></p>
+</section>
 <section id="networks">
 <div class="label">Power flow &nbsp; / &nbsp; 72 simulations</div>
 <h2>How much of the network reaches HHL?</h2>
@@ -98,6 +122,9 @@ python -m jupyterlab notebooks</code></pre>
 <div class="tablebox"><table aria-label="Power flow comparison"><thead><tr><th>Method</th><th>Mismatch (pu)</th><th>Target</th><th>Calls</th><th>Time (ms)</th></tr></thead><tbody id="gridRows"></tbody></table></div>
 <p>Every row uses a 10⁻⁸ pu target in the full network. Calls count ideal HHL applications. Times are medians of three local CPU runs. Direct methods skip elimination. All HHL rows allow four corrections unless labeled otherwise. The largest grids are synthetic.</p>
 <p><a href="files/large_networks.csv" download>72 results</a> &nbsp; · &nbsp; <a href="files/large_networks.md" download>Study guide</a> &nbsp; · &nbsp; <a href="files/signed_hhl.md" download>Signed clock</a> &nbsp; · &nbsp; <a href="files/synthetic.md" download>Synthetic grids</a> &nbsp; · &nbsp; <a href="files/08_scaling.ipynb" download>Tutorial 8</a></p>
+<h3>Independent checks against PYPOWER</h3>
+<p id="meshCheck"></p>
+<p><a href="files/mesh_validation.csv" download>26 AC and DC comparisons</a> &nbsp; · &nbsp; <a href="files/mesh_validation.md" download>Validation protocol</a></p>
 </section>
 <section id="readout">
 <div class="label">Finite shots &nbsp; / &nbsp; RC transient</div>
@@ -223,5 +250,5 @@ report.to_json("results.json")</code></pre>
 <p>qtransient is MIT-licensed research software by Teng Wang. Cite the software version and the algorithms you use. The source archive contains the test suite, contribution guide and development roadmap.</p>
 <p class="links"><a href="files/CITATION.cff" download>Citation file</a><a href="files/CONTRIBUTING.md" download>Contributing</a><a href="files/ROADMAP.md" download>Roadmap</a><a href="files/LICENSE.txt" download>MIT license</a></p>
 </section></div></div>
-</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.8.0a1 &nbsp; / &nbsp; Alpha preview</span><a href="#main">Back to top</a></div></footer>
+</main><footer><div class="wrap"><strong>qtransient</strong><span>v0.9.0a1 &nbsp; / &nbsp; Alpha preview</span><a href="#main">Back to top</a></div></footer>
 </body></html>

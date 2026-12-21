@@ -7,10 +7,13 @@
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**0.8.0a1 is a development preview.** It builds on the [0.7 draft](https://github.com/TengWANG25/qtransient/pull/4) with a signed HHL solver, sparse elimination and hybrid Newton power flow. The official release remains 0.3.0.
+**0.9.0a1 is a development preview.** It builds on the [0.8 draft](https://github.com/TengWANG25/qtransient/pull/5) with device simulations, an opt-in workflow for a future IBM Quantum run and independent checks against ngspice and PYPOWER. The official release remains 0.3.0.
 
 | Research question | Start here |
 | --- | --- |
+| How far does simulated device noise shift a voltage? | [Experiment guide](docs/hardware.md), [tutorial 9](notebooks/09_hardware.ipynb) and [12 local simulations](benchmarks/hardware.csv) |
+| Which voltage should the circuit recover? | [RC ramp and time-step refinement](docs/readout_spice.md) |
+| Do both ends of each line agree with PYPOWER? | [26 AC and DC checks](docs/mesh_validation.md) on networks up to 391 buses |
 | How much of a 16,384-bus network reaches HHL? | [Scaling study](docs/large_networks.md), [tutorial 8](notebooks/08_scaling.ipynb) and [72 results](benchmarks/large_networks.csv) |
 | Can HHL handle an indefinite DC matrix or a nonsymmetric AC Jacobian? | [Signed phases and symmetric dilation](docs/signed_hhl.md) |
 | Can more shots remove voltage bias? | [Measurement guide](docs/readout.md), [tutorial 7](notebooks/07_readout.ipynb) and [36 simulations](benchmarks/readout.csv) |
@@ -36,6 +39,17 @@ python -m pytest -q
 ```
 
 For library use alone, run `python -m pip install .`. NumPy, SciPy and Qiskit are required. The `dev` extra adds pytest, PYPOWER and Matplotlib. The `test` extra omits plotting.
+
+## Simulate the device experiment
+
+Use Python 3.11 or later for the optional `hardware` extra. This example runs locally without an account.
+
+```bash
+python -m pip install -e ".[hardware]"
+python examples/hardware_study.py --out benchmark-run
+```
+
+The five-qubit circuit estimates a voltage at the end of a 100 µs ramp. In the [archived runs](benchmarks/hardware.csv), every estimate had the correct sign. All 12 individual 95% intervals contained the simulated noise-model mean and missed the ideal circuit mean. The [experiment guide](docs/hardware.md) separates integration error, circuit bias and sampling error. It also describes how to prepare a separate physical experiment. Only the explicit `hardware_job.py submit` command in that workflow can submit a billable job.
 
 ## Interactive tutorials
 
@@ -213,6 +227,7 @@ python examples/benchmark_solvers.py --check --out benchmark-run
 python examples/validate_emt.py --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
 python examples/large_networks.py --repeats 3 --out benchmark-run
+python examples/validate_mesh.py --out benchmark-run
 python examples/switched_circuits.py
 python examples/fault_clearing.py --check-circuits --out benchmark-run
 python examples/inverter_study.py --check-circuits --out benchmark-run
@@ -230,7 +245,8 @@ With the optional ngspice console executable on your path, run
 `python examples/validate_spice.py --out benchmark-run` for the three
 independent circuit decks and all nine comparisons. Run
 `python examples/validate_inverter.py --out benchmark-run` for a fourth
-deck and the inverter comparison on three grids.
+deck and the inverter comparison on three grids. For the two current ramps,
+run `python examples/validate_readout.py --out benchmark-run`.
 
 In [12 adaptive pairs](benchmarks/scaling.csv), diagonal scaling reduced logical calls in seven and estimated post-selection attempts in all 12. Both methods satisfied the 1 mV solver bound in every pair. The [continuous reference](benchmarks/validation.csv) exposes separate time-grid and source initialization errors. For the 20 µs line with six HHL clock qubits, unscaled adaptive HHL differed from LU by 0.0338 mV, while LU differed from the continuous-time solution by 22.253 mV.
 

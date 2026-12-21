@@ -22,12 +22,20 @@ from fault_clearing import CLEAR, END, ON, continuous, feeder
 from qtransient.switching import simulate_switched
 from qtransient.inverter import cycle_metrics, three_phase_inverter
 from validate_inverter import exact_delta
+from validate_readout import RAMP_S, compare as compare_ramp, ramp_circuit
 from readout_study import DT as PROBE_DT, network
 from qtransient.measurement import prepare_hhl_readout
 from qtransient.probe import voltage_probe
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
+    "benchmarks/hardware.csv",
+    "benchmarks/readout_spice.csv",
+    "benchmarks/mesh_validation.csv",
+    "notebooks/09_hardware.ipynb",
+    "docs/hardware.md",
+    "docs/readout_spice.md",
+    "docs/mesh_validation.md",
     "benchmarks/large_networks.csv",
     "notebooks/08_scaling.ipynb",
     "docs/large_networks.md",
@@ -285,6 +293,74 @@ def network_rows():
     return rows
 
 
+def hardware_rows():
+    """Replay RC references and check count decoding without optional backends."""
+    with (ROOT / "benchmarks/readout_spice.csv").open(encoding="utf-8") as f:
+        archive = list(csv.DictReader(f))
+    indexed = {(int(r["polarity"]), int(r["steps"]), int(r["clock_qubits"])): r for r in archive}
+    if len(archive) != 16 or len(indexed) != 16:
+        raise ValueError("expected 16 distinct RC endpoint comparisons")
+    plans, exact = {}, {}
+    for sign in (1, -1):
+        reference = indexed[sign, 1, 2]
+        for result in compare_ramp(sign, float(reference["ngspice_v"])):
+            row = indexed[sign, result["steps"], result["clock_qubits"]]
+            for name, value in result.items():
+                if not np.isclose(float(row[name]), value, rtol=0, atol=1e-10):
+                    raise ValueError(f"inconsistent RC endpoint {name}")
+        exact[sign] = float(reference["exact_v"])
+        p = voltage_probe(ramp_circuit(sign), RAMP_S, 1, "b")
+        plans[sign] = prepare_hhl_readout(p.matrix, p.rhs, p.component, clock_qubits=2)
+
+    snapshots = {"fake_lima": "2021", "fake_manila": "2024"}
+    expected = {(b, s, p) for b in snapshots for s in (17, 42, 97) for p in plans}
+    rows = []
+    with (ROOT / "benchmarks/hardware.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            backend, seed, sign = r["backend"], int(r["compile_seed"]), int(r["polarity"])
+            key = backend, seed, sign
+            if (key not in expected or r["mode"] != "local_aer"
+                    or r["snapshot"][:4] != snapshots[backend] or int(r["logical_qubits"]) != 5):
+                raise ValueError(f"unexpected simulated result {key}")
+            expected.remove(key)
+            estimate = plans[sign].from_counts(int(r["zeros"]), int(r["ones"]))
+            mean = float(r["mean_v"])
+            if not (-estimate.scale <= mean <= estimate.scale and estimate.shots == int(r["shots"]) == 8192):
+                raise ValueError(f"inconsistent shot count or model mean for {key}")
+            lo, hi = estimate.ci95
+            checks = dict(ideal_v=estimate.ideal_value, scale_v=estimate.scale,
+                          estimate_v=estimate.value, lo_v=lo, hi_v=hi)
+            for name, value in checks.items():
+                if not np.isclose(float(r[name]), value, rtol=0, atol=1e-9):
+                    raise ValueError(f"inconsistent {name} for {key}")
+            rows.append(dict(channel=backend, seed=seed, sign=sign, exact=exact[sign],
+                             mean_v=mean, zeros=estimate.zeros, **checks))
+    if expected:
+        raise ValueError("missing device simulations")
+    return rows
+
+
+def mesh_max_mw():
+    """Check the archived PYPOWER comparisons without importing PYPOWER."""
+    cases = [(f"case{n}", "") for n in (14, 57, 118, 300)]
+    cases += [(f"grid_{shape}", trial) for shape in ("9x12", "16x13", "23x17")
+              for trial in ("1", "2", "3")]
+    expected = {(name, trial, flow) for name, trial in cases for flow in ("ac", "dc")}
+    maximum = 0.
+    with (ROOT / "benchmarks/mesh_validation.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            key = r["case"], r["trial"], r["flow"]
+            value = float(r["branch_p_error_mw"])
+            if (key not in expected or not 0 <= value < 1e-5 or not 0 <= float(r["balance_pu"]) < 1e-8
+                    or not 0 <= float(r["mismatch_pu"]) < 1e-8):
+                raise ValueError(f"inconsistent mesh validation {key}")
+            expected.remove(key)
+            maximum = max(value, maximum)
+    if expected:
+        raise ValueError("incomplete mesh validation")
+    return maximum
+
+
 def source_files():
     paths = {path for pattern in SOURCE_PATTERNS for path in ROOT.glob(pattern)}
     for path in sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix()):
@@ -303,6 +379,7 @@ def build(out):
     data = json.dumps({"rows": rows, "traces": line_traces(rows),
                        "scaling": scaling_rows(rows), "fault": fault_traces(),
                        "inverter": inverter_traces(), "readout": readout_rows(),
+                       "hardware": hardware_rows(), "meshMaxMW": mesh_max_mw(),
                        "networks": network_rows()}, allow_nan=False)
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
@@ -320,7 +397,7 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads, 36 readout cases and 72 power flows")
+    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads, 36 readout cases, 72 power flows, 12 device simulations, 16 RC endpoints and 26 mesh comparisons")
 
 
 if __name__ == "__main__":

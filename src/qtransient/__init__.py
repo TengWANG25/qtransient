@@ -25,7 +25,7 @@ from .linsolve import (
 from .result import SimulationResult
 from .sources import constant, sine, step
 
-__version__ = "0.8.0a1"
+__version__ = "0.9.0a1"
 
 __all__ = [
     "Circuit",
