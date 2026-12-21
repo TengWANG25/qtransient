@@ -48,6 +48,14 @@ h1{font-size:clamp(42px,4.45vw,64px);line-height:1.08;margin:20px 0 23px;letter-
 #trace{width:100%;display:block;margin:2px 0 10px;font-size:13px}
 .chart-bottom{border-top:1px solid #345167;justify-content:space-between;padding-top:10px}
 .chart-bottom strong{display:block;font-size:clamp(18px,1.6vw,24px);color:white;font-variant-numeric:tabular-nums;line-height:1.4;font-weight:600}
+.readout-plot{margin:18px 0 0}
+.readout-plot .legend{margin-top:0;flex-wrap:wrap}
+.sample-key:before{content:"";display:inline-block;width:20px;margin:0 7px 4px 0;border-top:3px solid var(--amber)}
+#readoutTrace{width:100%;display:block;margin:6px 0;font-size:16px}
+#sampleLU{color:var(--mint)}
+#sampleNoiseBias{color:var(--amber)}
+.readout-plot .chart-bottom{gap:10px;flex-wrap:wrap}
+#sampleRows tr:last-child{color:var(--body);background:transparent}
 .fault-plot,.inverter-plot{margin:16px 0 20px}
 .inverter-plot .legend{margin-top:0;flex-wrap:wrap}
 .coil-c:before{content:"";display:inline-block;width:18px;margin:0 7px 4px 0;border-top:3px dotted #ccafff}

@@ -8,7 +8,7 @@ The first question for qtransient is how much linear-solver accuracy a transient
 - [History replay and a finite-horizon voltage bound](docs/accuracy.md) for one unknown node on a fixed network.
 - [EMT benchmark data](benchmarks/emt_accuracy.csv) and [IEEE 118-bus power flow](examples/ieee118_power_flow.py).
 
-## Development preview · 0.6.0a1
+## Development preview · 0.7.0a1
 
 The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation.md) are ready for review. The later milestones below are proposed release goals. Experimental modules in this branch demonstrate parts of them.
 
@@ -17,7 +17,7 @@ The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation
 | 0.4 | Diagonal scaling, 72 EMT cases, six independent continuous-time checks | Review API and reproduce the [ngspice comparisons](docs/spice.md) on more platforms |
 | 0.5 | Scheduled openings and reclosing, off-grid events, fault clearing and [voltage bounds through switching](docs/switched_accuracy.md) | State-triggered events, arbitrary topologies, and validation on measured data |
 | 0.6 | Synchronous buck, [coupled PWM inverter](docs/inverter.md), delta and floating-wye loads, [ngspice current checks](docs/inverter_spice.md) | Closed-loop control, dead time, semiconductor models and experimental waveforms |
-| 0.7 | Finite-shot basis probabilities, readout flips, caller-supplied V2 sampler | Signed observable recovery, realistic noise and device runs |
+| 0.7 | [Signed voltage estimates](docs/readout.md), shot intervals, simulated gate and readout noise, V2 sampler and target compilation | Device-calibrated channels, hardware data and uncertainty over a trajectory |
 | 0.8 | Classical sparse Newton and a 14–300 bus comparison | More network families, scalability measurements and handling of unsupported quantum matrices |
 | 1.0 | Regression tests, versioned benchmark schema and tutorials | Public API stability review, independent replications and migration policy |
 
@@ -33,7 +33,7 @@ The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation
 
 **Converters and line models.** Add dead time and a feedback controller to the buck example. Compare steady-state ripple and transient peaks with independent waveforms. Investigate a travelling-wave line using propagation delay and reflection tests.
 
-**Quantum measurement.** Measure the additional work needed to estimate selected voltages with finite shots. Report sampling uncertainty and compare against ideal readout. Separate simulator and device results.
+**Quantum measurement.** Compare the [36 simulated readout cases](benchmarks/readout.csv) with repeated runs on a named device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 
 **Power flow.** A quantum backend for the classical Newton reference would need a representation and validation strategy for a generally nonsymmetric Jacobian. Preserve a power-balance check in the original equations.
 

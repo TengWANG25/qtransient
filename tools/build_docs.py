@@ -22,9 +22,15 @@ from fault_clearing import CLEAR, END, ON, continuous, feeder
 from qtransient.switching import simulate_switched
 from qtransient.inverter import cycle_metrics, three_phase_inverter
 from validate_inverter import exact_delta
+from readout_study import DT as PROBE_DT, network
+from qtransient.measurement import prepare_hhl_readout
+from qtransient.probe import voltage_probe
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
+    "benchmarks/readout.csv",
+    "docs/readout.md",
+    "notebooks/07_readout.ipynb",
     "benchmarks/emt_accuracy.csv",
     "benchmarks/scaling.csv",
     "benchmarks/validation.csv",
@@ -208,6 +214,37 @@ def inverter_traces():
     return data
 
 
+def readout_rows():
+    """Check the archived count data without requiring a noisy simulator."""
+    expected = {(step, m, channel, shots) for step in (1, 4) for m in (2, 3)
+                for channel in ("ideal", "flips", "aer") for shots in (256, 4096, 65536)}
+    probes = {s: voltage_probe(network(), PROBE_DT, s, "b") for s in (1, 4)}
+    plans = {(s, m): prepare_hhl_readout(p.matrix, p.rhs, p.component, clock_qubits=m)
+             for s, p in probes.items() for m in (2, 3)}
+    rows = []
+    with (ROOT / "benchmarks/readout.csv").open(encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            step, m = int(row["step"]), int(row["clock_qubits"])
+            shots, zeros = int(row["shots"]), int(row["zeros"])
+            key = step, m, row["channel"], shots
+            if key not in expected:
+                raise ValueError(f"unexpected readout row {key}")
+            expected.remove(key)
+            plan = plans[step, m]
+            result = plan.from_counts(zeros, shots - zeros)
+            lo, hi = result.ci95
+            checks = dict(lu_v=probes[step].reference_v, ideal_v=plan.ideal_value,
+                          estimate_v=result.value, lo_v=lo, hi_v=hi)
+            for name, x in checks.items():
+                if not np.isclose(float(row[name]), x, rtol=0, atol=1e-9):
+                    raise ValueError(f"{key} has inconsistent {name}")
+            rows.append(dict(step=step, clock_qubits=m, shots=shots,
+                             channel=row["channel"], mean_v=float(row["mean_v"]), **checks))
+    if expected:
+        raise ValueError("missing signed voltage results")
+    return rows
+
+
 def source_files():
     paths = {path for pattern in SOURCE_PATTERNS for path in ROOT.glob(pattern)}
     for path in sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix()):
@@ -225,7 +262,7 @@ def build(out):
     rows = benchmark_rows()
     data = json.dumps({"rows": rows, "traces": line_traces(rows),
                        "scaling": scaling_rows(rows), "fault": fault_traces(),
-                       "inverter": inverter_traces()}, allow_nan=False)
+                       "inverter": inverter_traces(), "readout": readout_rows()}, allow_nan=False)
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
@@ -242,7 +279,7 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids and 2 inverter loads")
+    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads and 36 readout cases")
 
 
 if __name__ == "__main__":

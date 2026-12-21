@@ -194,6 +194,57 @@ function compare() {
 ["case","clock"].forEach(name => id(name).addEventListener("change", compare));
 compare();
 
+function compareReadout() {
+  const step = Number(id("sampleStep").value), clock = Number(id("sampleClock").value);
+  const rows = DATA.readout.filter(r => r.step === step && r.clock_qubits === clock);
+  const selection = rows.filter(r => r.shots === Number(id("sampleShots").value));
+  const names = {ideal:"Ideal", flips:"2% flips", aer:"Gates + flips"};
+  const reference = selection[0].lu_v;
+  const noisy = selection.find(r => r.channel === "aer");
+  const bias = v => (Math.abs(v) < .00005 ? "0.0" : (v * 1000).toFixed(1)) + " mV";
+  id("sampleLU").textContent = reference.toFixed(4) + " V";
+  id("sampleClockBias").textContent = bias(noisy.ideal_v - reference);
+  id("sampleNoiseBias").textContent = bias(noisy.mean_v - noisy.ideal_v);
+
+  // Keep each time point on a fixed scale as the budget changes.
+  const lo = Math.floor(10 * Math.min(reference, ...rows.map(r => r.lo_v))) / 10;
+  const hi = Math.ceil(10 * Math.max(reference, ...rows.map(r => r.hi_v))) / 10;
+  const x = v => 142 + 447 * (v - lo) / (hi - lo);
+  const svg = id("readoutTrace");
+  svg.replaceChildren();
+  function draw(tag, attrs, text) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    if (text !== undefined) el.textContent = text;
+    svg.append(el);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + i * (hi - lo) / 4;
+    draw("line",{x1:x(v), x2:x(v), y1:12, y2:154, stroke:"#37566d"});
+    draw("text",{x:x(v), y:179, fill:"#c7dce4","text-anchor":"middle"},v.toFixed(3));
+  }
+  draw("line",{x1:x(reference), x2:x(reference), y1:9, y2:154, stroke:"#64e9d1","stroke-width":2});
+  const table = id("sampleRows");
+  table.replaceChildren();
+  selection.forEach((r,i) => {
+    const y = 32 + i * 50;
+    draw("text",{x:0, y:y+5, fill:"#e0edf2"},names[r.channel]);
+    draw("line",{x1:x(r.lo_v),x2:x(r.hi_v),y1:y,y2:y,stroke:"#ffc570","stroke-width":3});
+    for (const v of [r.lo_v,r.hi_v]) {
+      draw("line",{x1:x(v),x2:x(v),y1:y-7,y2:y+7,stroke:"#ffc570","stroke-width":2});
+    }
+    draw("circle",{cx:x(r.estimate_v),cy:y,r:5,fill:"#ffc570"});
+    const tr = table.insertRow();
+    for (const value of [names[r.channel], r.mean_v.toFixed(4), r.estimate_v.toFixed(4),
+                         "[" + r.lo_v.toFixed(4) + ", " + r.hi_v.toFixed(4) + "]"]) {
+      tr.insertCell().textContent = value;
+    }
+  });
+}
+["sampleStep", "sampleClock", "sampleShots"].forEach(name =>
+  id(name).addEventListener("change", compareReadout));
+compareReadout();
+
 document.querySelectorAll("pre").forEach(block => {
   const code = block.querySelector("code");
   const button = document.createElement("button");

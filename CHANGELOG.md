@@ -1,3 +1,10 @@
+# 0.7.0a1 · Development preview
+
+- Extract a fixed-network nodal system and its sparse LU voltage with `voltage_probe`.
+- Estimate a [signed voltage](docs/readout.md) with a one-bit HHL interference measurement. Decode stored counts, inspect target circuits and run a supplied V2 sampler. The original `sample_hhl` probability interface remains available.
+- Compare [36 finite-shot estimates](benchmarks/readout.csv) with analytic and density-matrix predictions. The optional `noise` extra enables Qiskit Aer.
+- Explore shot uncertainty and bias in [tutorial 7](notebooks/07_readout.ipynb) and the offline documentation. All published experiments use simulators.
+
 # 0.6.0a1 · Development preview
 
 - Define signed [mutual inductances](docs/mutual.md) for multi-winding groups. Both transient integrators and both solver-error bounds include the coupling.
