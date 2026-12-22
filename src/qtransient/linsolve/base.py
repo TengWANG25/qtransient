@@ -70,7 +70,9 @@ class QuantumLinearSolver(LinearSolver):
     4. optionally repeats steps 1 to 3 on the residual (iterative refinement).
 
     Readout of ``|x>`` is ideal (exact amplitudes). The sampling cost of
-    reading out a full solution vector is not modelled.
+    reading out a full solution vector is not modelled here. For readout from
+    a finite number of copies, wrap the solver in
+    :class:`qtransient.linsolve.feedback.FeedbackSolver`.
     """
 
     def __init__(self, refine_iters: int = 0, refine_tol: float = 1e-12, max_qubits: int = 5) -> None:

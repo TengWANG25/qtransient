@@ -10,6 +10,11 @@ from .signed_hhl import SignedHHLSolver
 from .dilation import DilationSolver
 from .schur import SchurSolver
 from .vqls import VQLSSolver
+from .feedback import (
+    DeadlineShots, FeedbackSolver, FixedShots, IntegralShots, KalmanShots, SeekingShots,
+    TimeModel, refine,
+)
+from .readout import tomography
 
 _REGISTRY = {"lu": LUSolver, "hhl": HHLSolver, "signed_hhl": SignedHHLSolver, "vqls": VQLSSolver}
 
@@ -30,4 +35,6 @@ def get_solver(spec="lu", **kwargs) -> LinearSolver:
 
 
 __all__ = ["LinearSolver", "QuantumLinearSolver", "LUSolver", "HHLSolver", "VQLSSolver",
-           "DiagonalScaling", "SignedHHLSolver", "DilationSolver", "SchurSolver", "get_solver"]
+           "DiagonalScaling", "SignedHHLSolver", "DilationSolver", "SchurSolver", "get_solver",
+           "DeadlineShots", "FeedbackSolver", "FixedShots", "IntegralShots", "KalmanShots",
+           "SeekingShots", "TimeModel", "refine", "tomography"]
