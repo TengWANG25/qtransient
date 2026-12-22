@@ -26,6 +26,10 @@ qtransient is a Python research package for electromagnetic transients (EMT) and
 | How does a sparse Newton reference perform on 14 to 300 buses? | [AC and DC comparisons](docs/power_flow.md) |
 | What happens when a fault clears or a converter switches? | [Experimental switched circuits](docs/switching.md) |
 | How uncertain is a finite-shot estimate? | [Experimental HHL measurement](docs/measurement.md) |
+| How many HHL runs does a whole solution vector cost, and how should each refinement step spend them? | [Shot budgets for iterative refinement](docs/feedback.md) and [archived runs](benchmarks/feedback) |
+| Does the EMT engine reproduce PSCAD/EMTDC? | [Nine PSCAD 5.0.2 comparisons](docs/pscad.md) and `simulate(..., start="pscad")` |
+| What is the 2% switching overvoltage, and what would amplitude estimation need? | [Statistical switching, QAE and a reversible oracle estimate](docs/statistical_switching.md) |
+| Can PSS/E solve the same case? | [RAW export and comparison scripts](docs/psse.md) |
 
 The included studies run on classical computers. The main EMT and power flow solvers use ideal readout. Circuit widths and expected post-selection attempts are model estimates. These simulations establish no quantum speedup.
 
@@ -264,6 +268,19 @@ independent circuit decks and all nine comparisons. Run
 deck and the inverter comparison on three grids. For the two current ramps,
 run `python examples/validate_readout.py --out benchmark-run`.
 
+The shot-budget, statistical switching, oracle and PSCAD studies run the same way. The archived results are in
+[benchmarks/feedback](benchmarks/feedback), [benchmarks/statistical_switching](benchmarks/statistical_switching),
+[benchmarks/oracle](benchmarks/oracle) and [examples/pscad](examples/pscad).
+
+```bash
+python examples/feedback_refinement.py --out benchmark-run/feedback
+python examples/feedback_time.py --out benchmark-run/feedback
+python examples/feedback_deadline.py --out benchmark-run/feedback
+python examples/statistical_switching.py --out benchmark-run/statistical_switching
+python examples/qae_oracle_cost.py --out benchmark-run/oracle
+python examples/pscad/compare_with_pscad.py --quantum --out benchmark-run/pscad
+```
+
 In [12 adaptive pairs](benchmarks/scaling.csv), diagonal scaling reduced logical calls in seven and estimated post-selection attempts in all 12. Both methods satisfied the 1 mV solver bound in every pair. The [continuous reference](benchmarks/validation.csv) exposes separate time-grid and source initialization errors. For the 20 µs line with six HHL clock qubits, unscaled adaptive HHL differed from LU by 0.0338 mV, while LU differed from the continuous-time solution by 22.253 mV.
 
 The original studies remain available.
@@ -359,7 +376,7 @@ DC solves once in angles relative to the first reference bus and restores that a
 
 The tests cover signed-clock circuits, Schur reduction, nonsymmetric Newton steps, synthetic nodal balances and analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The original EMT benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
 
-EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver requires fixed topology and time step. The separate backward Euler simulator supports scheduled opening, reclosing and resistance changes, with an energy-based voltage bound. Only existing resistors can switch. The [inverter](docs/inverter.md) supports delta and floating-wye loads with linear [mutual inductance](docs/mutual.md). Its PWM is open loop with idealized complementary switches. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits or establish separate references for disconnected islands automatically. Quantum backends reject unsupported matrices.
+EMT supports linear lumped RLC circuits, current sources, grounded ideal voltage sources and voltage sources with positive series resistance. The trapezoidal solver requires fixed topology and time step. The separate backward Euler simulator supports scheduled opening, reclosing and resistance changes, with an energy-based voltage bound. Only existing resistors can switch. The [inverter](docs/inverter.md) supports delta and floating-wye loads with linear [mutual inductance](docs/mutual.md). Its PWM is open loop with idealized complementary switches. There are no nonlinear devices, distributed lines or power-flow initialization. AC power flow does not enforce reactive limits. Each in-service island needs a reference or online PV bus; the first PV bus is promoted when an island has no reference. Quantum backends reject unsupported matrices.
 
 ## Related work and next steps
 

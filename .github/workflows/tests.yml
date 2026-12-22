@@ -71,6 +71,12 @@ jobs:
         run: |
           python examples/inverter_study.py --check-circuits --out benchmark-run
           python examples/validate_inverter.py --out benchmark-run
+      - name: Reproduce the PSCAD, statistical switching and oracle studies
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          python examples/pscad/compare_with_pscad.py --quantum --out benchmark-run/pscad
+          python examples/statistical_switching.py --out benchmark-run/statistical_switching
+          python examples/qae_oracle_cost.py --out benchmark-run/oracle
       - name: Check out the original 0.3.0 compatibility suite
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

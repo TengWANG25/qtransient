@@ -90,6 +90,11 @@ SOURCE_PATTERNS = (
     "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/linsolve/*.py",
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",
     "tools/build_docs.py", "website/README.md",
+    "benchmarks/feedback/*.csv", "benchmarks/feedback/*.png",
+    "benchmarks/statistical_switching/*.csv", "benchmarks/statistical_switching/*.png",
+    "benchmarks/oracle/*.csv", "benchmarks/oracle/*.png",
+    "examples/pscad/*.py", "examples/pscad/*.bat", "examples/pscad/*.csv", "examples/pscad/*.png",
+    "examples/pscad/results/*.csv", "examples/psse/*.py",
 )
 CLOCKS = range(5, 9)
 
