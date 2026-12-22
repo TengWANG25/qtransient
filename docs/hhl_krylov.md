@@ -27,8 +27,9 @@ takes at most 46 µs, less than a single HHL run.
 ![Break-even times on 13 networks, copies needed as a grid grows, and the classical work](../benchmarks/krylov/hhl_krylov.png)
 
 One thing does improve with size: the copies of the solution state that halve
-GMRES's work do not grow with the network (panel b and
-[larger grids](#larger-grids)).
+GMRES's work do not grow with a square grid (panel b and
+[larger grids](#larger-grids)). On [transmission networks](#transmission-networks)
+that takes a better read-out.
 
 ## How the two solvers share the work
 
@@ -124,7 +125,7 @@ GMRES's products grow as √n, so k can grow as √n too, and N stays. At 16,383
 unknowns a single call reads the state with an error four times the size of the
 state itself, and the products still turn it into progress.
 
-**So a quantum solver gains on GMRES as networks grow.** A solver that prepares |x⟩
+**So a quantum solver gains on GMRES as the grids grow.** A solver that prepares |x⟩
 needs of the order of κ queries to A
 ([Costa et al., 2022](https://doi.org/10.1103/PRXQuantum.3.040303)). Counted as κ
 queries per copy, the break-even time per query rises 1.5 to 1.8 times from each
@@ -146,6 +147,86 @@ bring the products to 43 to 64 % of GMRES's for random injections, one load, fiv
 generators and five loads, and a smooth profile. A step length that is wrong by 10 %
 costs 2 to 10 % more copies
 ([krylov_robustness.csv](../benchmarks/krylov/krylov_robustness.csv)).
+
+## Transmission networks
+
+Does the constant copy count hold on networks that are not square grids? We
+repeated the test for the DC power flow on the 44 cases above 1000 buses of
+[PGLib-OPF v23.07](https://github.com/power-grid-lib/pglib-opf)
+([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). By their
+file headers 21 of them model the real grids of France, Poland and Europe, with up
+to 13,659 buses. The other 23 are synthetic, with up to 78,484 buses. The rules were
+[committed before the run](https://github.com/TengWANG25/qtransient/commit/3269e1e).
+
+**With the read-out used so far, the constant count does not hold. With a read-out
+that learns from earlier cycles, it does.** In small steps, with 95 % intervals from
+[pglib_fit.csv](../benchmarks/krylov/pglib_fit.csv) for n unknowns:
+
+| Question | Answer |
+| --- | --- |
+| Is the count constant with the read-out of the grids? | No. It grows as n^0.62 (0.37 to 0.87) and reaches 773,000 copies at 78,484 buses |
+| Why? | The read-out is noisiest on the buses where the solution is largest, and the slow modes of a network sit on few buses |
+| How few? | About 170 of 24,464 buses in one case. On a square grid, nearly all |
+| What helps? | A reference state shaped by the corrections of the earlier cycles |
+| Is the count constant then? | Yes, by the rule set in advance: n^0.06 (−0.16 to 0.28) |
+| On the real grids alone? | Undecided: n^0.15 (−0.62 to 0.92). The French networks need 49,000 to 157,000 copies, more on the larger ones |
+| What is special about the French networks? | 75 to 80 branches with a negative reactance. The matrix has as many negative eigenvalues |
+| What helps there? | Eliminating the buses with a negative diagonal entry first, which is exact. The real grids then give n^0.09 (−0.15 to 0.33) |
+| How many copies does it take in the end? | 9900 to 32,000 on all 44 networks |
+| Does this speed up a power flow? | No. A whole sparse LU solve costs 1.5 to 29 products. The classical half of the hybrid costs 12 to 390 times that |
+
+The learned reference was part of the rules. The elimination was added after the run,
+to test our explanation for the French networks. "Few buses" is the participation
+number 1 / Σ d_i², where d_i is the share of the slow modes on bus i.
+
+![Copies that halve GMRES's products on 44 networks with two read-outs, and the classical work](../benchmarks/krylov/pglib_copies.png)
+
+Fifteen of the networks, from
+[pglib_networks.csv](../benchmarks/krylov/pglib_networks.csv) and
+[pglib_checks.csv](../benchmarks/krylov/pglib_checks.csv):
+
+| Case | Grid | Unknowns | GMRES products | Sparse LU, in products | Copies, uniform reference | Copies, learned reference | The same after elimination |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1354_pegase | Europe | 1353 | 509 | 1.6 | 24,700 | 13,800 | |
+| 1888_rte | France | 1887 | 1017 | 1.5 | 62,600 | 50,400 | 10,200 |
+| 2383wp_k | Poland | 2382 | 1352 | 2.7 | 44,700 | 19,100 | |
+| 2848_rte | France | 2847 | 1080 | 1.7 | 92,000 | 83,000 | 14,400 |
+| 3012wp_k | Poland | 3011 | 1227 | 3.0 | 82,000 | 34,800 | 18,900 |
+| 6468_rte | France | 6467 | 1262 | 2.7 | 202,000 | 156,000 | 32,200 |
+| 8387_pegase | Europe | 8386 | 1800 | 3.6 | 32,900 | 13,900 | |
+| 9241_pegase | Europe | 9240 | 1833 | 3.6 | 104,000 | 33,300 | 18,700 |
+| 13659_pegase | Europe | 13,658 | 2141 | 2.7 | 98,000 | 24,400 | 13,700 |
+| 2000_goc | synthetic | 1999 | 592 | 3.4 | 30,300 | 11,000 | |
+| 5658_epigrids | synthetic | 5657 | 543 | 7.7 | 65,900 | 13,800 | |
+| 10000_goc | synthetic | 9999 | 1453 | 6.3 | 23,700 | 11,100 | |
+| 24464_goc | synthetic | 24,463 | 3766 | 11.7 | 267,000 | 14,400 | |
+| 30000_goc | synthetic | 29,999 | 2741 | 8.4 | 31,200 | 10,700 | |
+| 78484_epigrids | synthetic | 78,477 | 2280 | 19.4 | 773,000 | 19,000 | |
+
+**How the learned reference works.** Every copy of |x⟩ interferes with a state of
+known amplitudes a_i, and the estimate of x_i has a variance of about
+(x_i² / a_i² + 1) / (2 N) (our derivation, checked in
+[test_hhl_krylov_pglib.py](../tests/test_hhl_krylov_pglib.py)). With the uniform
+state, a_i² = 1 / n, that is large where x_i is large. The learned state is half
+uniform and half the mean shape of the corrections made so far, which the classical
+part has anyway. Slow modes on few buses are a known property of network Laplacians
+([Localization phenomena in large-scale networked systems](https://arxiv.org/abs/2412.00252)).
+
+**What carries over from the grids.** The 29 networks without a negative reactance
+need 9900 to 19,100 copies with the learned reference, over a 58-fold range of sizes.
+The square grids need 6300 to 10,600 by the same rules. Random injections in place of
+the networks' own loads give 10,800 to 14,900 copies on five networks.
+
+**What it is worth.** On those 29 networks a query to A would have to finish in 9 to
+140 ps to beat GMRES, counted as κ queries per copy as above. Whether that time rises
+with size, as on the grids, is not clear: n^0.19 (−0.10 to 0.48). And GMRES is not the
+solver to beat. At 78,484 buses sparse LU does the whole solve with 118 times less
+work.
+
+**What we got wrong.** Before the runs we estimated the copies from ten random vectors
+per network. The estimates were too low, by a factor of 1.7 with the uniform and 1.5
+with the learned reference on average. They were within a factor of two on 37 and 44
+of the 49 systems, short of the 45 that we had set as the bar.
 
 ## Related work
 
@@ -173,8 +254,12 @@ a short search.
   products.
 - Read-out sampling and failed HHL runs are the only errors. State preparation is
   free, and every call gets the same number of runs.
-- The larger grids are synthetic. Real networks above 299 unknowns were not tested,
-  nor were preconditioners other than diagonal scaling.
+- Preconditioners other than diagonal scaling were not tested. They would cut
+  GMRES's products and may change the copy count.
+- The European cases of PGLib have the size and structure of the real grid, but
+  fictitious data by their own headers. The largest network built from a real grid has
+  13,659 buses.
+- The learned reference has to be prepared once per copy. That is not counted.
 - Each solve stands alone. An EMT simulation reuses its LU factors at every step,
   which makes the classical solver cheaper still.
 
@@ -182,9 +267,11 @@ a short search.
 
 ```bash
 python examples/hhl_krylov.py --out benchmark-run/krylov   # about 20 minutes on two cores
+git clone https://github.com/power-grid-lib/pglib-opf      # the files used here are commit dc6be4b
+python examples/hhl_krylov_pglib.py pglib-opf --out benchmark-run/krylov   # about 70 minutes
 ```
 
-Without `--out`, the script writes to [benchmarks/krylov](../benchmarks/krylov),
+Without `--out`, the scripts write to [benchmarks/krylov](../benchmarks/krylov),
 where the archived results are. Every run is seeded. The archive was made with
 Python 3.13, NumPy 2.5.3, SciPy 1.18.1, Qiskit 2.6.3 and PYPOWER 5.1.21. The first
 design's prices are reproduced by the script of

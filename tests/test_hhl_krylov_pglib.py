@@ -178,7 +178,8 @@ def test_eliminating_negative_diagonals_is_exact(pglib):
     small, c = pglib.eliminate(A, b)
     assert pglib.negative_eigenvalues(A) == (np.linalg.eigvalsh(A.toarray()) < 0).sum() == 2
     assert pglib.negative_eigenvalues(small) == (np.linalg.eigvalsh(small.toarray()) < 0).sum() == 0
-    assert (~keep).sum() == 4 and np.allclose(sp.linalg.spsolve(small.tocsc(), c), sp.linalg.spsolve(A.tocsc(), b)[keep])
+    x = sp.linalg.spsolve(A.tocsc(), b)
+    assert (~keep).sum() == 4 and np.allclose(sp.linalg.spsolve(small.tocsc(), c), x[keep])
 
 
 def test_the_fit(pglib):
@@ -191,10 +192,26 @@ def test_the_fit(pglib):
                      "learned_copies": 10 ** (y - 0.3 * math.log10(n))})
     rows += [dict(rows[1], unknowns=rows[1]["unknowns"] * f) for f in (1.01, 1.04)]  # snapshots of one grid
     rows.append(dict(rows[1], source="grid"))
-    assert len(pglib.points(rows, "uniform")) == 24
-    table = {(r["reference"], r["points"]): r for r in pglib.fits(rows, "as given")}
-    r = table["uniform", "all"]
+    assert len(pglib.points(rows, "uniform_copies")) == 24
+    keys = ("uniform_copies", "learned_copies")
+    table = {(r["quantity"], r["points"]): r for r in pglib.fits(rows, "as given", keys)}
+    r = table["uniform_copies", "all"]
     assert r["low"] < 0.3 < r["high"] and r["slope"] == pytest.approx(0.3, abs=0.03) and r["verdict"] == "grows"
-    assert table["learned", "all"]["verdict"] == "holds"
-    assert (table["uniform", "real"]["count"], table["uniform", "synthetic"]["count"]) == (12, 12)
+    assert table["learned_copies", "all"]["verdict"] == "holds"
+    assert [table["uniform_copies", group]["count"] for group in ("real", "synthetic")] == [12, 12]
     assert [pglib.verdict(*ends) for ends in ((0.1, 0.9), (-0.1, 0.4), (-0.1, 0.6))] == ["grows", "holds", "undecided"]
+
+
+def test_the_archive_agrees_with_the_code(pglib):
+    archive = ROOT / "benchmarks" / "krylov"
+    kept = pglib.study.read(archive / "pglib_fit.csv")
+    for old, new in zip(kept, pglib.summary(archive)):
+        assert [old[k] for k in ("networks", "quantity", "points", "count", "verdict")] == [
+            new[k] for k in ("networks", "quantity", "points", "count", "verdict")]
+        assert old["slope"] == pytest.approx(new["slope"], abs=1e-4)
+    rows = {r["system"]: r for r in pglib.study.read(archive / "pglib_networks.csv")}
+    assert len(rows) == 49
+    again = pglib.one("grid 16x16", "grid", None, 16)["head"]
+    for key in ("unknowns", "gmres_products", "learned_products_per_cycle"):
+        assert again[key] == rows["grid 16x16"][key]
+    assert again["learned_copies"] == pytest.approx(rows["grid 16x16"]["learned_copies"], rel=0.35)

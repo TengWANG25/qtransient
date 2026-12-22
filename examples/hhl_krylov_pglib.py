@@ -146,6 +146,7 @@ STEPS, MIDDLE = range(8, 15), 10  # products per cycle: m / 2^(j/2)
 MOST_PRODUCTS = 6000  # for GMRES
 DRAWS = 10
 ELIMINATED, RANDOM = "negative diagonals eliminated", "random injections"  # the checks after the run
+AS_GIVEN, DEFINITE = "as given", "without a negative reactance"
 OTHER_INJECTIONS = ("case1354_pegase", "case2000_goc", "case2383wp_k", "case5658_epigrids", "case8387_pegase")
 
 
@@ -396,8 +397,8 @@ def one(name: str, origin: str, path: Path | None, side: int, check: str = "") -
     return {"head": head, "sweep": tried, "seconds": time.perf_counter() - t0}
 
 
-def points(rows: list[dict], reference: str) -> list[tuple[str, float, float]]:
-    """(real or synthetic, log10 unknowns, log10 copies), with the snapshots of one grid merged."""
+def points(rows: list[dict], key: str) -> list[tuple[str, float, float]]:
+    """(real or synthetic, log10 unknowns, log10 of ``key``), with the snapshots of one grid merged."""
     groups: list[list[dict]] = []
     for r in sorted((r for r in rows if r["source"] != "grid"), key=lambda r: (r["source"], r["unknowns"])):
         same = groups and r["source"] != "synthetic" and r["source"] == groups[-1][0]["source"]
@@ -407,7 +408,7 @@ def points(rows: list[dict], reference: str) -> list[tuple[str, float, float]]:
             groups.append([r])
     return [("synthetic" if g[0]["source"] == "synthetic" else "real",
              float(np.mean([math.log10(r["unknowns"]) for r in g])),
-             float(np.mean([math.log10(r[f"{reference}_copies"]) for r in g]))) for g in groups]
+             float(np.mean([math.log10(r[key]) for r in g]))) for g in groups]
 
 
 def slope(rows: list[tuple[str, float, float]]) -> tuple[float, float, float]:
@@ -426,18 +427,30 @@ def verdict(low: float, high: float) -> str:
     return "grows" if low > 0.0 else "holds" if high < 0.5 else "undecided"
 
 
-def fits(rows: list[dict], networks: str) -> list[dict]:
+def fits(rows: list[dict], networks: str, keys: tuple[str, ...]) -> list[dict]:
     out = []
-    for reference in REFERENCES:
-        every = points(rows, reference)
+    for key in keys:
+        every = points(rows, key)
         for group in ("all", "real", "synthetic"):
             some = [p for p in every if group in ("all", p[0])]
             s, low, high = slope(some)
             y = np.array([p[2] for p in some])
-            out.append({"networks": networks, "reference": reference, "points": group, "count": len(some), "slope": s,
-                        "low": low, "high": high, "verdict": verdict(low, high), "copies_mean": 10 ** y.mean(),
-                        "copies_least": 10 ** y.min(), "copies_most": 10 ** y.max()})
+            out.append({"networks": networks, "quantity": key, "points": group, "count": len(some), "slope": s,
+                        "low": low, "high": high, "verdict": verdict(low, high) if key.endswith("copies") else "",
+                        "mean": 10 ** y.mean(), "least": 10 ** y.min(), "most": 10 ** y.max()})
     return out
+
+
+def summary(out: Path) -> list[dict]:
+    """The slopes, from the files of the run and of the checks."""
+    copies = tuple(f"{reference}_copies" for reference in REFERENCES)
+    rows = study.read(out / "pglib_networks.csv")
+    table = fits(rows, AS_GIVEN, copies)
+    if (out / "pglib_checks.csv").exists():
+        new = {r["system"]: r for r in study.read(out / "pglib_checks.csv") if r["check"] == ELIMINATED}
+        table += fits([new.get(r["system"], r) for r in rows], ELIMINATED, copies)
+        table += fits([r for r in rows if r["system"] not in new], DEFINITE, (*copies, "learned_break_even_query_s"))
+    return table
 
 
 def figure(out: Path, path: Path, close: bool = True):
@@ -447,8 +460,8 @@ def figure(out: Path, path: Path, close: bool = True):
     rows = study.read(out / "pglib_networks.csv")
     grids, nets = [r for r in rows if r["source"] == "grid"], [r for r in rows if r["source"] != "grid"]
     new = {r["system"]: r for r in study.read(out / "pglib_checks.csv") if r["check"] == ELIMINATED}
-    slopes = {r["reference"]: r for r in study.read(out / "pglib_fit.csv")
-              if r["networks"] == "as given" and r["points"] == "all"}
+    slopes = {r["quantity"]: r for r in study.read(out / "pglib_fit.csv")
+              if r["networks"] == AS_GIVEN and r["points"] == "all"}
     plt.rcParams.update({
         "font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9, "axes.titlelocation": "left",
         "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.spines.top": False, "axes.spines.right": False,
@@ -475,7 +488,7 @@ def figure(out: Path, path: Path, close: bool = True):
         ax.set_ylim(4.5e3, 1.3e6)
         ax.set_yscale("log")
         ax.set_yticks([1e4, 1e5, 1e6], ["10k", "100k", "1M"])
-        r = slopes[reference]
+        r = slopes[f"{reference}_copies"]
         ax.text(1150, 6.8e5, f"copies $\\propto n^{{{r['slope']:.2f}}}$\n({r['low']:.2f} to {r['high']:.2f})".replace(
             "(-", "(\u2212"), color=color, **small)
     dots(a, nets, "uniform_copies", orange)
@@ -525,7 +538,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("pglib", type=Path, help="folder of PGLib-OPF v23.07 with the files pglib_opf_case*.m")
     parser.add_argument("--out", type=Path, default=OUT)
-    parser.add_argument("--parts", nargs="+", choices=["run", "checks"], default=["run", "checks"])
+    parser.add_argument("--parts", nargs="*", choices=["run", "checks"], default=["run", "checks"],
+                        help="none: only the fits and the figure, from the files in --out")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -561,16 +575,12 @@ def main(argv: list[str] | None = None) -> None:
         write_csv(args.out / "pglib_sweep.csv", study.short([r for job in run for r in results[job]["sweep"]]))
     if "checks" in args.parts:
         write_csv(args.out / "pglib_checks.csv", study.short([results[job]["head"] for job in checks]))
-    rows = study.read(args.out / "pglib_networks.csv")
-    table = fits(rows, "as given")
-    if (args.out / "pglib_checks.csv").exists():
-        new = {r["system"]: r for r in study.read(args.out / "pglib_checks.csv") if r["check"] == ELIMINATED}
-        table += fits([new.get(r["system"], r) for r in rows], ELIMINATED)
+    table = summary(args.out)
     write_csv(args.out / "pglib_fit.csv", study.short(table))
     for r in table:
-        print(f"{r['networks']:30s} {r['reference']:8s} {r['points']:9s} {r['count']:2d} points: slope "
-              f"{r['slope']:.2f} ({r['low']:.2f} to {r['high']:.2f}), {r['verdict']}; copies {r['copies_mean']:.3g} "
-              f"({r['copies_least']:.3g} to {r['copies_most']:.3g})")
+        print(f"{r['networks']:30s} {r['quantity']:26s} {r['points']:9s} {r['count']:2d} points: slope "
+              f"{r['slope']:.2f} ({r['low']:.2f} to {r['high']:.2f}) {r['verdict']:9s} mean {r['mean']:.3g} "
+              f"({r['least']:.3g} to {r['most']:.3g})")
     if (args.out / "pglib_checks.csv").exists():
         figure(args.out, args.out / "pglib_copies.png")
 
