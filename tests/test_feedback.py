@@ -9,7 +9,7 @@ from scipy.optimize import brentq
 import qtransient as qt
 from qtransient.emt import _compile
 from qtransient.linsolve.feedback import budget_with_step_cost, optimal_copies, solver_state
-from qtransient.linsolve.readout import exact
+from qtransient.linsolve.readout import exact, tomography_rows
 
 
 def line_circuit() -> qt.Circuit:
@@ -412,3 +412,173 @@ def test_feedback_solver_with_deadline_controller_matches_lu():
     res = qt.simulate(ckt, 20e-6, 2e-3, solver=fb)
     assert res.solver["unconverged"] == 0
     assert res.max_error(ref) < 1e-6
+
+
+# ---------------------------------------------------------- rehearsed budgets
+def _grid_system(nx=4, ny=4):
+    """DC power flow of a synthetic grid: padded matrix and right-hand side, prepared HHL solver, its state."""
+    from qtransient import powerflow as pf
+    from qtransient.powerflow.network import bus_types, make_bdc, make_sbus
+
+    case = pf.grid_case(nx, ny)
+    _, pv, pq = bus_types(case)
+    free = np.r_[pv, pq]
+    B, _ = make_bdc(case)
+    A = B[free][:, free].toarray()
+    hhl = qt.HHLSolver(clock_qubits=max(5, math.ceil(math.log2(np.linalg.cond(A) + 1))), max_qubits=6)
+    hhl.prepare(A)
+    b = np.zeros(hhl.encoding.dim)
+    b[: len(free)] = make_sbus(case).real[free]
+    return hhl.encoding.matrix, b, hhl, solver_state(hhl)
+
+
+def test_tomography_rows_matches_tomography():
+    x = np.random.default_rng(0).normal(size=7)
+    x /= np.linalg.norm(x)
+    for n in (2, 3, 1001):
+        one = tomography_rows(x[None], np.array([n]), np.random.default_rng(4))[0]
+        assert np.allclose(one, qt.tomography(x, n, np.random.default_rng(4)))
+    rows = tomography_rows(np.array([x, -x, x]), np.array([2, 50, 10**7]), np.random.default_rng(1))
+    assert np.allclose(np.linalg.norm(rows, axis=1), 1.0)
+    assert np.allclose(rows[2], x, atol=1e-2)
+
+
+@pytest.mark.parametrize("make", [qt.HHLSolver, qt.SignedHHLSolver])
+def test_inverse_gain_gives_the_success_probability(make):
+    A = np.array([[3.0, 1.0, 0.0], [1.0, 2.0, 0.5], [0.0, 0.5, 1.0]])
+    solver = make(clock_qubits=11)
+    with pytest.raises(RuntimeError):
+        solver.inverse_gain
+    solver.prepare(A)
+    b = np.array([0.6, 0.0, -0.8, 0.0])
+    _, p = solver_state(solver)(b)
+    assert p == pytest.approx((solver.inverse_gain * np.linalg.norm(np.linalg.solve(A, b[:3]))) ** 2, rel=0.01)
+
+
+def test_rehearsal_predicts_the_steps_of_the_real_loop():
+    A, b, hhl, state = _grid_system()
+    n = hhl.encoding.n
+    x = np.linalg.solve(A, b)[:n]
+    for budget in (3000, 30000):
+        real = [qt.refine(A, b, state, qt.FixedShots(budget, unit="runs"), tol=1e-6, max_steps=3000, rng=k).steps
+                for k in range(24)]
+        played = qt.rehearse(A[:n, :n], x, budget, hhl.inverse_gain, tol=1e-6, max_steps=3000, repeats=24, rng=0)
+        assert np.mean(played) == pytest.approx(np.mean(real), rel=0.2)
+    assert np.all(np.isnan(qt.rehearse(A[:n, :n], x, 3000, hhl.inverse_gain, tol=1e-6, max_steps=2, rng=0)))
+    # without a gain every run succeeds, so runs and copies mean the same
+    same = [qt.rehearse(A[:n, :n], x, 500, unit=u, tol=1e-6, max_steps=3000, rng=3) for u in ("runs", "copies")]
+    assert np.array_equal(*same)
+    # known starting points, several solves at once
+    both = qt.rehearse(A[:n, :n], np.array([x, x]), 30000, hhl.inverse_gain, x0=np.array([0.999 * x, x]), tol=1e-6,
+                       max_steps=3000, repeats=6, rng=0)
+    assert both.shape == (2, 6) and np.all(both[0] > 0) and np.all(both[1] == 0)
+    assert both[0].mean() < 0.8 * np.mean(played)  # half of the digits are there already
+    with pytest.raises(ValueError):
+        qt.rehearse(A[:n, :n], 0 * x, 100)
+    with pytest.raises(ValueError):
+        qt.rehearse(A[:n, :n], x, 100, unit="shots")
+
+
+def _rehearsed(hhl, **kwargs):
+    return qt.RehearsedShots(first=round(math.e * hhl.encoding.dim), solver=hhl, unit="runs", precision=0.15, **kwargs)
+
+
+def test_rehearsed_controller_beats_the_deadline_rule_where_small_budgets_are_dear():
+    A, b, hhl, state = _grid_system(8, 8)
+    limit = dict(tol=1e-8, max_steps=3000)
+    mine, paced, plans = [], [], []
+    for seed in range(3):
+        ctl = _rehearsed(hhl)
+        out = qt.refine(A, b, state, ctl, rng=seed, **limit)
+        assert out.converged and np.linalg.norm(b - A @ out.x) <= 1.01e-8 * np.linalg.norm(b)
+        mine.append(out.total_runs)
+        plans.append(ctl.plan)
+        paced.append(qt.refine(A, b, state, qt.DeadlineShots(round(math.e * 64), unit="runs"), rng=seed,
+                               **limit).total_runs)
+    assert np.mean(mine) < 0.75 * np.mean(paced)
+    for plan in plans:
+        budgets, steps, cost = zip(*plan.tried)
+        assert plan.budget in budgets and plan.pace == pytest.approx(math.log(1e8) / plan.steps)
+        assert np.allclose(np.array(budgets[1:]) / budgets[:-1], 2.0, rtol=0.02)
+        assert cost[budgets.index(plan.budget)] <= 1.5 * min(cost)
+        assert plan.steps <= 3000 / 1.25
+
+
+def test_rehearsed_controller_starts_over_and_keeps_its_plan_for_the_same_matrix():
+    A, b, hhl, state = _grid_system()
+    ctl = _rehearsed(hhl)
+    ctl.begin(1.0, 1e-8, 3000)
+    ctl._used, ctl.log_n = 5, math.log(10**7)  # five steps at a budget far above any sensible plan
+    rng = np.random.default_rng(0)
+    near = np.linalg.solve(A, b)
+    assert ctl.observe(A, b, 0.0 * near, 0.5, rng) is False and ctl.plan is None  # no digits yet
+    assert ctl.observe(A, b, near, 0.2, rng) is True
+    plan = ctl.plan
+    assert plan.budget < 10**7 and ctl.next_budget() == plan.budget
+    ctl.begin(1e-3, 1e-8, 3000)
+    assert ctl.observe(A, b, near, 1e-3, rng) is False and ctl.plan is plan
+    ctl.begin(1e-3, 1e-8, 3000)
+    ctl.observe(2.0 * A, b, near, 1e-3, rng)  # another matrix: rehearse again
+    assert ctl.plan is not plan
+
+    class StartOver(qt.FixedShots):
+        asked = 0
+
+        def observe(self, A, b, x, rel_residual, rng):
+            self.asked += 1
+            return self.asked == 4
+
+    out = qt.refine(A, b, state, StartOver(10**5, unit="runs"), tol=1e-6, max_steps=3000, rng=0)
+    assert out.converged and out.restarted_after == 3 and out.steps == out.runs.size > 3
+    assert out.rel_residual[4] > out.rel_residual[3]
+    assert np.linalg.norm(b - A @ out.x) <= 1.01e-6 * np.linalg.norm(b)
+
+
+def test_rehearsed_controller_without_a_plan_in_time_goes_on_as_deadline():
+    A, b, hhl, _ = _grid_system()
+    ctl = _rehearsed(hhl, copies_max=2000)
+    ctl.begin(1.0, 1e-8, 20)
+    assert ctl.observe(A, b, np.linalg.solve(A, b), 0.2, np.random.default_rng(0)) is False
+    assert ctl.plan is None and "planned_budget" not in ctl.describe()
+    assert ctl.observe(A, b, np.linalg.solve(A, b), 0.1, None) is False  # it does not try again
+    before = ctl.next_budget()
+    ctl.update(before, 0.999, copies=5, runs=before)  # far too slow for 20 steps
+    assert ctl.next_budget() > before
+
+
+def test_rehearsed_controller_makes_up_for_a_wrong_success_rate():
+    A, b, hhl, state = _grid_system()
+
+    class Optimist:
+        encoding = hhl.encoding
+        inverse_gain = 6.0 * hhl.inverse_gain  # success rates up to 36 times too high
+
+    ctl = qt.RehearsedShots(first=43, solver=Optimist(), unit="runs", precision=0.15)
+    out = qt.refine(A, b, state, ctl, tol=1e-8, max_steps=300, rng=1)
+    assert out.converged
+    assert out.runs.max() > ctl.plan.budget  # the plan alone would have been too slow
+    alone = qt.refine(A, b, state, qt.FixedShots(ctl.plan.budget, unit="runs"), tol=1e-8, max_steps=300, rng=1)
+    assert not alone.converged
+
+
+def test_rehearsed_controller_rejects_bad_settings():
+    hhl = _line_hhl()
+    for bad in (dict(digits=1.0), dict(precision=0.0), dict(first_steps=0), dict(polish=-1), dict(max_rehearsals=3)):
+        with pytest.raises(ValueError):
+            qt.RehearsedShots(first=10, solver=hhl, **bad)
+
+
+def test_feedback_solver_with_rehearsed_controller_matches_lu():
+    ckt = line_circuit()
+    ref = qt.simulate(ckt, 20e-6, 2e-3)
+    hhl = qt.HHLSolver(clock_qubits=5)
+    fb = qt.FeedbackSolver(hhl, qt.RehearsedShots(first=11, solver=hhl, unit="runs"), tol=1e-8, seed=0, max_steps=3000)
+    res = qt.simulate(ckt, 20e-6, 2e-3, solver=fb)
+    info = res.solver
+    assert info["unconverged"] == 0 and info["controller"] == "rehearsed"
+    assert info["planned_budget"] >= 2 and info["rehearsal_products"] > 0
+    assert res.max_error(ref) < 1e-6
+    # 100 solves: the plan was reviewed after 8, 16, 32 and 64 of them, on the last 8
+    ctl = fb.controller
+    assert ctl._solves == 100 and ctl._next_review == 128 and len(ctl._finished) == 8
+    assert ctl.plan.pace < math.log(1e8) / ctl.plan.steps  # those solves started closer than x = 0

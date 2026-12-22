@@ -37,6 +37,15 @@ Protocol, written before the first run:
 * For comparison, the two tuned systems go through the same protocol. They do
   not count as a test.
 
+Second round, written before the reserve set was run:
+
+* On the first set DeadlineShots missed the pass mark on IEEE 300 and the 8 x 8
+  grid, so a new controller, RehearsedShots, was developed on the first set and
+  the tuned systems. Those eight are therefore no test of it.
+* Its code and default settings were committed before the reserve set was run.
+  The reserve set runs once, with the same protocol and pass mark, and its
+  result stands whatever it is.
+
 Writes unseen_systems.csv, unseen_solves.csv (one row per solve),
 unseen_summary.csv, unseen_emt_runs.csv (one row per run) and
 unseen_emt_summary.csv to benchmarks/feedback, or into the folder given with
@@ -51,6 +60,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # one thread per worker proc
 
 import argparse  # noqa: E402
 import importlib  # noqa: E402
+import inspect  # noqa: E402
 import math  # noqa: E402
 import sys  # noqa: E402
 import time  # noqa: E402
@@ -59,11 +69,12 @@ from multiprocessing import get_context  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
+from scipy.sparse.linalg import minres  # noqa: E402
 
 import qtransient as qt  # noqa: E402
 from qtransient import powerflow as pf  # noqa: E402
 from qtransient.emt import _compile  # noqa: E402
-from qtransient.linsolve.feedback import solver_state  # noqa: E402
+from qtransient.linsolve.feedback import budget_with_step_cost, solver_state  # noqa: E402
 from qtransient.linsolve.readout import exact  # noqa: E402
 from qtransient.powerflow.network import bus_types, make_bdc, make_sbus  # noqa: E402
 
@@ -149,6 +160,27 @@ def make_solver(A: np.ndarray) -> qt.HHLSolver:
     return qt.SignedHHLSolver(clock_qubits=clock + 1, max_qubits=qubits)
 
 
+def minres_products(A: np.ndarray, b: np.ndarray) -> int:
+    """Products with A that MINRES (no preconditioner) takes to the same relative residual."""
+    class Done(Exception):
+        pass
+
+    count = 0
+
+    def look(x):
+        nonlocal count
+        count += 1
+        if np.linalg.norm(b - A @ x) <= TOL * np.linalg.norm(b):
+            raise Done
+
+    tol = {"rtol" if "rtol" in inspect.signature(minres).parameters else "tol": 1e-16}
+    try:
+        minres(A, b, maxiter=100 * A.shape[0], callback=look, **tol)
+    except Done:
+        return count
+    raise RuntimeError("MINRES did not reach the tolerance")
+
+
 def build(name: str) -> dict:
     A, b = matrix_and_rhs(name)
     hhl = make_solver(A)
@@ -160,7 +192,8 @@ def build(name: str) -> dict:
     o = qt.refine(enc.matrix, bp, state, qt.FixedShots(2), tol=1e-300, max_steps=6, readout=exact)
     rho = o.rel_residual[1:] / o.rel_residual[:-1]
     return {"name": name, "A": enc.matrix, "b": bp, "hhl": hhl, "state": state, "n": enc.n, "dim": enc.dim,
-            "kappa": enc.kappa, "p_first": state(bp / np.linalg.norm(bp))[1], "contraction": float(rho[3:].mean())}
+            "kappa": enc.kappa, "p_first": state(bp / np.linalg.norm(bp))[1], "contraction": float(rho[3:].mean()),
+            "minres": minres_products(A, b)}
 
 
 # ----------------------------------------------------------------- reference
@@ -195,8 +228,17 @@ def budget(k: int) -> int:
     return max(2, round(10 ** (k / PER_DECADE)))
 
 
-def fixed(M: int) -> qt.FixedShots:
-    return qt.FixedShots(M, unit="runs", copies_max=10**17)
+def fixed(M: int):
+    return lambda hhl: qt.FixedShots(M, unit="runs", copies_max=10**17)
+
+
+def all_controllers(dim: int, c: float) -> dict:
+    """Controllers to compare, each made for the solver it will control: the four of
+    feedback_deadline.py as they are there, and RehearsedShots with its defaults and the same first budget."""
+    first = round(budget_with_step_cost(math.e * dim, c))
+    out = {label: (lambda hhl, make=make: make()) for label, make in controllers(dim, c).items()}
+    out["rehearsed"] = lambda hhl: qt.RehearsedShots(first, hhl, unit="runs", step_cost=c)
+    return out
 
 
 def seconds(rows: list[dict], c: float) -> np.ndarray:
@@ -206,8 +248,8 @@ def seconds(rows: list[dict], c: float) -> np.ndarray:
 def compare(one, seeds, k0: int, dim: int) -> list[dict]:
     """Sweep, reference and controllers for one problem.
 
-    ``one(make, seed)`` runs the problem with the controller ``make()`` and
-    returns its measured columns, among them ``converged``, ``steps`` and
+    ``one(make, seed)`` runs the problem with the controller ``make(solver)``
+    and returns its measured columns, among them ``converged``, ``steps`` and
     ``hhl_runs``.
     """
     rows: list[dict] = []
@@ -226,7 +268,7 @@ def compare(one, seeds, k0: int, dim: int) -> list[dict]:
 
     def run(k: int):
         M = budget(k)
-        sub = batch(f"fixed {M}", "fixed", M, 0.0, lambda: fixed(M))
+        sub = batch(f"fixed {M}", "fixed", M, 0.0, fixed(M))
         if not all(r["converged"] for r in sub):
             return None
         swept[M] = sub
@@ -237,12 +279,12 @@ def compare(one, seeds, k0: int, dim: int) -> list[dict]:
     for c in STEP_COSTS.values():
         for M in sorted(swept, key=lambda M: seconds(swept[M], c).mean()):
             if M not in measured:
-                again = batch(f"reference {M}", "reference", M, 0.0, lambda: fixed(M), shift=NEW_SEEDS)
+                again = batch(f"reference {M}", "reference", M, 0.0, fixed(M), shift=NEW_SEEDS)
                 measured[M] = all(r["converged"] for r in again)
             if measured[M]:
                 break
     for c in STEP_COSTS.values():
-        for label, make in controllers(dim, c).items():
+        for label, make in all_controllers(dim, c).items():
             batch(label, label, -1, c, make, stop_on_failure=False)
     return rows
 
@@ -256,9 +298,13 @@ def single_solves(s: dict) -> list[dict]:
     x_true = np.linalg.solve(s["A"], s["b"])
 
     def one(make, seed: int) -> dict:
-        o = qt.refine(s["A"], s["b"], s["state"], make(), tol=TOL, max_steps=MAX_STEPS, rng=seed)
+        ctl = make(s["hhl"])
+        o = qt.refine(s["A"], s["b"], s["state"], ctl, tol=TOL, max_steps=MAX_STEPS, rng=seed)
+        plan = getattr(ctl, "plan", None)
         return {"converged": bool(o.converged), "steps": o.steps, "hhl_runs": o.total_runs, "copies": o.total_copies,
-                "rel_error": np.linalg.norm(o.x - x_true) / np.linalg.norm(x_true)}
+                "rel_error": np.linalg.norm(o.x - x_true) / np.linalg.norm(x_true),
+                "planned_budget": plan.budget if plan else "", "rehearsal_products": ctl.products if plan else "",
+                "restarted_after": "" if o.restarted_after is None else o.restarted_after}
 
     k0 = round(PER_DECADE * math.log10(math.e * s["dim"] / s["p_first"]))
     return [{"system": s["name"], **r} for r in compare(one, seeds_for(s["dim"]), k0, s["dim"])]
@@ -271,11 +317,13 @@ def emt_runs(name: str, k0: int, dim: int) -> list[dict]:
     A = _compile(make_circuit(), dt).g_uu.toarray()
 
     def one(make, seed: int) -> dict:
-        fb = qt.FeedbackSolver(make_solver(A), make(), tol=TOL, seed=seed, max_steps=MAX_STEPS)
+        hhl = make_solver(A)
+        fb = qt.FeedbackSolver(hhl, make(hhl), tol=TOL, seed=seed, max_steps=MAX_STEPS)
         res = qt.simulate(make_circuit(), dt, t_end, solver=fb)
         info = res.solver
         return {"converged": info["unconverged"] == 0, "steps": info["quantum_calls"], "hhl_runs": info["hhl_runs"],
-                "steps_per_solve": info["steps_mean"], "max_error_V": res.max_error(ref)}
+                "steps_per_solve": info["steps_mean"], "max_error_V": res.max_error(ref),
+                "planned_budget": info.get("planned_budget", ""), "rehearsal_products": info.get("rehearsal_products", "")}
 
     return [{"system": name, **r} for r in compare(one, EMT_SEEDS, k0, dim)]
 
@@ -318,13 +366,16 @@ def summarize(rows: list[dict]) -> list[dict]:
                 for extra in ("rel_error", "max_error_V"):
                     if extra in v[0]:
                         row[f"{extra}_max"] = max(r[extra] for r in v)
+                planned = [r for r in v if r["planned_budget"] != ""]
+                row["planned_budget_median"] = float(np.median([r["planned_budget"] for r in planned])) if planned else ""
+                row["rehearsal_products_mean"] = float(np.mean([r["rehearsal_products"] for r in planned])) if planned else ""
                 out.append(row)
     return out
 
 
-def verdict(summary: list[dict]) -> list[tuple]:
+def verdict(summary: list[dict], kind: str) -> list[tuple]:
     return [(r["system"], r["step_cost"], r["vs_best_fixed"], r["converged"] == 1.0 and r["vs_best_fixed"] <= PASS_MARK)
-            for r in summary if r["kind"] == "deadline"]
+            for r in summary if r["kind"] == kind]
 
 
 # ---------------------------------------------------------------------- main
@@ -335,7 +386,8 @@ def study(name: str) -> tuple[dict, list[dict], list[dict], float]:
     which = next(k for k, v in SETS.items() if name in v)
     about = {"system": name, "set": which, "unknowns": s["n"], "padded": s["dim"], "kappa": s["kappa"],
              "solver": s["hhl"].name, "clock_qubits": s["hhl"].clock_qubits,
-             "exact_readout_contraction": s["contraction"], "first_success_rate": s["p_first"]}
+             "exact_readout_contraction": s["contraction"], "first_success_rate": s["p_first"],
+             "minres_products": s["minres"]}
     solves = single_solves(s)
     emt: list[dict] = []
     if name in CIRCUITS:
@@ -346,7 +398,7 @@ def study(name: str) -> tuple[dict, list[dict], list[dict], float]:
 
 def report(summary: list[dict], what: str) -> None:
     print(f"\n{what}: cost over the best fixed budget (HHL runs with steps free | time at 2 s per step)")
-    kinds = ["deadline", "integral", "seeking", "kalman"]
+    kinds = ["rehearsed", "deadline", "integral", "seeking", "kalman"]
     print(f"{'system':18s}" + "".join(f"{k:>18s}" for k in kinds))
     for name in dict.fromkeys(r["system"] for r in summary):
         cells = []
@@ -354,9 +406,11 @@ def report(summary: list[dict], what: str) -> None:
             v = [r["vs_best_fixed"] for r in summary if r["system"] == name and r["kind"] == k]
             cells.append(" | ".join("none" if math.isnan(x) else f"{x:.3f}" for x in v))
         print(f"{name:18s}" + "".join(f"{c:>18s}" for c in cells))
-    bad = [v for v in verdict(summary) if not v[3]]
-    print(f"DeadlineShots: {len(verdict(summary)) - len(bad)} of {len(verdict(summary))} within {PASS_MARK}"
-          + "".join(f"; {n}, {c}: {x:.3f}" for n, c, x, _ in bad))
+    for kind in ("rehearsed", "deadline"):
+        marks = verdict(summary, kind)
+        bad = [v for v in marks if not v[3]]
+        print(f"{kind}: {len(marks) - len(bad)} of {len(marks)} within {PASS_MARK}"
+              + "".join(f"; {n}, {c}: {x:.3f}" for n, c, x, _ in bad))
 
 
 def main(out: Path = OUT, sets=tuple(SETS), jobs: int | None = None) -> None:

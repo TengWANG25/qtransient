@@ -61,6 +61,20 @@ def tomography(state: np.ndarray, copies: int, rng=None) -> np.ndarray:
     return sign * mag
 
 
+def tomography_rows(states: np.ndarray, copies: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """:func:`tomography` of many states at once: one unit vector and one number of copies per row."""
+    p = states * states
+    p /= p.sum(axis=1, keepdims=True)
+    n_mag = copies // 2
+    n_sign = copies - n_mag
+    p_hat = rng.multinomial(n_mag, p) / n_mag[:, None]
+    mag = np.sqrt(p_hat)
+    q = np.concatenate([(states + mag) ** 2, (states - mag) ** 2], axis=1) / 4.0
+    q /= q.sum(axis=1, keepdims=True)
+    n0 = rng.multinomial(n_sign, q)[:, : states.shape[1]]
+    return np.where(n0 > SIGN_THRESHOLD * p_hat * n_sign[:, None], mag, -mag)
+
+
 def exact(state: np.ndarray, copies: int = 0, rng=None) -> np.ndarray:
     """Ideal readout: the normalized state itself (the package's earlier behaviour)."""
     x = np.asarray(state, dtype=float).ravel()
