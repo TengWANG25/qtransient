@@ -256,6 +256,13 @@ def _checked_current(value, name, step):
     return value
 
 
+def _start_values(waveform) -> tuple[float, float]:
+    """Source values for the two backward Euler half steps of ``start="pscad"``."""
+    at_zero = float(waveform(0.0))
+    before = float(getattr(waveform, "value_before_start", 0.0))
+    return at_zero, 0.5 * (before + at_zero)
+
+
 def _relative_residual(r, b):
     """Use scaled BLAS norms to avoid squaring extreme currents directly."""
     nr, nb = dnrm2(r), dnrm2(b)
@@ -303,6 +310,7 @@ def simulate(
     solver: "str | LinearSolver" = "lu",
     *,
     accuracy: VoltageTolerance | None = None,
+    start: str = "rest",
 ) -> SimulationResult:
     """Run an EMT simulation.
 
@@ -321,13 +329,36 @@ def simulate(
         Derive an absolute nodal residual budget for one voltage using the
         fixed network's impulse response. Apply corrections only where
         needed. Leave the solver's own refine_iters at zero in this mode.
+        The bound assumes ``start="rest"``.
+    start : {"rest", "pscad"}
+        How the sample at t = 0 is formed.
+
+        ``"rest"`` (default): the network starts de-energized. Every node
+        voltage and branch current is zero at t = 0, and sources act from
+        the first step on.
+
+        ``"pscad"``: the sample at t = 0 is the average of two backward Euler
+        half steps (dt/2 each) taken from rest, which is how PSCAD/EMTDC 5.0.2
+        formed its first sample in the PSCAD benchmark (``docs/pscad.md``).
+        The first half step uses each source's value at t = 0. The second
+        uses the mean of that value and the source's value just before
+        t = 0, read from the waveform's ``value_before_start`` attribute:
+        the value itself for ``constant`` (already on), zero for ``sine`` and
+        for a ``step`` that switches on at t = 0 or later, and zero for a
+        callable without the attribute. With h = dt/2 the backward Euler
+        conductances (h/L, C/h) equal the trapezoidal ones (dt/(2L), 2C/dt),
+        so both half steps reuse the same matrix and solver; a quantum solver
+        therefore runs two extra solves.
 
     Notes
     -----
-    The network starts de-energized: every node voltage and branch current
-    is zero at t = 0, and sources act from the first step on.
+    After t = 0 every step uses the trapezoidal companion models above.
     """
     t_start = time.perf_counter()
+    if start not in ("rest", "pscad"):
+        raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
+    if start == "pscad" and accuracy is not None:
+        raise ValueError("the voltage accuracy bound assumes start='rest'")
     dt, n_steps = _time_grid(dt, t_end)
     net = _compile(circuit, dt)
     lin = get_solver(solver)
@@ -363,6 +394,63 @@ def simulate(
     hist = np.zeros(n_br)
     dynamic = net.is_l | net.is_c
     solve_time = 0.0
+
+    if start == "pscad":
+        # Two backward Euler half steps from rest, averaged, form the sample
+        # at t = 0. Backward Euler history: inductor i(t - h), capacitor
+        # -G v(t - h). Coupled windings share the same block G = (dt/2) L^-1.
+        halves = []
+        for half in (0, 1):
+            inj = np.zeros(n + 1)
+            src = np.array([_start_values(wf)[half] for *_, wf in net.isrc], dtype=float)
+            for j, (_, pos, neg, _) in enumerate(net.isrc):
+                inj[neg] += src[j]
+                inj[pos] -= src[j]
+            norton_val = np.array([_start_values(wf)[half] / r for _, _, _, wf, r, _ in net.norton],
+                                  dtype=float)
+            for j, (_, pos, neg, *_) in enumerate(net.norton):
+                inj[pos] += norton_val[j]
+                inj[neg] -= norton_val[j]
+            rhs = inj.copy()
+            np.add.at(rhs, net.br_a, -hist)
+            np.add.at(rhs, net.br_c, hist)
+            v_known = np.array([_start_values(wf)[half] for _, _, wf in net.ideal_v], dtype=float)
+            b = rhs[net.unknown]
+            if v_known.size:
+                b = b - net.g_uk @ v_known
+            if not (np.isfinite(inj).all() and np.isfinite(b).all() and np.isfinite(v_known).all()):
+                raise ArithmeticError("nonfinite voltage or current input at the start")
+            v_u, r, _, elapsed = _solve_step(lin, net.g_uu, b, 0, None, None)
+            solve_time += elapsed
+            v_ext[net.unknown] = v_u
+            v_ext[net.known] = v_known
+            v_ext[n] = 0.0
+            vb = v_ext[net.br_a] - v_ext[net.br_c]
+            conduct = net.conduct(vb)
+            ib = conduct + hist
+            if not np.isfinite(ib).all():
+                raise ArithmeticError("nonfinite branch current at the start")
+            i_n = np.array([_checked_current(norton_val[j] - ib[br], name, 0)
+                            for j, (name, *_, br) in enumerate(net.norton)], dtype=float)
+            i_v = np.zeros(len(net.ideal_v))
+            if net.ideal_v:
+                leaving = np.zeros(n + 1)
+                np.add.at(leaving, net.br_a, ib)
+                np.add.at(leaving, net.br_c, -ib)
+                for j, (name, k, _) in enumerate(net.ideal_v):
+                    i_v[j] = _checked_current(leaving[k] - inj[k], name, 0)
+            halves.append((v_ext.copy(), vb, ib, src, i_n, i_v,
+                           _relative_residual(r, b), np.max(np.abs(r))))
+            hist = np.where(net.is_l, ib, np.where(net.is_c, -conduct, 0.0))
+        v0, vb0, ib0, src0, i_n0, i_v0 = (0.5 * (a + c) for a, c in zip(halves[0][:6], halves[1][:6]))
+        volts[0], i_br[0], i_src[0], i_norton[0], i_ideal[0] = v0[:n], ib0, src0, i_n0, i_v0
+        residual[0] = max(halves[0][6], halves[1][6])
+        residual_inf[0] = max(halves[0][7], halves[1][7])
+        # Trapezoidal history from the averaged sample, as at every later step.
+        conduct = net.conduct(vb0)
+        hist = np.zeros(n_br)
+        np.add(ib0, conduct, out=hist, where=dynamic)
+        np.negative(hist, out=hist, where=net.is_c)
 
     for step in range(1, n_steps + 1):
         tk = t[step]

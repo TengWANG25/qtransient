@@ -21,6 +21,7 @@ def constant(value: float) -> Waveform:
     def f(t: float) -> float:
         return value
 
+    f.value_before_start = value  # already on before t = 0 (used by start="pscad")
     return f
 
 
@@ -42,6 +43,7 @@ def step(amplitude: float, t_on: float = 0.0) -> Waveform:
     def f(t: float) -> float:
         return amplitude if t >= t_on or _coincident(t, t_on) else 0.0
 
+    f.value_before_start = amplitude if t_on < 0.0 else 0.0  # used by start="pscad"
     return f
 
 
@@ -58,6 +60,7 @@ def sine(amplitude: float, freq: float, phase_deg: float = 0.0) -> Waveform:
     def f(t: float) -> float:
         return amplitude * math.sin(omega * t + phase)
 
+    f.value_before_start = 0.0  # the source closes at t = 0 (used by start="pscad")
     return f
 
 

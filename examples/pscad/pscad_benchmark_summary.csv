@@ -1,0 +1,21 @@
+case,source,dt_us,samples,model,start,qubits,max_dV_t0,max_dV_after_t0,max_dV_last_5ms,max_dI_L1
+line_ph0,"60 Hz, 1 V peak, phase 0 deg",20,1001,"qtransient, sparse LU",rest,,0.000e+00,7.153e-13,7.153e-13,1.915e-14
+line_ph0,"60 Hz, 1 V peak, phase 0 deg",20,1001,"qtransient, sparse LU",pscad,,0.000e+00,7.153e-13,7.153e-13,1.915e-14
+line_ph0,"60 Hz, 1 V peak, phase 0 deg",20,1001,"qtransient, HHL 5 clock qubits + 2 refinements",rest,8,0.000e+00,9.542e-06,8.918e-06,2.383e-06
+line_ph0,"60 Hz, 1 V peak, phase 0 deg",20,1001,"qtransient, VQLS",rest,2,0.000e+00,9.061e-06,8.331e-07,3.751e-07
+line_ph30,"60 Hz, 1 V peak, phase 30 deg",20,1001,"qtransient, sparse LU",rest,,3.738e-01,2.200e-02,1.282e-04,1.981e-03
+line_ph30,"60 Hz, 1 V peak, phase 30 deg",20,1001,"qtransient, sparse LU",pscad,,2.374e-13,7.598e-13,7.105e-13,2.718e-14
+line_ph60,"60 Hz, 1 V peak, phase 60 deg",20,1001,"qtransient, sparse LU",rest,,6.474e-01,3.811e-02,2.221e-04,3.431e-03
+line_ph60,"60 Hz, 1 V peak, phase 60 deg",20,1001,"qtransient, sparse LU",pscad,,4.070e-13,9.435e-13,7.001e-13,3.898e-14
+line_ph90,"60 Hz, 1 V peak, phase 90 deg",20,1001,"qtransient, sparse LU",rest,,7.475e-01,4.401e-02,2.565e-04,3.962e-03
+line_ph90,"60 Hz, 1 V peak, phase 90 deg",20,1001,"qtransient, sparse LU",pscad,,4.748e-13,9.759e-13,6.946e-13,4.190e-14
+line_ph135,"60 Hz, 1 V peak, phase 135 deg",20,1001,"qtransient, sparse LU",rest,,5.286e-01,3.112e-02,1.814e-04,2.802e-03
+line_ph135,"60 Hz, 1 V peak, phase 135 deg",20,1001,"qtransient, sparse LU",pscad,,3.622e-13,7.274e-13,6.303e-13,2.775e-14
+line_ph225,"60 Hz, 1 V peak, phase 225 deg",20,1001,"qtransient, sparse LU",rest,,5.286e-01,3.112e-02,1.814e-04,2.802e-03
+line_ph225,"60 Hz, 1 V peak, phase 225 deg",20,1001,"qtransient, sparse LU",pscad,,3.023e-13,8.507e-13,6.997e-13,3.167e-14
+line_ph90_dt50,"60 Hz, 1 V peak, phase 90 deg, dt = 50 us",50,401,"qtransient, sparse LU",rest,,7.439e-01,1.089e-01,6.572e-04,9.607e-03
+line_ph90_dt50,"60 Hz, 1 V peak, phase 90 deg, dt = 50 us",50,401,"qtransient, sparse LU",pscad,,4.721e-13,9.310e-13,6.832e-13,4.137e-14
+line_dc,1 V DC,20,1001,"qtransient, sparse LU",rest,,9.970e-01,5.502e-02,3.207e-04,4.955e-03
+line_dc,1 V DC,20,1001,"qtransient, sparse LU",pscad,,2.220e-16,5.285e-14,6.217e-15,9.125e-16
+rlc_step,"1 V DC behind 1 ohm, series 1 mH, 100 uF",10,2001,"qtransient, sparse LU",rest,,9.926e-01,3.152e-02,1.667e-05,1.234e-02
+rlc_step,"1 V DC behind 1 ohm, series 1 mH, 100 uF",10,2001,"qtransient, sparse LU",pscad,,1.998e-15,5.307e-14,5.174e-14,6.661e-15
