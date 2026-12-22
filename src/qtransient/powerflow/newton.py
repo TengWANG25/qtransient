@@ -47,7 +47,7 @@ def _record_step(stats, solver):
             stats[key] = max(stats.get(key, 0), info[key])
     if "clock_resolved" in info:
         stats["clock_resolved"] = stats.get("clock_resolved", True) and info["clock_resolved"]
-    for key in ("inner_solver", "mode", "refine_iters", "signed_clock"):
+    for key in ("inner_solver", "mode", "refine_iters", "signed_clock", "preconditioner"):
         if key in info:
             stats[key] = info[key]
 

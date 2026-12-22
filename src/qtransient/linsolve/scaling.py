@@ -8,27 +8,40 @@ from .base import LinearSolver
 
 
 class DiagonalScaling(LinearSolver):
-    """Solve D A D y = D b, then return x = D y, with D_ii = 1 / sqrt(A_ii).
+    """Solve D A D y = D b, then return x = D y.
 
-    Wrap a fresh solver instance. A positive diagonal is required. Congruence
+    The default mode="diagonal" uses D_ii = 1/sqrt(A_ii) and requires a
+    positive diagonal. With mode="row_max", D_ii = 1/sqrt(max_j |A_ij|).
+    This also works with zero or negative diagonal entries if each row
+    has at least one nonzero coefficient. A single congruence step
     preserves positive definiteness but does not guarantee better conditioning
     or lower quantum cost. The inner solver's refinement and condition number
     refer to the scaled system. EMT residuals and the outer adaptive stopping
     test always use the original circuit equations.
     """
 
-    def __init__(self, solver: LinearSolver):
+    def __init__(self, solver: LinearSolver, *, mode: str = "diagonal"):
         if not isinstance(solver, LinearSolver):
             raise TypeError("pass a LinearSolver instance to DiagonalScaling")
         if isinstance(solver, DiagonalScaling):
             raise ValueError("the solver already uses diagonal scaling")
+        if mode not in ("diagonal", "row_max"):
+            raise ValueError("mode must be 'diagonal' or 'row_max'")
         self.solver = solver
-        self.name = f"diagonal({solver.name})"
+        self.mode = mode
+        self.name = f"{mode}({solver.name})"
         self._d = None
 
     @property
     def refine_iters(self):
         return getattr(self.solver, "refine_iters", 0)
+
+    @property
+    def factors(self) -> np.ndarray:
+        """Copy of the diagonal of D for the last successful preparation."""
+        if self._d is None:
+            raise RuntimeError("call prepare(A) before reading factors")
+        return self._d.copy()
 
     def prepare(self, A) -> None:
         self._d = None
@@ -39,13 +52,24 @@ class DiagonalScaling(LinearSolver):
             raise ValueError("expected a nonempty square matrix")
         if np.iscomplexobj(A):
             raise ValueError("expected a real matrix")
-        A = sp.csr_matrix(A, dtype=float) if sparse else np.asarray(A, dtype=float)
+        if sparse:
+            A = sp.csr_matrix(A, dtype=float, copy=True)
+            A.sum_duplicates()  # max must use the assembled entries
+        else:
+            A = np.asarray(A, dtype=float)
         if not np.isfinite(A.data if sparse else A).all():
             raise ValueError("matrix entries must be finite")
-        diagonal = A.diagonal()
-        if np.any(diagonal <= 0):
-            raise ValueError("diagonal scaling requires strictly positive diagonal entries")
-        d = 1.0 / np.sqrt(diagonal)
+        if self.mode == "diagonal":
+            scale = A.diagonal()
+            if np.any(scale <= 0):
+                raise ValueError("diagonal scaling requires strictly positive diagonal entries")
+        else:
+            # Only the n row maxima become dense for a sparse n by n matrix.
+            scale = (abs(A).max(axis=1).toarray().ravel() if sparse
+                     else np.max(np.abs(A), axis=1))
+            if np.any(scale == 0):
+                raise ValueError("row_max scaling requires a nonzero entry in every row")
+        d = 1.0 / np.sqrt(scale)
         if sparse:
             D = sp.diags(d, format="csr")
             B = D @ A @ D
@@ -78,5 +102,5 @@ class DiagonalScaling(LinearSolver):
 
     def info(self) -> dict:
         out = dict(self.solver.info()) if self._d is not None else {}
-        out.update(name=self.name, inner_solver=self.solver.name, preconditioner="diagonal")
+        out.update(name=self.name, inner_solver=self.solver.name, preconditioner=self.mode)
         return out

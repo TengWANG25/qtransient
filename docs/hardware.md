@@ -19,7 +19,7 @@ requires Python 3.11 or later. No account is needed for this study.
 ```bash
 python -m pip install -e ".[test,hardware]"
 python examples/hardware_study.py --out benchmark-run
-python -m pytest -q tests/test_hardware.py tests/test_rehearsal.py
+python -m pytest -q tests/test_hardware.py tests/test_rehearsal.py tests/test_hardware_assessment.py
 ```
 
 The [driver](../examples/hardware_study.py) used Python 3.12.10, Qiskit
@@ -109,6 +109,46 @@ the estimates from those bits. It checks an existing result file or
 recreates a missing one without resampling. Local job IDs have no use
 on IBM Workloads. The local and physical scripts reject one another's
 run files.
+
+## Inspect a plan or saved results offline
+
+Run the [assessment](../examples/assess_hardware.py) on your own trusted
+run directory. It prints JSON without changing the files, requesting
+credentials, contacting a service or submitting a job.
+
+```bash
+python examples/assess_hardware.py benchmark-run/rehearsal --shot-limit 8192
+```
+
+The optional limit compares **both circuits combined** with a shot count
+you supply. An omitted limit gives `within_shot_limit: null`. Exit status
+1 means the planned total exceeds the limit. Invalid files or arguments
+give status 2. Status 0 means the file checks for the reported stage
+succeeded and any supplied shot limit was met. Always check the stage.
+No exit status establishes approval, device access or cost.
+
+| Stage | What the files establish |
+| --- | --- |
+| `plan_only` | The two routes agree with the saved circuit archive. No receipt or submission lock was found. |
+| `lock_without_receipt` | A lock exists. Whether a job started is unknown. For a provider run, check the provider's records before considering another submission. |
+| `receipt_without_results` | The receipt matches the plan and lock. No measurements were found. |
+| `samples_replayed` | Local bit strings decoded successfully. The tool leaves the missing result file untouched. |
+| `results_checked` | Both count totals, estimates and individual 95% intervals agree with the decoder. Local results also agree with the saved bits. |
+
+For the rehearsal above, the two signed errors (estimate minus the discrete
+target of ±2/3 V) are −91.96 mV and +120.28 mV. Each interval lies entirely
+on the expected side of zero. Neither contains its target. The report
+retains unexpected signs and missed targets as experimental outcomes.
+
+The same command can inspect a future `qpu-runs/pilot` directory after
+preparation or retrieval. It checks the archive digest, run markers,
+polarity order, measured qubits, depths and two-qubit gate counts.
+The local rehearsal is labeled `local_rehearsal`. Provider-format files
+are labeled `provider_files_unverified` and contain aggregate counts
+after retrieval. The CLI always reports `physical_execution_verified`
+as false. Verify the authorized account, physical backend, allowed time
+and cost, execution history and calibration records separately. The
+summary omits job IDs and run tags.
 
 ## A future physical run
 

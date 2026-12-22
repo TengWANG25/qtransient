@@ -100,7 +100,7 @@ python -m jupyterlab notebooks</code></pre>
 <div class="tablebox"><table aria-label="Simulated hardware results"><thead><tr><th>Snapshot</th><th>Zeros</th><th>Mean (V)</th><th>Estimate (V)</th><th>95% interval (V)</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
 <p id="deviceNote" class="result" aria-live="polite"></p>
 <p>One trapezoidal step and the ideal HHL circuit give the same discrete voltage. The gap to the continuous solution comes from the step size. Each interval covers sampling uncertainty under a fixed noise model. Changing the seed can change the compiled gates and the sampled counts.</p>
-<p><a href="files/benchmarks/hardware.csv" download>12 simulated runs</a> &nbsp; · &nbsp; <a href="files/docs/hardware.md" download>Experiment guide</a> &nbsp; · &nbsp; <a href="files/notebooks/09_hardware.ipynb" download>Tutorial 9</a></p>
+<p><a href="files/benchmarks/hardware.csv" download>12 simulated runs</a> &nbsp; · &nbsp; <a href="files/docs/hardware.md" download>Experiment guide</a> &nbsp; · &nbsp; <a href="files/examples/assess_hardware.py" download>Offline assessment script</a> &nbsp; · &nbsp; <a href="files/notebooks/09_hardware.ipynb" download>Tutorial 9</a></p>
 <p><a href="files/docs/readout_spice.md" download>RC derivation and ngspice check</a> &nbsp; · &nbsp; <a href="files/benchmarks/readout_spice.csv" download>16 endpoint comparisons</a></p>
 </section>
 <section id="networks">
@@ -132,6 +132,13 @@ python -m jupyterlab notebooks</code></pre>
 <div class="tablebox"><table aria-label="Power flow comparison"><thead><tr><th>Method</th><th>Mismatch (pu)</th><th>Target</th><th>Calls</th><th>Time (ms)</th></tr></thead><tbody id="gridRows"></tbody></table></div>
 <p>Every row uses a 10⁻⁸ pu target in the full network. Calls count ideal HHL applications. Times are medians of three local CPU runs. Direct methods skip elimination. All HHL rows allow four corrections unless labeled otherwise. The largest grids are synthetic.</p>
 <p><a href="files/benchmarks/large_networks.csv" download>72 results</a> &nbsp; · &nbsp; <a href="files/docs/large_networks.md" download>Study guide</a> &nbsp; · &nbsp; <a href="files/docs/signed_hhl.md" download>Signed clock</a> &nbsp; · &nbsp; <a href="files/docs/synthetic.md" download>Synthetic grids</a> &nbsp; · &nbsp; <a href="files/notebooks/08_scaling.ipynb" download>Tutorial 8</a></p>
+<h3 id="retries">Can the same clock meet the target?</h3>
+<p>Nine of the 72 original runs missed the target. Choose one to compare row scaling, a higher correction limit and both changes together. All four rows use the same clock and the same 10⁻⁸ pu tolerance.</p>
+<div class="filters"><label>Original missed configuration<select id="retryCase"></select></label></div>
+<div class="tablebox"><table aria-label="Fixed-clock power flow retries"><thead><tr><th>Settings</th><th>Mismatch (pu)</th><th>Bus check (pu)</th><th>Target</th><th>HHL calls</th><th>Est. attempts</th></tr></thead><tbody id="retryRows"></tbody></table></div>
+<p class="result" id="retryNote" aria-live="polite"></p>
+<p>The bus check reconstructs power balance from both ends of every branch. The estimated attempts cover modeled postselection during each separate run. They exclude full-vector readout.</p>
+<p><a href="files/docs/power_flow_retries.md" download>Method and limitations</a> &nbsp; · &nbsp; <a href="files/benchmarks/power_flow_retries.csv" download>All trials</a> &nbsp; · &nbsp; <a href="files/benchmarks/additional_power_flows.csv" download>Three additional networks</a></p>
 <h3>Independent checks against PYPOWER</h3>
 <p id="meshCheck"></p>
 <p><a href="files/benchmarks/mesh_validation.csv" download>26 AC and DC comparisons</a> &nbsp; · &nbsp; <a href="files/docs/mesh_validation.md" download>Validation protocol</a></p>

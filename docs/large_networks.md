@@ -39,6 +39,11 @@ solver directly to skip elimination. Analytic HHL still builds a dense
 eigensystem and inverse map. The study limits direct HHL to the four
 PYPOWER DC cases and the 14-bus AC case.
 
+A [separate retry study](power_flow_retries.md) revisits all nine misses
+with row scaling and more inner corrections at the original clock widths.
+It records successful and failed controls and checks the returned voltages
+against the original bus equations.
+
 ## What the classical work costs
 
 These [128 by 128 mesh results](../benchmarks/large_networks.csv) use

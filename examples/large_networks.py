@@ -73,6 +73,13 @@ def validate_reference(ref, ac, ppc, side):
             raise ArithmeticError("reference disagrees with PYPOWER")
 
 
+def solve(case, ac, solver):
+    """Fixed outer tolerance and iteration budget for both power-flow studies."""
+    if ac:
+        return pf.newton_power_flow(case, tol=TOL, max_iter=10, solver=solver)
+    return pf.dc_power_flow(case, solver=solver, tol=TOL)
+
+
 def study(repeats=1):
     """Run the same tolerance and cap across methods, retaining missed targets."""
     if repeats < 1:
@@ -83,10 +90,7 @@ def study(repeats=1):
                 elapsed = []
                 for _ in range(repeats):
                     start = perf_counter()
-                    if ac:
-                        run = pf.newton_power_flow(case, tol=TOL, max_iter=10, solver=solver)
-                    else:
-                        run = pf.dc_power_flow(case, solver=solver, tol=TOL)
+                    run = solve(case, ac, solver)
                     elapsed.append(perf_counter() - start)
                 if method == "lu":
                     ref = run
