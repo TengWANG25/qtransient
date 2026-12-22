@@ -1,11 +1,11 @@
 """Does the constant copy count of hhl_krylov.py hold on transmission networks?
 
 Run from the repository root with a copy of PGLib-OPF v23.07
-(git clone https://github.com/power-grid-lib/pglib-opf):
+(git clone https://github.com/power-grid-lib/pglib-opf) and matplotlib:
 
-    python examples/hhl_krylov_pglib.py PGLIB_DIR [--out DIR] [--jobs N]
+    python examples/hhl_krylov_pglib.py PGLIB_DIR [--out DIR] [--parts run checks] [--jobs N]
 
-It takes about 40 minutes on two cores.
+It takes about 70 minutes on two cores.
 
 In hhl_krylov.py a quantum solver shares the work with a classical one. Every
 cycle reads out copies of |x>, the normalized solution for the current residual,
@@ -89,9 +89,19 @@ Expected: with the uniform reference the count grows, because the slow modes of 
 larger network sit on a smaller share of its buses. With the learned one it holds,
 within a factor of about three of the grids.
 
+After the run. With the uniform reference the count grew. With the learned one it
+held over all points, but on the 12 real ones alone the test was undecided: the
+French networks needed 5e4 to 1.6e5 copies, more on the larger ones. They have 75
+to 80 branches with a negative reactance, and the matrix has as many negative
+eigenvalues. Two checks were added then, by the same procedure:
+
+* The 15 networks with negative reactances again, after the buses with a negative
+  diagonal entry (1 to 89 of them) were eliminated from the system, which is exact.
+* Five networks with random injections (normal, seed 0) in place of their own.
+
 Writes pglib_networks.csv (one row per system), pglib_sweep.csv (one row per
-setting) and pglib_fit.csv to benchmarks/krylov, or into the folder given with
---out.
+setting), pglib_checks.csv, pglib_fit.csv and pglib_copies.png to
+benchmarks/krylov, or into the folder given with --out.
 """
 
 from __future__ import annotations
@@ -135,6 +145,8 @@ PER_DECADE, MOST_COPIES = 8, 10**9
 STEPS, MIDDLE = range(8, 15), 10  # products per cycle: m / 2^(j/2)
 MOST_PRODUCTS = 6000  # for GMRES
 DRAWS = 10
+ELIMINATED, RANDOM = "negative diagonals eliminated", "random injections"  # the checks after the run
+OTHER_INJECTIONS = ("case1354_pegase", "case2000_goc", "case2383wp_k", "case5658_epigrids", "case8387_pegase")
 
 
 # ------------------------------------------------------------------- systems
@@ -170,6 +182,21 @@ def grid(side: int) -> tuple[sp.csr_matrix, np.ndarray, int]:
     _, pv, pq = bus_types(case)
     free = np.r_[pv, pq]
     return make_bdc(case)[0][free][:, free].tocsr(), np.random.default_rng(0).standard_normal(free.size), 0
+
+
+def eliminate(A: sp.csr_matrix, b: np.ndarray) -> tuple[sp.csr_matrix, np.ndarray]:
+    """The same system without the buses whose diagonal entry is not positive (exact elimination)."""
+    out = A.diagonal() <= 0.0
+    factor = A[~out][:, out] @ sp.csr_matrix(np.linalg.inv(A[out][:, out].toarray()))
+    return (A[~out][:, ~out] - factor @ A[out][:, ~out]).tocsr(), b[~out] - factor @ b[out]
+
+
+def negative_eigenvalues(A: sp.csr_matrix) -> int:
+    """Their number, by Sylvester's law of inertia: the negative pivots of a symmetric elimination."""
+    lu = splu(sp.csc_matrix(A), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+    if (lu.perm_r != lu.perm_c).any():
+        raise RuntimeError("the elimination was not symmetric")
+    return int((lu.U.diagonal() < 0.0).sum())
 
 
 def prepare(name: str, A: sp.csr_matrix, b: np.ndarray) -> dict:
@@ -335,12 +362,23 @@ def sweep(s: dict, reference: str, modes: dict[int, dict]) -> tuple[list[dict], 
         heapq.heappush(chosen, (calls * more, k, calls, more))
 
 
-def one(name: str, origin: str, path: Path | None, side: int) -> dict:
+def one(name: str, origin: str, path: Path | None, side: int, check: str = "") -> dict:
+    """One system by the rules. ``check`` names what is changed for a check after the run."""
     t0 = time.perf_counter()
     A, b, negative = network(path) if path else grid(side)
-    s = prepare(name, A, b)
+    changed: dict = {}
+    if check:
+        changed = {"check": check, "eliminated_buses": 0, "negative_eigenvalues_before": negative_eigenvalues(A)}
+        if check == ELIMINATED:
+            size = b.size
+            A, b = eliminate(A, b)
+            changed["eliminated_buses"] = size - b.size
+        else:
+            b = np.random.default_rng(0).standard_normal(b.size)
+        changed["negative_eigenvalues"] = negative_eigenvalues(A)
+    s = prepare(f"{name}, {check}" if check else name, A, b)
     kappa = condition_number(s["A"])
-    head = {"system": name, "source": origin, "unknowns": s["n"], "nonzeros": s["A"].nnz,
+    head = {"system": name, **changed, "source": origin, "unknowns": s["n"], "nonzeros": s["A"].nnz,
             "negative_reactances": negative, "kappa": kappa, "gmres_products": s["gmres"],
             "sparse_lu_in_products": s["direct_s"] / s["product_s"]}
     modes, tried = {}, []
@@ -388,7 +426,7 @@ def verdict(low: float, high: float) -> str:
     return "grows" if low > 0.0 else "holds" if high < 0.5 else "undecided"
 
 
-def fits(rows: list[dict]) -> list[dict]:
+def fits(rows: list[dict], networks: str) -> list[dict]:
     out = []
     for reference in REFERENCES:
         every = points(rows, reference)
@@ -396,47 +434,145 @@ def fits(rows: list[dict]) -> list[dict]:
             some = [p for p in every if group in ("all", p[0])]
             s, low, high = slope(some)
             y = np.array([p[2] for p in some])
-            out.append({"reference": reference, "points": group, "count": len(some), "slope": s, "low": low,
-                        "high": high, "verdict": verdict(low, high), "copies_mean": 10 ** y.mean(),
+            out.append({"networks": networks, "reference": reference, "points": group, "count": len(some), "slope": s,
+                        "low": low, "high": high, "verdict": verdict(low, high), "copies_mean": 10 ** y.mean(),
                         "copies_least": 10 ** y.min(), "copies_most": 10 ** y.max()})
     return out
+
+
+def figure(out: Path, path: Path, close: bool = True):
+    """Copies that halve GMRES's products with (a) the uniform and (b) the learned reference; (c) classical work."""
+    import matplotlib.pyplot as plt
+
+    rows = study.read(out / "pglib_networks.csv")
+    grids, nets = [r for r in rows if r["source"] == "grid"], [r for r in rows if r["source"] != "grid"]
+    new = {r["system"]: r for r in study.read(out / "pglib_checks.csv") if r["check"] == ELIMINATED}
+    slopes = {r["reference"]: r for r in study.read(out / "pglib_fit.csv")
+              if r["networks"] == "as given" and r["points"] == "all"}
+    plt.rcParams.update({
+        "font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9, "axes.titlelocation": "left",
+        "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.spines.top": False, "axes.spines.right": False,
+        "xtick.direction": "out", "ytick.direction": "out",
+    })
+    blue, orange, purple, gray, ink = "#0072B2", "#B34700", "#7a5195", "#6b6b6b", "#222222"
+    small = {"fontsize": 8, "va": "center"}
+    fig = plt.figure(figsize=(7.2, 3.3))
+    a = fig.add_axes([0.075, 0.15, 0.255, 0.72])
+    b = fig.add_axes([0.375, 0.15, 0.255, 0.72])
+    c = fig.add_axes([0.735, 0.15, 0.255, 0.72])
+
+    def dots(ax, some: list[dict], key: str, color: str, size: float = 16) -> None:
+        for real in (False, True):
+            r = [r for r in some if (r["source"] != "synthetic") == real]
+            ax.scatter([q["unknowns"] for q in r], [q[key] for q in r], s=size, color=color, zorder=3,
+                       facecolor=color if real else "white", linewidth=1.0)
+
+    # (a) and (b) copies
+    for ax, reference, color in ((a, "uniform", orange), (b, "learned", blue)):
+        level = [r[f"{reference}_copies"] for r in grids]
+        ax.axhspan(min(level), max(level), color="#dddddd", zorder=0, lw=0)
+        ax.text(1.05e5, 7.9e3, "square grids", color=gray, ha="right", **small)
+        ax.set_ylim(4.5e3, 1.3e6)
+        ax.set_yscale("log")
+        ax.set_yticks([1e4, 1e5, 1e6], ["10k", "100k", "1M"])
+        r = slopes[reference]
+        ax.text(1150, 6.8e5, f"copies $\\propto n^{{{r['slope']:.2f}}}$\n({r['low']:.2f} to {r['high']:.2f})".replace(
+            "(-", "(\u2212"), color=color, **small)
+    dots(a, nets, "uniform_copies", orange)
+    for y, face, text in ((3.4e5, orange, "real grids"), (2.3e5, "white", "synthetic")):
+        a.scatter(1300, y, s=16, facecolor=face, edgecolor=orange, linewidth=1.0)
+        a.text(1600, y, text, color=ink, **small)
+    dots(b, [r for r in nets if r["system"] not in new], "learned_copies", blue)
+    for r in (r for r in nets if r["system"] in new):
+        after = new[r["system"]]["learned_copies"]
+        b.plot([r["unknowns"]] * 2, [r["learned_copies"], after], color=purple, lw=0.7, alpha=0.5, zorder=1)
+        b.scatter(r["unknowns"], r["learned_copies"], marker="x", s=18, color=purple, linewidth=1.1, zorder=3)
+        b.scatter(r["unknowns"], after, marker="_", s=30, color=purple, linewidth=1.3, zorder=4)
+    for y, marker, size, text in ((3.0e5, "x", 18, "negative\nreactances"),
+                                  (1.35e5, "_", 30, "their buses\neliminated")):
+        b.scatter(1.3e4, y, marker=marker, s=size, color=purple, linewidth=1.2)
+        b.text(1.65e4, y, text, color=purple, **small)
+    a.set_ylabel("Copies of |x\u27e9 that halve\nGMRES's products")
+    b.set_yticklabels([])
+    a.set_title("(a) Uniform reference: grows")
+    b.set_title("(b) Learned reference: level")
+
+    # (c) classical work
+    dots(c, nets, "gmres_products", gray, 12)
+    dots(c, nets, "learned_products", blue, 12)
+    dots(c, nets, "sparse_lu_in_products", ink, 12)
+    c.set_yscale("log")
+    c.set_ylim(1, 1e4)
+    c.set_yticks([1, 10, 100, 1000, 10_000], ["1", "10", "100", "1k", "10k"])
+    for x, y, text, color in ((1.05e5, 6.5e3, "GMRES", gray), (1.05e5, 1.1e2, "classical half\nof the hybrid", blue),
+                              (1.05e5, 2.4, "sparse LU,\nwhole solve", ink)):
+        c.text(x, y, text, color=color, ha="right", **small)
+    c.set_ylabel("Work in products with A")
+    c.set_title("(c) Sparse LU needs far less")
+    for ax in (a, b, c):
+        ax.set_xscale("log")
+        ax.set_xlim(1000, 1.1e5)
+        ax.set_xticks([1e3, 1e4, 1e5], ["1k", "10k", "100k"])
+        ax.set_xlabel("Unknowns of the network")
+        ax.minorticks_off()
+    fig.savefig(path, dpi=300, bbox_inches="tight", pad_inches=0.05)
+    if close:
+        plt.close(fig)
+    return fig
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("pglib", type=Path, help="folder of PGLib-OPF v23.07 with the files pglib_opf_case*.m")
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--parts", nargs="+", choices=["run", "checks"], default=["run", "checks"])
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    wanted = [(f"grid {side}x{side}", "grid", None, side) for side in GRIDS]
+    run = [(f"grid {side}x{side}", "grid", None, side) for side in GRIDS]
+    checks = []
     for path in cases(args.pglib):
+        name = path.stem.removeprefix("pglib_opf_")
         try:
-            network(path)
+            negative = network(path)[2]
         except ValueError as error:
             print(f"left out: {error}")
-        else:
-            wanted.append((path.stem.removeprefix("pglib_opf_"), source(path), path, 0))
+            continue
+        run.append((name, source(path), path, 0))
+        if negative:
+            checks.append((name, source(path), path, 0, ELIMINATED))
+        if name in OTHER_INJECTIONS:
+            checks.append((name, source(path), path, 0, RANDOM))
+    checks.sort(key=lambda job: job[4])
+    wanted = (run if "run" in args.parts else []) + (checks if "checks" in args.parts else [])
     results = {}
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
-        jobs = {pool.submit(one, *job): job[0] for job in reversed(wanted)}  # large networks first
+        jobs = {pool.submit(one, *job): job for job in reversed(wanted)}  # large networks first
         for job in as_completed(jobs):
-            name = jobs[job]
-            results[name] = job.result()
-            h = results[name]["head"]
-            print(f"{name:20s} n {h['unknowns']:6d}  GMRES {h['gmres_products']:5d} products, sparse LU "
+            results[jobs[job]] = job.result()
+            h = results[jobs[job]]["head"]
+            print(f"{h['system']:20s} n {h['unknowns']:6d}  GMRES {h['gmres_products']:5d} products, sparse LU "
                   f"{h['sparse_lu_in_products']:4.1f}; copies: uniform {h['uniform_copies']:9.3g} (estimate "
                   f"{h['uniform_estimated_copies']:.3g}), learned {h['learned_copies']:9.3g} (estimate "
-                  f"{h['learned_estimated_copies']:.3g})  ({results[name]['seconds']:.0f} s)", flush=True)
-    rows = [results[name]["head"] for name, *_ in wanted]
-    write_csv(args.out / "pglib_networks.csv", study.short(rows))
-    write_csv(args.out / "pglib_sweep.csv", study.short([r for name, *_ in wanted for r in results[name]["sweep"]]))
-    table = fits(rows)
+                  f"{h['learned_estimated_copies']:.3g})  {h.get('check', '')} ({results[jobs[job]]['seconds']:.0f} s)",
+                  flush=True)
+    if "run" in args.parts:
+        write_csv(args.out / "pglib_networks.csv", study.short([results[job]["head"] for job in run]))
+        write_csv(args.out / "pglib_sweep.csv", study.short([r for job in run for r in results[job]["sweep"]]))
+    if "checks" in args.parts:
+        write_csv(args.out / "pglib_checks.csv", study.short([results[job]["head"] for job in checks]))
+    rows = study.read(args.out / "pglib_networks.csv")
+    table = fits(rows, "as given")
+    if (args.out / "pglib_checks.csv").exists():
+        new = {r["system"]: r for r in study.read(args.out / "pglib_checks.csv") if r["check"] == ELIMINATED}
+        table += fits([new.get(r["system"], r) for r in rows], ELIMINATED)
     write_csv(args.out / "pglib_fit.csv", study.short(table))
     for r in table:
-        print(f"{r['reference']:8s} {r['points']:9s} {r['count']:2d} points: slope {r['slope']:.2f} ({r['low']:.2f} to "
-              f"{r['high']:.2f}), {r['verdict']}; copies {r['copies_mean']:.3g} ({r['copies_least']:.3g} to "
-              f"{r['copies_most']:.3g})")
+        print(f"{r['networks']:30s} {r['reference']:8s} {r['points']:9s} {r['count']:2d} points: slope "
+              f"{r['slope']:.2f} ({r['low']:.2f} to {r['high']:.2f}), {r['verdict']}; copies {r['copies_mean']:.3g} "
+              f"({r['copies_least']:.3g} to {r['copies_most']:.3g})")
+    if (args.out / "pglib_checks.csv").exists():
+        figure(args.out, args.out / "pglib_copies.png")
 
 
 if __name__ == "__main__":

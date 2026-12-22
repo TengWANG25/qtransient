@@ -166,6 +166,21 @@ def test_slow_modes_on_few_buses_raise_the_price_of_a_uniform_reference(pglib):
     assert modes["price_uniform"] > 35 and modes["price_learned"] == pytest.approx(1.5, abs=0.02)
 
 
+def test_eliminating_negative_diagonals_is_exact(pglib):
+    rng = np.random.default_rng(3)
+    lines = [(i, i + 1, 1.0) for i in range(19)] + [(0, 10, 1.0), (4, 15, 1.0), (7, 19, 1.0), (3, 3, 0.5)]
+    A = np.zeros((20, 20))
+    for i, j, y in [*lines, (5, 12, -8.0), (8, 17, -5.0)]:  # two branches with a negative reactance
+        for p, q, sign in ((i, i, 1), (j, j, 1), (i, j, -1), (j, i, -1)) if i != j else ((i, i, 1),):
+            A[p, q] += sign * y
+    b, A = rng.standard_normal(20), sp.csr_matrix(A)
+    keep = A.diagonal() > 0
+    small, c = pglib.eliminate(A, b)
+    assert pglib.negative_eigenvalues(A) == (np.linalg.eigvalsh(A.toarray()) < 0).sum() == 2
+    assert pglib.negative_eigenvalues(small) == (np.linalg.eigvalsh(small.toarray()) < 0).sum() == 0
+    assert (~keep).sum() == 4 and np.allclose(sp.linalg.spsolve(small.tocsc(), c), sp.linalg.spsolve(A.tocsc(), b)[keep])
+
+
 def test_the_fit(pglib):
     rng, rows = np.random.default_rng(0), []
     for i, n in enumerate(np.geomspace(1500, 60_000, 24)):
@@ -177,7 +192,7 @@ def test_the_fit(pglib):
     rows += [dict(rows[1], unknowns=rows[1]["unknowns"] * f) for f in (1.01, 1.04)]  # snapshots of one grid
     rows.append(dict(rows[1], source="grid"))
     assert len(pglib.points(rows, "uniform")) == 24
-    table = {(r["reference"], r["points"]): r for r in pglib.fits(rows)}
+    table = {(r["reference"], r["points"]): r for r in pglib.fits(rows, "as given")}
     r = table["uniform", "all"]
     assert r["low"] < 0.3 < r["high"] and r["slope"] == pytest.approx(0.3, abs=0.03) and r["verdict"] == "grows"
     assert table["learned", "all"]["verdict"] == "holds"
