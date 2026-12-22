@@ -137,9 +137,9 @@ def test_the_read_outs_against_dense_algebra(line, kind):
     assert (np.abs(r["value"]) <= r["length"] * (1 + 1e-12)).all()
     size = np.abs(values)
     assert math.isclose(r["worst"], math.sqrt(size.max() / size.min()), rel_tol=1e-6)
-    walk = math.sqrt(size.max()) * norm(load / values) / norm(load / np.sqrt(size))
+    walk = norm(load / values) / norm(load / np.sqrt(size))
     assert math.isclose(r["walk"], walk, rel_tol=1e-6)
-    assert 1.0 <= r["walk"] <= r["worst"]
+    assert 1.0 / math.sqrt(size.max()) <= r["walk"] <= 1.0 / math.sqrt(size.min())
 
 
 def test_the_flow_state_solves_the_system_of_the_weighted_incidence_matrix(line):
@@ -200,6 +200,7 @@ def test_one_network_from_file_to_row(line, tmp_path):
         assert math.isclose(h[f"{key}_query_s"], h["sparse_lu_s"] / h[f"{key}_queries"])
         assert h[f"{key}_queries"] <= h[f"{key}_median_queries"]
     assert h["limit_queries"] <= h["scaling_queries"] <= h["known_queries"]
-    table = line.verdicts([h, h | {"known_query_s": 2e-6}])
-    first = table[0]
-    assert (first["count"], first["at_least_one_cycle"], first["at_least_one_lookup"]) == ("known", 1, 0)
+    table = line.verdicts([h, h | {"known_query_s": 2e-6}], {"case5_k": 3e-6 * h["known_queries"]})
+    assert [r["at_least_one_cycle"] for r in table if r["count"] == "known"] == [1, 0, 0, 2]
+    assert [r["at_least_one_lookup"] for r in table if r["count"] == "known"] == [0, 0, 0, 2]
+    assert len(line.verdicts([h], {})) == 9

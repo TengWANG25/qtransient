@@ -3,7 +3,9 @@
 Run from the repository root with a copy of PGLib-OPF v23.07
 (git clone https://github.com/power-grid-lib/pglib-opf) and matplotlib:
 
-    python examples/one_line_flow.py PGLIB_DIR [--out DIR] [--lines DIR] [--jobs N]
+    python examples/one_line_flow.py PGLIB_DIR [--out DIR] [--parts run measure] [--jobs N]
+
+It takes about 5 minutes on four cores.
 
 hhl_krylov.py reads whole solutions out of a quantum solver and does not beat sparse
 LU. One number is cheaper to read: with T uses of the circuit that prepares a state,
@@ -74,8 +76,8 @@ The scaling stays short on nearly all, and the largest network may come close, b
 work of LU grows faster than the queries. The limit passes above some thousand buses. With
 the stored row nothing passes.
 
-Writes networks.csv (one row per network), verdicts.csv, fit.csv and one_line_flow.png to
-benchmarks/one_line_flow, or into the folder given with --out.
+Writes networks.csv (one row per network), lu_times.csv, verdicts.csv, fit.csv and
+one_line_flow.png to benchmarks/one_line_flow, or into the folder given with --out.
 """
 
 from __future__ import annotations
@@ -204,11 +206,11 @@ def spectrum(q: dict, negative: int) -> dict:
 # ------------------------------------------------------------------ the counts
 def readouts(s: dict, q: dict) -> dict:
     """The flow on every line that counts and, one row per read-out, the product of the lengths of the two vectors
-    whose inner product it is. ``walk`` and ``worst`` are the queries per state of the flows, without logarithms."""
+    whose inner product it is. ``walk`` is the root of the escape time, ``worst`` that of the condition number."""
     use = q["kept"][s["i"]] & q["kept"][s["j"]] & in_loops(s["p"].size, s["i"], s["j"])
     place = np.cumsum(q["kept"]) - 1
     i, j, y = place[s["i"][use]], place[s["j"][use]], s["y"][use]
-    root, high = q["root"], q["high"]
+    root = q["root"]
     theta = angles(q, q["p"][:, None])
     x, load = norm(centred(q, theta)), q["p"] / root
     back = 2.0 / np.abs(q["values"])  # turns S^-1 into |S|^-1
@@ -226,7 +228,7 @@ def readouts(s: dict, q: dict) -> dict:
     value = y * (theta[i, 0] - theta[j, 0])
     return {"line": np.flatnonzero(use), "value": value, "flow": value - y * s["shift"][use],
             "length": np.array([line * x, row * norm(load), np.sqrt(half * energy)]),
-            "walk": math.sqrt(high / energy) * x, "worst": math.sqrt(high / q["low"])}
+            "walk": x / math.sqrt(energy), "worst": math.sqrt(q["high"] / q["low"])}
 
 
 def counts(r: dict, error: float = ERROR) -> dict:
@@ -274,13 +276,34 @@ def one(name: str, origin: str, path: Path, keep: Path | None = None) -> dict:
     return {"head": out, "seconds": time.perf_counter() - t0}
 
 
-def verdicts(rows: list[dict]) -> list[dict]:
+def measured_lu(path: Path, repeats: int = 5) -> float:
+    """Seconds that KLU takes on one core to order, factorize and solve: the shortest of a few runs."""
+    from kvxopt import klu, matrix, spmatrix
+
+    A, b, _ = pglib.network(path)
+    A.eliminate_zeros()
+    Z = A.tocoo()
+    Z, b, times = spmatrix(Z.data.tolist(), Z.row.tolist(), Z.col.tolist(), Z.shape), matrix(b.tolist()), []
+    for _ in range(repeats):
+        x, t0 = +b, time.perf_counter()
+        symbolic = klu.symbolic(Z)
+        klu.solve(Z, symbolic, klu.numeric(Z, symbolic), x)
+        times.append(time.perf_counter() - t0)
+    return min(times)
+
+
+def verdicts(rows: list[dict], measured: dict[str, float]) -> list[dict]:
     """On how many networks each count leaves at least the time of a cycle or of a look-up per query."""
     out = []
-    for question, end in (("one line, new network", "query_s"), ("same line, new injections", "query_again_s"),
-                          ("largest amplitude, new network", "query_any_number_s")):
+    for question, time_of in (
+            ("one line, new network", lambda r, key: r[f"{key}_query_s"]),
+            ("same line, new injections", lambda r, key: r[f"{key}_query_again_s"]),
+            ("largest amplitude, new network", lambda r, key: r[f"{key}_query_any_number_s"]),
+            ("one line, new network, KLU measured", lambda r, key: measured[r["system"]] / r[f"{key}_queries"])):
+        if "measured" in question and not measured:
+            continue
         for key in COUNTS:
-            times = [r[f"{key}_{end}"] for r in rows]
+            times = [time_of(r, key) for r in rows]
             out.append({"question": question, "count": key, "networks": len(rows),
                         "at_least_one_cycle": sum(t >= CYCLE_S for t in times),
                         "at_least_one_lookup": sum(t >= r["lookup_s"] for t, r in zip(times, rows)),
@@ -296,41 +319,104 @@ def fits(rows: list[dict]) -> list[dict]:
             for r in pglib.fits(rows, "", tuple(keys))]
 
 
+def figure(out: Path, path: Path, close: bool = True):
+    """(a) Queries for one line flow; (b) the time each may take on a new network and (c) for new injections."""
+    import matplotlib.pyplot as plt
+
+    rows = study.read(out / "networks.csv")
+    plt.rcParams.update({
+        "font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9, "axes.titlelocation": "left",
+        "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.spines.top": False, "axes.spines.right": False,
+        "xtick.direction": "out", "ytick.direction": "out",
+    })
+    orange, blue, gray, ink = "#B34700", "#0072B2", "#6b6b6b", "#222222"
+    colors = dict(zip(COUNTS, (orange, blue, gray)))
+    small = {"fontsize": 8, "va": "center"}
+    fig = plt.figure(figsize=(7.2, 3.3))
+    a = fig.add_axes([0.075, 0.15, 0.255, 0.72])
+    b = fig.add_axes([0.445, 0.15, 0.255, 0.72])
+    c = fig.add_axes([0.735, 0.15, 0.255, 0.72])
+
+    def dots(ax, key: str, color: str) -> None:
+        for real in (False, True):
+            r = [r for r in rows if (r["source"] != "synthetic") == real]
+            ax.scatter([q["buses"] for q in r], [q[key] for q in r], s=14, color=color, zorder=3,
+                       facecolor=color if real else "white", linewidth=0.9)
+
+    for key, color in colors.items():
+        dots(a, f"{key}_queries", color)
+        dots(b, f"{key}_query_s", color)
+        dots(c, f"{key}_query_again_s", color)
+    dots(a, "sparse_lu_in_products", ink)
+    a.set_ylim(1, 1e9)
+    a.set_yticks([1, 1e3, 1e6, 1e9], ["1", "1k", "1M", "1B"])
+    a.set_ylabel("Queries (LU: products with the matrix)")
+    a.set_title("(a) Work for one line flow")
+    lines = sorted((r["buses"], r["lookup_s"]) for r in rows)
+    for ax, title in ((b, "(b) New network"), (c, "(c) Same line, new injections")):
+        ax.axhline(CYCLE_S, color=ink, lw=0.9, zorder=1)
+        ax.plot(*zip(*lines), color=ink, lw=0.9, ls=(0, (4, 2)), zorder=1)
+        ax.set_ylim(1e-13, 1e-3)
+        ax.set_yticks([1e-12, 1e-9, 1e-6, 1e-3], ["1 ps", "1 ns", "1 \u00b5s", "1 ms"])
+        ax.set_title(title)
+    b.set_ylabel("Time that one query may take")
+    c.set_yticklabels([])
+    for ax in (a, b, c):
+        ax.set_yscale("log")
+        ax.set_xscale("log")
+        ax.set_xlim(1000, 1.1e5)
+        ax.set_xticks([1e3, 1e4, 1e5], ["1k", "10k", "100k"])
+        ax.set_xlabel("Buses of the network")
+        ax.minorticks_off()
+    fig.savefig(path, dpi=300, bbox_inches="tight", pad_inches=0.05)
+    if close:
+        plt.close(fig)
+    return fig
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("pglib", type=Path, help="folder of PGLib-OPF v23.07 with the files pglib_opf_case*.m")
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--parts", nargs="*", choices=["run", "measure"], default=["run"],
+                        help="measure: time KLU, which needs kvxopt; none: only the tables and the figure")
     parser.add_argument("--lines", type=Path, help="also write one .npz per network with the values of every line")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     args = parser.parse_args(argv)
     for folder in filter(None, (args.out, args.lines)):
         folder.mkdir(parents=True, exist_ok=True)
     jobs = []
-    for path in pglib.cases(args.pglib):
+    for path in pglib.cases(args.pglib) if args.parts else []:
         try:
             pglib.network(path)
         except ValueError as error:
             print(f"left out: {error}")
             continue
         jobs.append((path.stem.removeprefix("pglib_opf_"), pglib.source(path), path, args.lines))
-    done = {}
-    with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
-        running = {pool.submit(one, *job): job for job in reversed(jobs)}  # large networks first
-        for job in as_completed(running):
-            done[running[job]] = job.result()
-            show(done[running[job]])
-    rows = [done[job]["head"] for job in jobs]
-    write_csv(args.out / "networks.csv", study.short(rows))
-    rows = study.read(args.out / "networks.csv")
-    write_csv(args.out / "verdicts.csv", study.short(verdicts(rows)))
-    write_csv(args.out / "fit.csv", study.short(fits(rows)))
-    for r in verdicts(rows):
-        print(f"{r['question']:31s} {r['count']:8s} at least a cycle per query on {r['at_least_one_cycle']:2d}, a "
+    if "run" in args.parts:
+        done = {}
+        with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
+            running = {pool.submit(one, *job): job for job in reversed(jobs)}  # large networks first
+            for job in as_completed(running):
+                done[running[job]] = job.result()
+                show(done[running[job]])
+        write_csv(args.out / "networks.csv", study.short([done[job]["head"] for job in jobs]))
+    if "measure" in args.parts:
+        write_csv(args.out / "lu_times.csv", study.short([
+            {"system": name, "klu_s": measured_lu(path)} for name, _, path, _ in jobs]))
+    rows, timed = study.read(args.out / "networks.csv"), args.out / "lu_times.csv"
+    measured = {r["system"]: r["klu_s"] for r in study.read(timed)} if timed.exists() else {}
+    table, slopes = verdicts(rows, measured), fits(rows)
+    write_csv(args.out / "verdicts.csv", study.short(table))
+    write_csv(args.out / "fit.csv", study.short(slopes))
+    for r in table:
+        print(f"{r['question']:35s} {r['count']:8s} at least a cycle per query on {r['at_least_one_cycle']:2d}, a "
               f"look-up on {r['at_least_one_lookup']:2d} of {r['networks']} networks, "
               f"{r['least_s']:.2g} to {r['most_s']:.2g} s")
-    for r in fits(rows):
+    for r in slopes:
         print(f"{r['quantity']:16s} {r['points']:9s} {r['count']:2d} points: slope {r['slope']:.2f} "
               f"({r['low']:.2f} to {r['high']:.2f}), {r['least']:.3g} to {r['most']:.3g}")
+    figure(args.out, args.out / "one_line_flow.png")
 
 
 def show(result: dict) -> None:
