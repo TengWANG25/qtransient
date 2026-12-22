@@ -501,7 +501,9 @@ fixed budget takes steps, and `PredictiveShots` adds 646 to 38,625 products per
 solve. On these networks a classical solver alone therefore does less classical
 work than the loop around HHL. The two exceptions are IEEE 300 (324 steps against
 669 products) and the 16 x 16 grid (58 against 88), at 1.3e12 and 9.2e10 HHL runs
-per solve. The controllers answer how to spend HHL runs, not whether to use HHL.
+per solve. GMRES, which keeps every direction, needs only 252 products on IEEE 300.
+The controllers answer how to spend HHL runs, not whether to use HHL.
+[HHL inside a classical solver](hhl_krylov.md) takes up that question.
 
 **Related work.** [Harkness et al. (2026)](https://arxiv.org/abs/2609.10250)
 analyse iterative refinement around a quantum linear solver with tomography at a
