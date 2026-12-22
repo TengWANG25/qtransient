@@ -1,0 +1,14 @@
+question,count,networks,at_least_one_cycle,at_least_one_lookup,least_s,most_s
+"one line, new network",known,44,0,0,8.87274e-12,2.6423e-09
+"one line, new network",scaling,44,0,0,5.4487e-09,8.57784e-07
+"one line, new network",limit,44,24,7,1.04395e-07,8.05845e-05
+"same line, new injections",known,44,0,0,4.49344e-13,1.2711e-11
+"same line, new injections",scaling,44,0,0,4.32251e-10,5.11038e-09
+"same line, new injections",limit,44,0,0,8.16036e-09,4.74133e-07
+"largest amplitude, new network",known,44,0,0,1.06293e-10,1.68713e-08
+"largest amplitude, new network",scaling,44,10,0,4.07371e-08,4.16966e-06
+"largest amplitude, new network",limit,44,41,16,7.5688e-07,0.00053353
+"one line, new network, error of 100 %",known,44,0,0,2.13659e-09,7.24595e-07
+"one line, new network, KLU measured",known,44,0,0,8.1292e-11,3.24134e-09
+"one line, new network, KLU measured",scaling,44,3,0,5.56981e-08,1.18891e-06
+"one line, new network, KLU measured",limit,44,44,11,1.03838e-06,0.000129104

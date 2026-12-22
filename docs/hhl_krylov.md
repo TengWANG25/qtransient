@@ -261,6 +261,8 @@ a short search.
   fictitious data by their own headers. The largest network built from a real grid has
   13,659 buses.
 - The learned reference has to be prepared once per copy. That is not counted.
+- The whole solution is read out. What a single number takes is counted in
+  [Reading out one line flow](one_line_flow.md).
 - Each solve stands alone. An EMT simulation reuses its LU factors at every step,
   which makes the classical solver cheaper still.
 

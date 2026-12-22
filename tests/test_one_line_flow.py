@@ -206,3 +206,27 @@ def test_one_network_from_file_to_row(line, tmp_path):
     assert len(line.verdicts([h], {})) == 10
     gain = h["known_query_any_error_s"] / h["known_query_s"]
     assert 100.0 < gain < 1000.0  # 100 times fewer uses and a smaller logarithm
+
+
+def test_the_archive_follows_from_its_counts(line):
+    archive = ROOT / "benchmarks" / "one_line_flow"
+    rows = line.study.read(archive / "networks.csv")
+    hybrid = {r["system"]: r for r in line.study.read(ROOT / "benchmarks" / "krylov" / "pglib_networks.csv")}
+    assert len(rows) == 44
+    for r in rows:
+        assert r["buses"] == hybrid[r["system"]]["unknowns"] + 1 and r["source"] == hybrid[r["system"]]["source"]
+        assert math.isclose(r["sparse_lu_in_products"], hybrid[r["system"]]["sparse_lu_in_products"], rel_tol=1e-5)
+        assert math.isclose(r["scaling_queries"], r["flow_uses"] * r["walk_steps"], rel_tol=1e-5)
+        assert math.isclose(r["flow_uses"], 50.0 * math.sqrt(r["flow_amplitude"] ** -2 - 1.0), rel_tol=1e-2)
+        assert r["limit_queries"] <= r["flow_uses"] and r["walk_steps"] < r["worst_steps"]
+        for key in line.COUNTS:
+            assert math.isclose(r[f"{key}_query_s"], r["sparse_lu_s"] / r[f"{key}_queries"], rel_tol=1e-5)
+            assert math.isclose(r[f"{key}_query_again_s"], r["stored_row_s"] / r[f"{key}_queries"], rel_tol=1e-5)
+    measured = {r["system"]: r["klu_s"] for r in line.study.read(archive / "lu_times.csv")}
+    assert line.study.short(line.verdicts(rows, measured)) == line.study.read(archive / "verdicts.csv")
+    for new, old in zip(line.fits(rows), line.study.read(archive / "fit.csv"), strict=True):
+        assert new["quantity"] == old["quantity"] and new["points"] == old["points"]
+        assert np.allclose([new[k] for k in ("slope", "low", "high")], [old[k] for k in ("slope", "low", "high")], atol=1e-5)
+    answer = {(r["question"], r["count"]): r["at_least_one_cycle"] for r in line.study.read(archive / "verdicts.csv")}
+    new_network = [answer["one line, new network", key] for key in line.COUNTS]
+    assert new_network == [0, 0, 24] and answer["same line, new injections", "limit"] == 0
