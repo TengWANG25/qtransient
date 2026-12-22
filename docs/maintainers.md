@@ -1,6 +1,6 @@
 # Reviewing the 1.0 candidate
 
-The six development branches through 0.9 were merged in order into [main at 646d24e](https://github.com/TengWANG25/qtransient/commit/646d24ecaba97dfa3e7f45fd12e04463befd13e8). Their final tree matches the tested 0.9 preview. The 1.0.0rc2 branch is a separate review. The published tag remains `v0.3.0`.
+The six development branches through 0.9 were merged in order into [main at 646d24e](https://github.com/TengWANG25/qtransient/commit/646d24ecaba97dfa3e7f45fd12e04463befd13e8). Their final tree matches the tested 0.9 preview. The 1.0.0rc2 candidate and the additions in [#8](https://github.com/TengWANG25/qtransient/pull/8) followed in [main at de763b3](https://github.com/TengWANG25/qtransient/commit/de763b3abfa82331dd1aba9c3f2357fce4ce08a2). The published tag remains `v0.3.0`.
 
 ## Review checklist
 
