@@ -107,7 +107,7 @@ import re  # noqa: E402
 import sys  # noqa: E402
 import time  # noqa: E402
 import zlib  # noqa: E402
-from concurrent.futures import ProcessPoolExecutor  # noqa: E402
+from concurrent.futures import ProcessPoolExecutor, as_completed  # noqa: E402
 from multiprocessing import get_context  # noqa: E402
 from pathlib import Path  # noqa: E402
 
@@ -419,9 +419,10 @@ def main(argv: list[str] | None = None) -> None:
             wanted.append((path.stem.removeprefix("pglib_opf_"), source(path), path, 0))
     results = {}
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
-        jobs = {job[0]: pool.submit(one, *job) for job in reversed(wanted)}  # large networks first
-        for name, *_ in wanted:
-            results[name] = jobs[name].result()
+        jobs = {pool.submit(one, *job): job[0] for job in reversed(wanted)}  # large networks first
+        for job in as_completed(jobs):
+            name = jobs[job]
+            results[name] = job.result()
             h = results[name]["head"]
             print(f"{name:20s} n {h['unknowns']:6d}  GMRES {h['gmres_products']:5d} products, sparse LU "
                   f"{h['sparse_lu_in_products']:4.1f}; copies: uniform {h['uniform_copies']:9.3g} (estimate "
