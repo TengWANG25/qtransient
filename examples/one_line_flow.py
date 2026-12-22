@@ -77,8 +77,8 @@ work of LU grows faster than the queries. The limit passes above some thousand b
 the stored row nothing passes.
 
 After the run. The scaling had been counted with sqrt(ET) times the square root of the norm
-of S, which is 1.4 on most networks and not in the rules. It was corrected and everything
-was run again. No answer changed. Two checks were added then:
+of S, in the trial runs too. That factor is 1.4 on most networks and not in the rules. It
+was corrected and everything was run again. No answer changed. Two checks were added then:
 
 * Low-fill LU does less than one operation per nanosecond, so --parts measure times KLU on
   one core, with its ordering.
