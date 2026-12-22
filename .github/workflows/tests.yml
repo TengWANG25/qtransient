@@ -42,6 +42,7 @@ jobs:
           python examples/hardware_study.py --out benchmark-run
           python examples/rehearse_hardware.py --out benchmark-run/rehearsal
           python examples/rehearse_hardware.py --out benchmark-run/rehearsal --replay
+          python examples/assess_hardware.py benchmark-run/rehearsal --shot-limit 8192
           python examples/validate_readout.py --out benchmark-run
           python examples/validate_mesh.py --out benchmark-run
       - name: Check direct and hybrid power flow through 16,384 buses
@@ -49,7 +50,9 @@ jobs:
         env:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
-        run: python examples/large_networks.py --out benchmark-run
+        run: |
+          python examples/large_networks.py --out benchmark-run
+          python examples/retry_power_flow.py --check --out benchmark-run
       - name: Check the finite-horizon benchmark
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: python examples/emt_accuracy.py --no-plot --check-circuits --out benchmark-run

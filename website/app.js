@@ -231,6 +231,37 @@ function compareGrid() {
 ["gridName", "gridFlow"].forEach(field => id(field).addEventListener("change", compareGrid));
 compareGrid();
 
+const retryCase = id("retryCase");
+for (const [i, item] of DATA.retries.entries()) {
+  const method = item.method.startsWith("direct") ? "Direct" : "Hybrid";
+  const label = item.case.slice(4) + " buses · " + item.flow.toUpperCase() + " · " + method
+    + " · " + item.trials[0].clock + " clock qubits";
+  retryCase.add(new Option(label, i));
+  if (item.case === "case300" && item.method === "direct_12") retryCase.value = String(i);
+}
+function compareRetries() {
+  const rows = DATA.retries[retryCase.value].trials;
+  const table = id("retryRows");
+  table.replaceChildren();
+  const names = ["Original", "Scale only", "Refine only", "Scale + refine"];
+  for (const [i, row] of rows.entries()) {
+    const tr = table.insertRow();
+    if (i === 3) tr.className = "focus-row";
+    const values = [names[i], row.mismatch.toExponential(2), row.balance.toExponential(2),
+                    row.passed ? "Met" : "Missed", row.calls, fmt(Math.round(row.attempts))];
+    for (const [j, value] of values.entries()) {
+      const cell = tr.insertCell();
+      cell.textContent = value;
+      if (j === 3 && !row.passed) cell.className = "missed";
+    }
+  }
+  const count = rows.slice(1).filter(row => row.passed).length;
+  id("retryNote").textContent = count + " of 3 retries met the target. The two refinement trials allow "
+    + "up to 64 corrections per linear solve, up from four.";
+}
+retryCase.addEventListener("change", compareRetries);
+compareRetries();
+
 function compareReadout() {
   const step = Number(id("sampleStep").value), clock = Number(id("sampleClock").value);
   const rows = DATA.readout.filter(r => r.step === step && r.clock_qubits === clock);

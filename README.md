@@ -15,6 +15,7 @@ qtransient is a Python research package for electromagnetic transients (EMT) and
 | Which voltage should the circuit recover? | [RC ramp and time-step refinement](docs/readout_spice.md) |
 | Do both ends of each line agree with PYPOWER? | [26 AC and DC checks](docs/mesh_validation.md) on networks up to 391 buses |
 | How much of a 16,384-bus network reaches HHL? | [Scaling study](docs/large_networks.md), [tutorial 8](notebooks/08_scaling.ipynb) and [72 results](benchmarks/large_networks.csv) |
+| Can the nine missed power flows meet the same tolerance at the same clock width? | [Retry study](docs/power_flow_retries.md) with [single-change controls](benchmarks/power_flow_retries.csv) and [three additional networks](benchmarks/additional_power_flows.csv) |
 | Can HHL handle an indefinite DC matrix or a nonsymmetric AC Jacobian? | [Signed phases and symmetric dilation](docs/signed_hhl.md) |
 | Can more shots remove voltage bias? | [Measurement guide](docs/readout.md), [tutorial 7](notebooks/07_readout.ipynb) and [36 simulations](benchmarks/readout.csv) |
 | How do PWM and winding connections affect a three-phase load? | [Inverter guide](docs/inverter.md) and [worked notebook](notebooks/06_inverter.ipynb) |
@@ -65,6 +66,7 @@ python -m pip install -e ".[hardware]"
 python examples/hardware_study.py --out benchmark-run
 python examples/rehearse_hardware.py --out benchmark-run/rehearsal
 python examples/rehearse_hardware.py --out benchmark-run/rehearsal --replay
+python examples/assess_hardware.py benchmark-run/rehearsal --shot-limit 8192
 ```
 
 The rehearsal saves the compiled circuits, a local receipt and simulated bit strings in a new directory. Use `--replay` to recover estimates from disk.
@@ -247,6 +249,7 @@ python examples/benchmark_solvers.py --check --out benchmark-run
 python examples/validate_emt.py --out benchmark-run
 python examples/power_flow_study.py --out benchmark-run
 python examples/large_networks.py --repeats 3 --out benchmark-run
+python examples/retry_power_flow.py --check --out benchmark-run
 python examples/validate_mesh.py --out benchmark-run
 python examples/switched_circuits.py
 python examples/fault_clearing.py --check-circuits --out benchmark-run

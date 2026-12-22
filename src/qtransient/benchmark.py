@@ -101,7 +101,7 @@ def benchmark(
         condition = info.get("kappa")
         if condition is None and kappa is not None and not reduced:
             if scaled:
-                D = sp.diags(1 / np.sqrt(matrix.diagonal()))
+                D = sp.diags(lin.factors)
                 condition = float(np.linalg.cond((D @ matrix @ D).toarray()))
             else:
                 condition = kappa

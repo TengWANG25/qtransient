@@ -135,6 +135,8 @@ footer a{margin-left:auto}
  table{font-size:13px;white-space:normal;line-height:1.35}
  th,td{padding:10px 4px}
  th:first-child,td:first-child{width:25%}
+ #retryRows td:not(:first-child){white-space:nowrap}
+ #retryCase{max-width:100%}
  .actions{margin-top:22px;gap:8px}.actions a{padding:11px;font-size:14px}
  .scope{padding:16px 12px;border-radius:12px}
  .chart-top{gap:8px}

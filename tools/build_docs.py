@@ -42,6 +42,8 @@ DOWNLOADS = (
     "docs/readout_spice.md",
     "docs/mesh_validation.md",
     "benchmarks/large_networks.csv",
+    "benchmarks/power_flow_retries.csv",
+    "benchmarks/additional_power_flows.csv",
     "notebooks/08_scaling.ipynb",
     "docs/large_networks.md",
     "docs/signed_hhl.md",
@@ -303,6 +305,43 @@ def network_rows():
     return rows
 
 
+def retry_cases(networks):
+    """Attach the three controls to each recorded miss, preserving the baseline."""
+    attempts = ("original", "scale_only", "refine_only", "scale_and_refine")
+    expected = {(r["case"], r["flow"], r["method"]): r for r in networks}
+    groups = {}
+    with (ROOT / "benchmarks/power_flow_retries.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            key = r["case"], r["flow"], r["method"]
+            if key not in expected:
+                raise ValueError(f"unknown power flow retry {key}")
+            original = expected[key]
+            rows = groups.setdefault(key, [])
+            errors = float(r["mismatch_pu"]), float(r["balance_pu"])
+            passed = r["converged"] == "True" and max(errors) < 1e-8
+            if (not all(np.isfinite(e) and e >= 0 for e in errors)
+                    or float(r["tolerance_pu"]) != 1e-8 or r["passed"] != str(passed)
+                    or len(rows) >= len(attempts) or r["attempt"] != attempts[len(rows)]
+                    or (not rows and passed != original["met"])):
+                raise ValueError(f"inconsistent retry result {key}")
+            if not original["met"]:
+                if (int(r["total_qubits"]) != original["total_qubits"]
+                        or int(r["refine_iters"]) != (4 if len(rows) < 2 else 64)
+                        or r["scaling"] != ("row_max" if len(rows) % 2 else "none")
+                        or (r["attempt"] == "scale_and_refine" and not passed)):
+                    raise ValueError(f"inconsistent settings or unsuccessful combined retry {key}")
+                rows.append(dict(mismatch=errors[0], balance=errors[1], passed=passed,
+                                 clock=int(r["clock_qubits"]), calls=int(r["quantum_calls"]),
+                                 attempts=float(r["expected_postselection_attempts"])))
+            else:
+                rows.append(None)
+    if groups.keys() != expected.keys() or any(
+            len(rows) != (1 if expected[k]["met"] else 4) for k, rows in groups.items()):
+        raise ValueError("incomplete power flow retries")
+    return [dict(case=k[0], flow=k[1], method=k[2], trials=rows)
+            for k, rows in groups.items() if not expected[k]["met"]]
+
+
 def hardware_rows():
     """Replay RC references and check count decoding without optional backends."""
     with (ROOT / "benchmarks/readout_spice.csv").open(encoding="utf-8") as f:
@@ -406,11 +445,12 @@ def build(out):
     if out == ROOT or out in ROOT.parents or any(out in (ROOT / name).parents for name in sources):
         raise ValueError("Choose a separate site output directory")
     rows = benchmark_rows()
+    networks = network_rows()
     data = json.dumps({"rows": rows, "traces": line_traces(rows),
                        "scaling": scaling_rows(rows), "fault": fault_traces(),
                        "inverter": inverter_traces(), "readout": readout_rows(),
                        "hardware": hardware_rows(), "meshMaxMW": mesh_max_mw(),
-                       "networks": network_rows()}, allow_nan=False)
+                       "networks": networks, "retries": retry_cases(networks)}, allow_nan=False)
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
