@@ -209,7 +209,8 @@ known amplitudes a_i, and the estimate of x_i has a variance of about
 [test_hhl_krylov_pglib.py](../tests/test_hhl_krylov_pglib.py)). With the uniform
 state, a_i² = 1 / n, that is large where x_i is large. The learned state is half
 uniform and half the mean shape of the corrections made so far, which the classical
-part has anyway. Slow modes on few buses are a known property of network Laplacians
+part has anyway. It is known that eigenvectors of a network Laplacian can be confined
+to a small part of the network
 ([Localization phenomena in large-scale networked systems](https://arxiv.org/abs/2412.00252)).
 
 **What carries over from the grids.** The 29 networks without a negative reactance
