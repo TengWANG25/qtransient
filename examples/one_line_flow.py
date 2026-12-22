@@ -340,12 +340,12 @@ def figure(out: Path, path: Path, close: bool = True):
         "xtick.direction": "out", "ytick.direction": "out",
     })
     orange, blue, gray, ink = "#B34700", "#0072B2", "#6b6b6b", "#222222"
-    colors = dict(zip(COUNTS, (orange, blue, gray)))
+    looks = dict(zip(COUNTS, ((orange, "o"), (blue, "s"), (gray, "^"))))
     small = {"fontsize": 8, "va": "center"}
     fig = plt.figure(figsize=(7.2, 3.3))
-    a = fig.add_axes([0.075, 0.15, 0.265, 0.72])
-    b = fig.add_axes([0.435, 0.15, 0.265, 0.72])
-    c = fig.add_axes([0.725, 0.15, 0.265, 0.72])
+    a = fig.add_axes([0.075, 0.15, 0.262, 0.72])
+    b = fig.add_axes([0.425, 0.15, 0.262, 0.72])
+    c = fig.add_axes([0.728, 0.15, 0.262, 0.72])
     for ax in (a, b, c):
         ax.set_xscale("log")
         ax.set_yscale("log")
@@ -353,23 +353,23 @@ def figure(out: Path, path: Path, close: bool = True):
         ax.set_xticks([1e3, 1e4, 1e5], ["1k", "10k", "100k"])
         ax.set_xlabel("Buses of the network")
 
-    def dots(ax, key: str, color: str) -> None:
+    def dots(ax, key: str, color: str, marker: str) -> None:
         for real in (False, True):
             r = [r for r in rows if (r["source"] != "synthetic") == real]
-            ax.scatter([q["buses"] for q in r], [q[key] for q in r], s=14, color=color, zorder=3,
+            ax.scatter([q["buses"] for q in r], [q[key] for q in r], s=14, marker=marker, color=color, zorder=3,
                        facecolor=color if real else "white", linewidth=0.9)
 
-    for key, color in colors.items():
-        dots(a, f"{key}_queries", color)
-        dots(b, f"{key}_query_s", color)
-        dots(c, f"{key}_query_again_s", color)
-    dots(a, "sparse_lu_in_products", ink)
+    for key, look in looks.items():
+        dots(a, f"{key}_queries", *look)
+        dots(b, f"{key}_query_s", *look)
+        dots(c, f"{key}_query_again_s", *look)
+    dots(a, "sparse_lu_in_products", ink, "D")
     a.set_ylim(1, 2e9)
     a.set_yticks([1, 1e3, 1e6, 1e9], ["1", "1k", "1M", "1B"])
     a.set_ylabel("Queries, or products for sparse LU")
     a.set_title("(a) One line flow to 1 %")
-    for y, text, color in ((3.5e7, "known method", orange), (1.1e5, "best scaling known", blue),
-                           (1.6e3, "one query per use", gray), (32, "sparse LU", ink)):
+    for y, text, color in ((1.4e8, "known method", orange), (1.1e5, "best scaling known", blue),
+                           (1.05e3, "one query per use", gray), (42, "sparse LU", ink)):
         a.text(1080, y, text, color=color, **small)
     for x, face, text in ((1300, ink, "real grid"), (1.05e4, "white", "synthetic")):
         a.scatter(x, 8e8, s=14, facecolor=face, edgecolor=ink, linewidth=0.9)
