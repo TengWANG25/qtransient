@@ -1,0 +1,9 @@
+quantity,value
+peak min (p.u.),0.9775
+peak max (p.u.),1.4807
+"2% value, exact grid (p.u.)",1.4800
+Monte Carlo runs,1000
+"2% value, Monte Carlo (p.u.)",1.4801
+"P(peak > exact 2% value), Monte Carlo",0.0230
+QAE good angles,6
+QAE target probability,0.02344
