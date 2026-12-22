@@ -28,6 +28,7 @@ qtransient is a Python research package for electromagnetic transients (EMT) and
 | How uncertain is a finite-shot estimate? | [Experimental HHL measurement](docs/measurement.md) |
 | How many HHL runs does a whole solution vector cost, and how should each refinement step spend them? | [Shot budgets for iterative refinement](docs/feedback.md) and [archived runs](benchmarks/feedback) |
 | Can HHL take over part of a classical solver's work? | [HHL inside a classical solver](docs/hhl_krylov.md) and [archived runs](benchmarks/krylov) |
+| Do larger networks need more copies of the solution state? | [44 PGLib networks](docs/hhl_krylov.md#transmission-networks) from 1354 to 78,484 buses |
 | Does the EMT engine reproduce PSCAD/EMTDC? | [Nine PSCAD 5.0.2 comparisons](docs/pscad.md) and `simulate(..., start="pscad")` |
 | What is the 2% switching overvoltage, and what would amplitude estimation need? | [Statistical switching, QAE and a reversible oracle estimate](docs/statistical_switching.md) |
 | Can PSS/E solve the same case? | [RAW export and comparison scripts](docs/psse.md) |
@@ -279,6 +280,7 @@ python examples/feedback_time.py --out benchmark-run/feedback
 python examples/feedback_deadline.py --out benchmark-run/feedback
 python examples/feedback_unseen.py --out benchmark-run/feedback
 python examples/hhl_krylov.py --out benchmark-run/krylov
+python examples/hhl_krylov_pglib.py PGLIB_DIR --out benchmark-run/krylov  # needs a copy of PGLib-OPF
 python examples/statistical_switching.py --out benchmark-run/statistical_switching
 python examples/qae_oracle_cost.py --out benchmark-run/oracle
 python examples/pscad/compare_with_pscad.py --quantum --out benchmark-run/pscad

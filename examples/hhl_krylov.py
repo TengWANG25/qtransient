@@ -236,12 +236,14 @@ def interference_readout(X: np.ndarray, copies: np.ndarray, rng: np.random.Gener
 
 
 # ------------------------------------------------------------------ the hybrid
-def minres_steps(A, R: np.ndarray, steps: np.ndarray, goal: float) -> tuple[np.ndarray, np.ndarray]:
+def minres_steps(A, R: np.ndarray, steps: np.ndarray, goal: float, full: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """Residuals after MINRES on A x = r for every column r of R, and the products each took.
 
     A column takes at most its number of ``steps`` and stops when its residual is
     below ``goal``. These are the recurrences of Paige and Saunders (1975),
-    applied to the residual instead of x.
+    applied to the residual instead of x. With ``full`` every basis vector is also
+    orthogonalized against all earlier ones, so rounding costs no products and the
+    count is that of GMRES.
     """
     out, used = R.copy(), np.zeros(R.shape[1], dtype=int)
     eta = norm(R, axis=0)
@@ -251,11 +253,18 @@ def minres_steps(A, R: np.ndarray, steps: np.ndarray, goal: float) -> tuple[np.n
     w, w_old = np.zeros_like(r), np.zeros_like(r)  # A times the search directions
     gamma, c, c_old = np.zeros(col.size), np.ones(col.size), np.ones(col.size)
     t, t_old, k = np.zeros(col.size), np.zeros(col.size), 0
+    if full and col.size:
+        basis, row = np.empty((col.size, steps[col].max(), len(R))), np.arange(col.size)
     while col.size:
         k += 1
         Av = A @ v
         delta = np.sum(v * Av, axis=0)
         v_new = Av - delta * v - gamma * v_old
+        if full:
+            basis[row, k - 1] = v.T
+            for i, u in enumerate(np.ascontiguousarray(v_new.T)):
+                earlier = basis[row[i], :k]
+                v_new[:, i] -= (earlier @ u) @ earlier
         gamma_new = norm(v_new, axis=0)
         a0, a2, a3 = c * delta - c_old * t * gamma, t * delta + c_old * c * gamma, t_old * gamma
         a1 = np.hypot(a0, gamma_new)
@@ -270,6 +279,8 @@ def minres_steps(A, R: np.ndarray, steps: np.ndarray, goal: float) -> tuple[np.n
             go = ~stop
             r, v, v_old, w, w_old = (M[:, go] for M in (r, v, v_old, w, w_old))
             col, eta, gamma, c, c_old, t, t_old = (q[go] for q in (col, eta, gamma, c, c_old, t, t_old))
+            if full:
+                row = row[go]
     return out, used
 
 
