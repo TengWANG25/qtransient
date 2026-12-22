@@ -8,9 +8,10 @@ import numpy as np
 from scipy.sparse import bmat, diags
 
 from ..linsolve import LUSolver, get_solver
-from .case import BUS_I, VA, Case
-from .network import bus_types, make_sbus, make_ybus
-from .solve import PowerFlowResult, _gen_voltage_start, _validate_tol
+from ..linsolve.base import _solve_real
+from .case import BUS_I, Case
+from .network import make_sbus, make_ybus
+from .solve import PowerFlowResult, _ac_start, _validate_tol
 
 
 def _jacobian(Y, v, free, pq):
@@ -62,6 +63,8 @@ def newton_power_flow(case: Case, *, tol: float = 1e-8, max_iter: int = 20,
     DilationSolver. The original AC equations govern all acceptance tests.
     Generator Q limits are not enforced. Check converged before interpreting
     voltages. A failed line search returns the last accepted iterate.
+    A flat start sets PQ magnitudes to 1 pu and initializes free angles
+    at the first reference angle of their respective island.
 
     Resource totals include rejected corrections. Solver widths, condition
     numbers and storage sizes are maxima across preparations. For signed
@@ -74,15 +77,8 @@ def newton_power_flow(case: Case, *, tol: float = 1e-8, max_iter: int = 20,
         raise ValueError("max_iter must be a nonnegative integer")
     start = perf_counter()
     lin = get_solver(solver)
-    ref, pv, pq = bus_types(case)
-    free = np.r_[pv, pq]
+    free, pq, vm, va = _ac_start(case, flat_start)
     Y, S = make_ybus(case), make_sbus(case)
-    vm, va = _gen_voltage_start(case), np.deg2rad(case.bus[:, VA])
-    if flat_start:
-        vm[pq] = 1.
-        va[free] = 0.
-    if not (np.all(vm[np.r_[ref, free]] > 0) and np.isfinite(vm).all() and np.isfinite(va).all()):
-        raise ValueError("expected positive finite magnitudes and finite angles")
 
     def evaluate(mag, phase):
         v = mag * np.exp(1j * phase)
@@ -98,9 +94,7 @@ def newton_power_flow(case: Case, *, tol: float = 1e-8, max_iter: int = 20,
     reason = "iteration limit"
     while norm >= tol and stats["preparations"] < max_iter:
         lin.prepare(_jacobian(Y, v, free, pq))
-        step = np.asarray(lin.solve(-f))
-        if step.shape != f.shape or np.iscomplexobj(step) or not np.isfinite(step).all():
-            raise ArithmeticError("invalid or nonfinite Newton correction")
+        step = _solve_real(lin, -f, "Newton correction")
         _record_step(stats, lin)
         for k in range(13):
             alpha = 2.0 ** -k
@@ -118,7 +112,7 @@ def newton_power_flow(case: Case, *, tol: float = 1e-8, max_iter: int = 20,
             reason = "no decreasing step"
             break
     return PowerFlowResult(
-        case=case.name, method="Newton (polar)", bus=case.bus[:, BUS_I].astype(int),
+        case=case.name, method="Newton (polar)", bus=case.bus[:, BUS_I].astype(np.int64),
         vm=vm, va=np.rad2deg(va), converged=bool(norm < tol), iterations=len(history)-1,
         solver={**stats, "stop": "converged" if norm < tol else reason},
         mismatch=np.asarray(history),

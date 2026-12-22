@@ -36,7 +36,9 @@ call applies it in O(N^2) time and uses ideal readout.
 
 from __future__ import annotations
 
+import math
 import warnings
+from numbers import Integral
 
 import numpy as np
 from qiskit import QuantumCircuit, QuantumRegister, transpile
@@ -45,7 +47,7 @@ from qiskit.quantum_info import Statevector
 from scipy.linalg import expm
 
 from ._encoding import pad
-from .base import QuantumLinearSolver
+from .base import QuantumLinearSolver, _real_rhs
 
 #: circuit mode simulates every qubit, so keep it small
 MAX_CIRCUIT_QUBITS = 14
@@ -82,8 +84,10 @@ class HHLSolver(QuantumLinearSolver):
     refine_tol : float
         Stop refining once ``||b - A x|| <= refine_tol * ||b||``.
     rotation_constant : float, optional
-        ``C`` in units of the scaled eigenvalues (0 < C <= 1). Default: the
-        largest clock grid value not above the smallest eigenvalue.
+        ``C`` in units of the scaled eigenvalues (0 < C <= 1). The default
+        is the largest grid value at or below the smallest eigenvalue.
+        Scaled eigenvalues within eight double-precision epsilons of a bin
+        count as on the bin. Under-resolved systems use the first positive bin.
     max_qubits : int
         Largest allowed system register (``2^max_qubits`` unknowns).
     """
@@ -100,8 +104,8 @@ class HHLSolver(QuantumLinearSolver):
         max_qubits: int = 5,
     ) -> None:
         super().__init__(refine_iters=refine_iters, refine_tol=refine_tol, max_qubits=max_qubits)
-        if int(clock_qubits) < 1:
-            raise ValueError("clock_qubits must be >= 1")
+        if not isinstance(clock_qubits, Integral) or isinstance(clock_qubits, bool) or clock_qubits < 1:
+            raise ValueError("clock_qubits must be a positive integer")
         if mode not in ("analytic", "circuit"):
             raise ValueError("mode must be 'analytic' or 'circuit'")
         if rotation_constant is not None and not 0.0 < float(rotation_constant) <= 1.0:
@@ -134,6 +138,10 @@ class HHLSolver(QuantumLinearSolver):
         self._stats["success_probability"] = []
 
     # ----------------------------------------------------------------- prepare
+    def _clear_preparation(self) -> None:
+        super()._clear_preparation()
+        self._c = self._map = None
+
     def _prepare_encoding(self) -> None:
         enc = self.encoding
         smallest = float(np.min(np.abs(enc.eigvals)))
@@ -146,7 +154,14 @@ class HHLSolver(QuantumLinearSolver):
                 stacklevel=3,
             )
         if self.rotation_constant is None:
-            self._c = max(1.0, np.floor(smallest * levels)) / levels
+            # A change of units can shift an exact grid value just below
+            # its bin. Eigensolver roundoff scales with the spectral radius
+            # (one after normalization), even for small eigenvalues.
+            position = smallest * levels
+            nearest = round(position)
+            if abs(smallest - nearest / levels) <= 8 * np.finfo(float).eps:
+                position = nearest
+            self._c = max(1, math.floor(position)) / levels
         else:
             self._c = self.rotation_constant
         if self.mode == "analytic":
@@ -218,9 +233,7 @@ class HHLSolver(QuantumLinearSolver):
         anc = QuantumRegister(1, "anc")
         qc = QuantumCircuit(sys_reg, clk, anc, name="HHL")
         if b is not None:
-            if np.iscomplexobj(b):
-                raise ValueError("expected a real right-hand side")
-            b = np.asarray(b, dtype=float).ravel()
+            b = _real_rhs(b)
             if b.size != enc.n:
                 raise ValueError(f"b has {b.size} entries, matrix has {enc.n} rows")
             bp = pad(b, enc.dim)

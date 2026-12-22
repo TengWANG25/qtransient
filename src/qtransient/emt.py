@@ -22,6 +22,7 @@ VQLS and the results can be compared step by step.
 
 from __future__ import annotations
 
+import math
 import time
 import warnings
 from dataclasses import dataclass
@@ -29,10 +30,12 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
+from scipy.linalg.blas import dnrm2
 
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
 from .linsolve import LinearSolver, get_solver
+from .linsolve.base import _solve_real
 from .result import SimulationResult
 
 
@@ -246,18 +249,34 @@ def _time_grid(dt, t_end):
     return dt, n_steps
 
 
-def _solve_checked(lin, b):
-    # Keep the original RHS for independent residual checks.
-    x = np.asarray(lin.solve(b.copy()), dtype=float)
-    if x.shape != b.shape or not np.all(np.isfinite(x)):
-        raise ArithmeticError("solver returned invalid or nonfinite nodal voltages")
-    return x
+def _checked_current(value, name, step):
+    """Check reconstructed source currents, even at prescribed voltages."""
+    if not math.isfinite(value):
+        raise ArithmeticError(f"nonfinite current for {name!r} at step {step}")
+    return value
+
+
+def _start_values(waveform) -> tuple[float, float]:
+    """Source values for the two backward Euler half steps of ``start="pscad"``."""
+    at_zero = float(waveform(0.0))
+    before = float(getattr(waveform, "value_before_start", 0.0))
+    return at_zero, 0.5 * (before + at_zero)
+
+
+def _relative_residual(r, b):
+    """Use scaled BLAS norms to avoid squaring extreme currents directly."""
+    nr, nb = dnrm2(r), dnrm2(b)
+    if math.isinf(nr) or math.isinf(nb):
+        # The norm itself can exceed float64 even when all entries are finite.
+        scale = max(np.max(np.abs(r)), np.max(np.abs(b)))
+        nr, nb = dnrm2(r / scale), dnrm2(b / scale)
+    return nr / nb if nb else (np.inf if nr else 0.)
 
 
 def _solve_step(lin, matrix, b, step, accuracy, limit):
     """Apply the same residual check in original units for both integrators."""
     start = time.perf_counter()
-    x = _solve_checked(lin, b)
+    x = _solve_real(lin, b, "nodal voltages")
     elapsed = time.perf_counter() - start
     r = matrix @ x - b
     extra = 0
@@ -266,13 +285,13 @@ def _solve_step(lin, matrix, b, step, accuracy, limit):
             if np.max(np.abs(r)) <= limit:
                 break
             start = time.perf_counter()
-            candidate = x + _solve_checked(lin, -r)
+            candidate = x + _solve_real(lin, -r, "nodal correction")
             elapsed += time.perf_counter() - start
             extra += 1
             new_r = matrix @ candidate - b
             # Accept any correction within budget. Otherwise require progress
             # in 2-norm since a correction can rotate the residual.
-            if np.max(np.abs(new_r)) > limit and np.linalg.norm(new_r) >= np.linalg.norm(r):
+            if np.max(np.abs(new_r)) > limit and dnrm2(new_r) >= dnrm2(r):
                 break
             x, r = candidate, new_r
     imbalance = np.max(np.abs(r))
@@ -291,6 +310,7 @@ def simulate(
     solver: "str | LinearSolver" = "lu",
     *,
     accuracy: VoltageTolerance | None = None,
+    start: str = "rest",
 ) -> SimulationResult:
     """Run an EMT simulation.
 
@@ -309,13 +329,36 @@ def simulate(
         Derive an absolute nodal residual budget for one voltage using the
         fixed network's impulse response. Apply corrections only where
         needed. Leave the solver's own refine_iters at zero in this mode.
+        The bound assumes ``start="rest"``.
+    start : {"rest", "pscad"}
+        How the sample at t = 0 is formed.
+
+        ``"rest"`` (default): the network starts de-energized. Every node
+        voltage and branch current is zero at t = 0, and sources act from
+        the first step on.
+
+        ``"pscad"``: the sample at t = 0 is the average of two backward Euler
+        half steps (dt/2 each) taken from rest, which is how PSCAD/EMTDC 5.0.2
+        formed its first sample in the PSCAD benchmark (``docs/pscad.md``).
+        The first half step uses each source's value at t = 0. The second
+        uses the mean of that value and the source's value just before
+        t = 0, read from the waveform's ``value_before_start`` attribute:
+        the value itself for ``constant`` (already on), zero for ``sine`` and
+        for a ``step`` that switches on at t = 0 or later, and zero for a
+        callable without the attribute. With h = dt/2 the backward Euler
+        conductances (h/L, C/h) equal the trapezoidal ones (dt/(2L), 2C/dt),
+        so both half steps reuse the same matrix and solver; a quantum solver
+        therefore runs two extra solves.
 
     Notes
     -----
-    The network starts de-energized: every node voltage and branch current
-    is zero at t = 0, and sources act from the first step on.
+    After t = 0 every step uses the trapezoidal companion models above.
     """
     t_start = time.perf_counter()
+    if start not in ("rest", "pscad"):
+        raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
+    if start == "pscad" and accuracy is not None:
+        raise ValueError("the voltage accuracy bound assumes start='rest'")
     dt, n_steps = _time_grid(dt, t_end)
     net = _compile(circuit, dt)
     lin = get_solver(solver)
@@ -332,7 +375,8 @@ def simulate(
         gain_time = time.perf_counter() - t0
         refinements = np.zeros(n_steps + 1, dtype=int)
     t0 = time.perf_counter()
-    lin.prepare(net.g_uu)
+    # Preserve the original conductances if a backend scales in place.
+    lin.prepare(net.g_uu.copy())
     prepare_time = time.perf_counter() - t0
 
     n = len(net.nodes)
@@ -350,6 +394,63 @@ def simulate(
     hist = np.zeros(n_br)
     dynamic = net.is_l | net.is_c
     solve_time = 0.0
+
+    if start == "pscad":
+        # Two backward Euler half steps from rest, averaged, form the sample
+        # at t = 0. Backward Euler history: inductor i(t - h), capacitor
+        # -G v(t - h). Coupled windings share the same block G = (dt/2) L^-1.
+        halves = []
+        for half in (0, 1):
+            inj = np.zeros(n + 1)
+            src = np.array([_start_values(wf)[half] for *_, wf in net.isrc], dtype=float)
+            for j, (_, pos, neg, _) in enumerate(net.isrc):
+                inj[neg] += src[j]
+                inj[pos] -= src[j]
+            norton_val = np.array([_start_values(wf)[half] / r for _, _, _, wf, r, _ in net.norton],
+                                  dtype=float)
+            for j, (_, pos, neg, *_) in enumerate(net.norton):
+                inj[pos] += norton_val[j]
+                inj[neg] -= norton_val[j]
+            rhs = inj.copy()
+            np.add.at(rhs, net.br_a, -hist)
+            np.add.at(rhs, net.br_c, hist)
+            v_known = np.array([_start_values(wf)[half] for _, _, wf in net.ideal_v], dtype=float)
+            b = rhs[net.unknown]
+            if v_known.size:
+                b = b - net.g_uk @ v_known
+            if not (np.isfinite(inj).all() and np.isfinite(b).all() and np.isfinite(v_known).all()):
+                raise ArithmeticError("nonfinite voltage or current input at the start")
+            v_u, r, _, elapsed = _solve_step(lin, net.g_uu, b, 0, None, None)
+            solve_time += elapsed
+            v_ext[net.unknown] = v_u
+            v_ext[net.known] = v_known
+            v_ext[n] = 0.0
+            vb = v_ext[net.br_a] - v_ext[net.br_c]
+            conduct = net.conduct(vb)
+            ib = conduct + hist
+            if not np.isfinite(ib).all():
+                raise ArithmeticError("nonfinite branch current at the start")
+            i_n = np.array([_checked_current(norton_val[j] - ib[br], name, 0)
+                            for j, (name, *_, br) in enumerate(net.norton)], dtype=float)
+            i_v = np.zeros(len(net.ideal_v))
+            if net.ideal_v:
+                leaving = np.zeros(n + 1)
+                np.add.at(leaving, net.br_a, ib)
+                np.add.at(leaving, net.br_c, -ib)
+                for j, (name, k, _) in enumerate(net.ideal_v):
+                    i_v[j] = _checked_current(leaving[k] - inj[k], name, 0)
+            halves.append((v_ext.copy(), vb, ib, src, i_n, i_v,
+                           _relative_residual(r, b), np.max(np.abs(r))))
+            hist = np.where(net.is_l, ib, np.where(net.is_c, -conduct, 0.0))
+        v0, vb0, ib0, src0, i_n0, i_v0 = (0.5 * (a + c) for a, c in zip(halves[0][:6], halves[1][:6]))
+        volts[0], i_br[0], i_src[0], i_norton[0], i_ideal[0] = v0[:n], ib0, src0, i_n0, i_v0
+        residual[0] = max(halves[0][6], halves[1][6])
+        residual_inf[0] = max(halves[0][7], halves[1][7])
+        # Trapezoidal history from the averaged sample, as at every later step.
+        conduct = net.conduct(vb0)
+        hist = np.zeros(n_br)
+        np.add(ib0, conduct, out=hist, where=dynamic)
+        np.negative(hist, out=hist, where=net.is_c)
 
     for step in range(1, n_steps + 1):
         tk = t[step]
@@ -375,15 +476,15 @@ def simulate(
         if v_known.size:
             b = b - net.g_uk @ v_known
 
-        if not np.all(np.isfinite(b)) or not np.all(np.isfinite(v_known)):
+        # The reduced RHS omits injections at prescribed voltage nodes.
+        if not (np.isfinite(inj).all() and np.isfinite(b).all() and np.isfinite(v_known).all()):
             raise ArithmeticError(f"nonfinite voltage or current input at step {step}")
         v_u, r, extra, elapsed = _solve_step(lin, net.g_uu, b, step, accuracy, limit)
         solve_time += elapsed
         residual_inf[step] = np.max(np.abs(r))
         if accuracy is not None:
             refinements[step] = extra
-        nb = np.linalg.norm(b)
-        residual[step] = np.linalg.norm(r) / nb if nb else (np.inf if residual_inf[step] else 0.)
+        residual[step] = _relative_residual(r, b)
 
         v_ext[net.unknown] = v_u
         v_ext[net.known] = v_known
@@ -391,19 +492,23 @@ def simulate(
         vb = v_ext[net.br_a] - v_ext[net.br_c]
         conduct = net.conduct(vb)
         ib = conduct + hist
-        hist = np.where(net.is_l, ib + conduct, np.where(net.is_c, -ib - conduct, 0.0))
-        hist[~dynamic] = 0.0
+        if not np.isfinite(ib).all():
+            raise ArithmeticError(f"nonfinite branch current at step {step}")
+        # Only L and C have history. Doubling a large resistor current can
+        # overflow even though its history entry is always zero.
+        np.add(ib, conduct, out=hist, where=dynamic)
+        np.negative(hist, out=hist, where=net.is_c)
 
         volts[step] = v_ext[:n]
         i_br[step] = ib
-        for j, (*_, br) in enumerate(net.norton):
-            i_norton[step, j] = norton_val[j] - ib[br]
+        for j, (name, *_, br) in enumerate(net.norton):
+            i_norton[step, j] = _checked_current(norton_val[j] - ib[br], name, step)
         if net.ideal_v:
             leaving = np.zeros(n + 1)
             np.add.at(leaving, net.br_a, ib)
             np.add.at(leaving, net.br_c, -ib)
-            for j, (_, k, _) in enumerate(net.ideal_v):
-                i_ideal[step, j] = leaving[k] - inj[k]
+            for j, (name, k, _) in enumerate(net.ideal_v):
+                i_ideal[step, j] = _checked_current(leaving[k] - inj[k], name, step)
 
     currents: dict[str, np.ndarray] = {}
     series_branches = {br for *_, br in net.norton}

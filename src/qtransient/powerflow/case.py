@@ -35,16 +35,31 @@ class Case:
         self.bus = np.array(self.bus, dtype=float, ndmin=2)
         self.gen = np.array(self.gen, dtype=float, ndmin=2)
         self.branch = np.array(self.branch, dtype=float, ndmin=2)
-        if self.bus.shape[1] < 13 or self.gen.shape[1] < 10 or self.branch.shape[1] < 11:
+        self._bus_index()
+
+    def _bus_index(self) -> dict[int, int]:
+        """Validate external numbering before indexing, including after in-place case edits."""
+        fields = ((self.bus, 13), (self.gen, 10), (self.branch, 11))
+        if any(a.ndim != 2 or a.shape[1] < n for a, n in fields):
             raise ValueError("bus, gen and branch need at least 13, 10 and 11 columns (MATPOWER format)")
-        numbers = self.bus[:, BUS_I].astype(int)
-        if len(set(numbers)) != len(numbers):
+        if not np.isfinite(self.base_mva) or self.base_mva <= 0:
+            raise ValueError("base_mva must be finite and positive")
+        if not np.isin(self.bus[:, BUS_TYPE], (PQ, PV, REF, NONE)).all():
+            raise ValueError("bus type must be 1 (PQ), 2 (PV), 3 (reference) or 4 (isolated)")
+        numbers = self.bus[:, BUS_I]
+        if (not np.isfinite(numbers).all() or np.any(numbers != np.trunc(numbers))
+                or np.any(np.abs(numbers) >= 2**53)):
+            raise ValueError("bus numbers must be finite integers with magnitude below 2**53")
+        index = {int(b): i for i, b in enumerate(numbers)}
+        if len(index) != len(numbers):
             raise ValueError("duplicate bus numbers")
-        known = set(numbers)
+        # Compare the original values. Casting an endpoint such as 2.9 to
+        # an integer first would silently wire the branch to bus 2.
         for label, ids in (("gen", self.gen[:, GEN_BUS]), ("branch", self.branch[:, [F_BUS, T_BUS]].ravel())):
-            missing = set(ids.astype(int)) - known
-            if missing:
-                raise ValueError(f"{label} data refers to unknown buses {sorted(missing)[:5]}")
+            missing = np.setdiff1d(ids, numbers)
+            if missing.size:
+                raise ValueError(f"{label} data refers to unknown buses {missing[:5].tolist()}")
+        return index
 
     @property
     def n_bus(self) -> int:

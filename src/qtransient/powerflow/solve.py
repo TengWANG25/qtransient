@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import time
 from dataclasses import dataclass, field
+from numbers import Integral
 from typing import Optional
 
 import numpy as np
@@ -12,8 +13,9 @@ import numpy as np
 from ..linsolve import (
     DiagonalScaling, DilationSolver, LinearSolver, LUSolver, SchurSolver, get_solver,
 )
-from .case import BUS_I, BUS_TYPE, GEN_BUS, GEN_STATUS, GS, NONE, VA, VG, VM, Case
-from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
+from ..linsolve.base import _solve_real
+from .case import BUS_I, BUS_TYPE, GEN_BUS, GEN_STATUS, GS, PV, REF, VA, VG, VM, Case
+from .network import _classify_buses, make_b_xb, make_bdc, make_sbus, make_ybus
 
 
 @dataclass
@@ -48,13 +50,23 @@ class PowerFlowResult:
         )
 
 
-def _gen_voltage_start(case: Case) -> np.ndarray:
+def _ac_start(case: Case, flat_start: bool):
+    """Initialize the same active variables for both AC methods."""
+    ref, pv, pq, anchor = _classify_buses(case)
+    free = np.r_[pv, pq]
     idx = {int(b): i for i, b in enumerate(case.bus[:, BUS_I])}
     vm = case.bus[:, VM].copy()
     for g in case.gen:
-        if g[GEN_STATUS] > 0 and case.bus[idx[int(g[GEN_BUS])], BUS_TYPE] != NONE:
-            vm[idx[int(g[GEN_BUS])]] = g[VG]
-    return vm
+        i = idx[g[GEN_BUS]]
+        if g[GEN_STATUS] > 0 and case.bus[i, BUS_TYPE] in (REF, PV):
+            vm[i] = g[VG]
+    va = np.deg2rad(case.bus[:, VA])
+    if flat_start:
+        vm[pq] = 1.
+        va[free] = va[anchor[free]]
+    if not (np.all(vm[np.r_[ref, free]] > 0) and np.isfinite(vm).all() and np.isfinite(va).all()):
+        raise ValueError("expected positive finite magnitudes and finite angles")
+    return free, pq, vm, va
 
 
 def _validate_tol(tol: float) -> None:
@@ -66,7 +78,7 @@ def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult
     """DC power flow: solve ``B theta = P`` for the non-reference bus angles.
 
     ``solver`` is a name (``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"vqls"``) or a solver
-    instance. The solve uses angles relative to the first reference bus,
+    instance. Angles are relative to the first reference bus in each island,
     preserving any differences between prescribed reference angles.
     ``converged`` is true if the maximum absolute non-reference active power
     mismatch is below ``tol`` (per unit). The tolerance checks the result of
@@ -74,27 +86,27 @@ def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult
     """
     _validate_tol(tol)
     t0 = time.perf_counter()
-    ref, pv, pq = bus_types(case)
+    ref, pv, pq, anchor = _classify_buses(case)
     pvpq = np.r_[pv, pq]
     Bbus, p_shift = make_bdc(case)
     p = make_sbus(case).real - p_shift - case.bus[:, GS] / case.base_mva
     # A common angle offset has no physical effect. Removing it before
     # encoding the RHS keeps approximate solvers independent of that choice.
-    origin = case.bus[ref[0], VA]
+    origin = case.bus[anchor, VA]
     va = case.bus[:, VA].copy()
     theta = np.deg2rad(va - origin)
     lin = get_solver(solver)
     if pvpq.size:
         rhs = p[pvpq] - Bbus[pvpq][:, ref] @ theta[ref]
         lin.prepare(Bbus[pvpq][:, pvpq])
-        theta[pvpq] = lin.solve(rhs)
-        va[pvpq] = np.rad2deg(theta[pvpq]) + origin
+        theta[pvpq] = _solve_real(lin, rhs, "DC voltage angles")
+        va[pvpq] = np.rad2deg(theta[pvpq]) + origin[pvpq]
     residual = (Bbus @ theta - p)[pvpq]
     mismatch = np.max(np.abs(residual), initial=0.0)
     return PowerFlowResult(
         case=case.name,
         method="dc",
-        bus=case.bus[:, BUS_I].astype(int),
+        bus=case.bus[:, BUS_I].astype(np.int64),
         vm=np.ones(case.n_bus),
         va=va,
         converged=bool(mismatch < tol),
@@ -107,8 +119,10 @@ def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult
 
 def _independent_solver(solver):
     """Clone the configuration for B-double-prime without copying SuperLU."""
-    if type(solver) is LUSolver:
-        return LUSolver()
+    if isinstance(solver, LUSolver):
+        # A subclass can carry user settings. Exclude only the previous
+        # unpickleable factor, which prepare() replaces for B-double-prime.
+        return copy.deepcopy(solver, {id(getattr(solver, "_lu", None)): None})
     if type(solver) in (DiagonalScaling, SchurSolver, DilationSolver):
         # prepare() replaces the wrapper's matrix-dependent state.
         clone = copy.copy(solver)
@@ -146,24 +160,20 @@ def ac_power_flow(
     max_iter : int
         Maximum number of P-Q iteration pairs.
     flat_start : bool
-        Start from 1 pu and 0 degrees instead of the case voltages.
+        Start PQ magnitudes at 1 pu and free angles at their island's
+        reference angle. Keep generator targets at reference and PV buses.
 
-    Generator reactive limits are not enforced.
+    Generator reactive limits are not enforced. A nonpositive magnitude
+    proposal stops the iteration at the last valid state without convergence.
     """
+    if not isinstance(max_iter, Integral) or isinstance(max_iter, bool) or max_iter < 0:
+        raise ValueError("max_iter must be a nonnegative integer")
     _validate_tol(tol)
     t0 = time.perf_counter()
-    ref, pv, pq = bus_types(case)
-    pvpq = np.r_[pv, pq]
+    pvpq, pq, vm, va = _ac_start(case, flat_start)
     Ybus = make_ybus(case)
     Sbus = make_sbus(case)
     Bp, Bpp = make_b_xb(case)
-
-    if flat_start:
-        vm, va = np.ones(case.n_bus), np.zeros(case.n_bus)
-        vm[np.r_[ref, pv]] = _gen_voltage_start(case)[np.r_[ref, pv]]
-        va[ref] = np.deg2rad(case.bus[ref, VA])
-    else:
-        vm, va = _gen_voltage_start(case), np.deg2rad(case.bus[:, VA])
 
     lin_p = get_solver(solver)
     second = solver if solver_q is None else solver_q
@@ -179,7 +189,10 @@ def ac_power_flow(
     def mismatch(vm, va):
         V = vm * np.exp(1j * va)
         mis = V * np.conj(Ybus @ V) - Sbus
-        return mis.real[pvpq] / vm[pvpq], mis.imag[pq] / vm[pq]
+        dP, dQ = mis.real[pvpq] / vm[pvpq], mis.imag[pq] / vm[pq]
+        if not (np.isfinite(mis).all() and np.isfinite(dP).all() and np.isfinite(dQ).all()):
+            raise ArithmeticError("nonfinite AC power mismatch")
+        return dP, dQ
 
     dP, dQ = mismatch(vm, va)
     history = [max(np.max(np.abs(dP), initial=0), np.max(np.abs(dQ), initial=0))]
@@ -187,14 +200,17 @@ def ac_power_flow(
     it = 0
     while not converged and it < max_iter:
         it += 1
-        va[pvpq] -= lin_p.solve(dP)
+        va[pvpq] -= _solve_real(lin_p, dP, "AC angle correction")
         dP, dQ = mismatch(vm, va)
         history.append(max(np.max(np.abs(dP), initial=0), np.max(np.abs(dQ), initial=0)))
         if history[-1] < tol:
             converged = True
             break
         if pq.size:
-            vm[pq] -= lin_q.solve(dQ)
+            proposed = vm[pq] - _solve_real(lin_q, dQ, "AC magnitude correction")
+            if np.any(proposed <= 0) or not np.isfinite(proposed).all():
+                break
+            vm[pq] = proposed
             dP, dQ = mismatch(vm, va)
             history.append(max(np.max(np.abs(dP), initial=0), np.max(np.abs(dQ), initial=0)))
             converged = history[-1] < tol
@@ -204,7 +220,7 @@ def ac_power_flow(
     return PowerFlowResult(
         case=case.name,
         method="fast decoupled (XB)",
-        bus=case.bus[:, BUS_I].astype(int),
+        bus=case.bus[:, BUS_I].astype(np.int64),
         vm=vm,
         va=np.rad2deg(va),
         converged=bool(converged),

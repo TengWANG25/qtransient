@@ -1,6 +1,15 @@
-# Preview review
+# Reviewing the 1.0 candidate
 
-The 0.9.0a1 preview builds on the 0.8.0a1, 0.7.0a1, 0.6.0a1, 0.5.0a1 and 0.4.0rc1 drafts. Review the dependencies in order before integrating this branch into main. Run the [new studies](../README.md#reproduce-the-benchmarks), check the notebook output, build the documentation and test both source and wheel before a release decision. The publishing workflow and the protected PyPI environment still target only the existing 0.3.0 tag. Do not move that tag to publish a newer version.
+The six development branches through 0.9 were merged in order into [main at 646d24e](https://github.com/TengWANG25/qtransient/commit/646d24ecaba97dfa3e7f45fd12e04463befd13e8). Their final tree matches the tested 0.9 preview. The 1.0.0rc2 branch is a separate review. The published tag remains `v0.3.0`.
+
+## Review checklist
+
+- Compare the [public API](api_compatibility.md) with earlier applications. In a clean environment, build both distributions and run the tests against the installed wheel. The extended CI job checks the original [0.3.0 tests](https://github.com/TengWANG25/qtransient/tree/v0.3.0/tests) and the candidate contract.
+- Run the [replication protocol](replication.md) with `--require-ngspice`, execute the notebooks, check the offline downloads and compare against the [archived data](../benchmarks). Keep failed or skipped cases visible.
+- Rehearse the [two-polarity experiment](hardware.md#rehearse-a-physical-trial-locally) and replay it in a fresh process. The rehearsal only validates local operation. Record any physical trial separately, with explicit approval and a resource budget.
+- Review unresolved defects and [external replication reports](../CONTRIBUTING.md#reproduce-a-study). Report independent research use only when supported by evidence.
+
+The manual publishing workflow is pinned to the historical 0.3.0 tag. Review the workflow, environment and release metadata separately before publishing any later tag. Do not move the existing tag.
 
 ## Original 0.3.0 release procedure
 

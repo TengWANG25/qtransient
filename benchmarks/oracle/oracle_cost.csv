@@ -1,0 +1,3 @@
+strategy,word_bits,steps,state_size,additions_per_step,toffolis_per_step,toffolis_per_oracle_call,logical_qubits
+keep every state,22,1000,4,99,2724,5449144,88219
+checkpoint every 32 steps,22,1000,4,99,2724,10898288,5763

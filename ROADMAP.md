@@ -2,15 +2,15 @@
 
 The first question for qtransient is how much linear-solver accuracy a transient study needs. The work below is proposed. Priorities may change with benchmark results and contributions.
 
-## Current baseline · 0.3.0
+## Published release · 0.3.0
 
 - Fixed-step, linear RLC simulations with sparse LU, simulated HHL and VQLS.
 - [History replay and a finite-horizon voltage bound](docs/accuracy.md) for one unknown node on a fixed network.
 - [EMT benchmark data](benchmarks/emt_accuracy.csv) and [IEEE 118-bus power flow](examples/ieee118_power_flow.py).
 
-## Development preview · 0.9.0a1
+## Release candidate · 1.0.0rc2
 
-The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation.md) are ready for review. The later milestones below are proposed release goals. Experimental modules in this branch demonstrate parts of them.
+The six development milestones through 0.9 are integrated into `main`. The 1.0 candidate adds a compatibility contract and a repeatable verification workflow. The final column lists open research and review questions.
 
 | Milestone | In this branch | Still to demonstrate |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ The [benchmark API](docs/benchmarking.md) and [validation study](docs/validation
 | 0.7 | [Signed voltage estimates](docs/readout.md), shot intervals, simulated gate and readout noise, V2 sampler and target compilation | Current device data and uncertainty over a trajectory |
 | 0.8 | [Signed HHL](docs/signed_hhl.md), hybrid Newton, sparse elimination and [72 AC/DC runs](docs/large_networks.md) through 16,384 synthetic buses | Alternative partitions, irregular meshes and repeated studies with measured device costs |
 | 0.9 | [Device snapshot simulations](docs/hardware.md), [RC ramp error analysis](docs/readout_spice.md) and [26 PYPOWER comparisons](docs/mesh_validation.md) | Repeated physical runs with measured costs, accuracy over time and external replication |
-| 1.0 | Regression tests, versioned benchmark schema and tutorials | Public API stability review, independent replications and migration policy |
+| 1.0 | [API and migration tests](docs/api_compatibility.md), [replication protocol](docs/replication.md) and [offline rehearsal](docs/hardware.md#rehearse-a-physical-trial-locally) | Review the contract, collect results from external researchers and compare with authorized physical runs |
 
 ## Next studies
 

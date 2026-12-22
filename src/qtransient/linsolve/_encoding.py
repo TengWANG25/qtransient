@@ -69,7 +69,12 @@ def encode_symmetric(A, max_qubits: int, *, positive: bool = False) -> Encoding:
     scale_hint = float(np.abs(A).max())
     if not np.allclose(A, A.T, rtol=1e-10, atol=1e-12 * scale_hint):
         raise ValueError("the quantum solvers need a real symmetric matrix")
-    A = 0.5 * A + 0.5 * A.T
+    # Halving a subnormal can change its value even when both entries
+    # were identical. Average only pairs that actually need symmetrizing.
+    different = A != A.T
+    if np.any(different):
+        A = A.copy()
+        A[different] = 0.5 * A[different] + 0.5 * A.T[different]
     w = np.linalg.eigvalsh(A)
     if positive and w[0] <= 0.0:
         raise ValueError(f"matrix must be positive definite (smallest eigenvalue {w[0]:.3e})")

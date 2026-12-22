@@ -24,8 +24,15 @@ from .linsolve import (
 )
 from .result import SimulationResult
 from .sources import constant, sine, step
+from . import qae, resources, statistical
+from .qae import qae_cost, qae_error_bound, qae_estimates, qae_probabilities, qae_run
+from .statistical import closing_angle_peaks, exceedance_probability, peak_voltage, two_percent_value
+from .linsolve import (
+    DeadlineShots, FeedbackSolver, FixedShots, IntegralShots, KalmanShots, SeekingShots,
+    TimeModel, refine, tomography,
+)
 
-__version__ = "0.9.0a1"
+__version__ = "1.0.0rc2"
 
 __all__ = [
     "Circuit",
@@ -54,5 +61,26 @@ __all__ = [
     "step",
     "inverter",
     "powerflow",
+    "statistical",
+    "closing_angle_peaks",
+    "peak_voltage",
+    "two_percent_value",
+    "exceedance_probability",
+    "qae",
+    "qae_probabilities",
+    "qae_run",
+    "qae_estimates",
+    "qae_error_bound",
+    "qae_cost",
+    "resources",
+    "DeadlineShots",
+    "FeedbackSolver",
+    "FixedShots",
+    "IntegralShots",
+    "KalmanShots",
+    "SeekingShots",
+    "TimeModel",
+    "refine",
+    "tomography",
     "__version__",
 ]

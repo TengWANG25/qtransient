@@ -1,0 +1,45 @@
+name: Research replication
+description: Share a result, numerical discrepancy or independent implementation.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        See the [replication guide](https://github.com/TengWANG25/qtransient/blob/main/docs/replication.md).
+        This form is public. Remove names of machines, private paths, credentials,
+        job IDs and any confidential circuit or network data before submitting.
+  - type: dropdown
+    id: method
+    attributes:
+      label: How did you run this study?
+      options:
+        - Repeated the provided protocol
+        - Wrote an independent implementation
+        - Adapted the study for a different circuit or network
+        - Used qtransient in a separate research project
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Software version and setup
+      description: Include the release or Git commit, OS family, command, optional dependencies and any changes to inputs or tolerances.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Results and discrepancies
+      description: Describe expected and observed values with units. Include skips and failures. For a separate implementation, explain the reference model.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Reviewed report
+      description: Optionally paste the contents of report.json after checking for private details.
+      render: json
+  - type: input
+    id: reference
+    attributes:
+      label: Public reference for an independent study, if available
+      description: A repository, archived dataset or paper link is welcome.

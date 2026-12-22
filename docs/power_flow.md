@@ -29,8 +29,9 @@ HHL against DC sparse LU. See the [full table](../benchmarks/power_flow.csv).
 | 300 | 5 | Indefinite | Indefinite |
 
 All four AC cases started from the supplied voltages with online generator
-setpoints. The Newton tolerance was 1e-10 per unit. Maximum voltage magnitude
-and wrapped angle differences from PYPOWER were below 1e-9 per unit and
+setpoints at reference and PV buses. The Newton tolerance was 1e-10 per
+unit. Maximum voltage magnitude and wrapped angle differences from
+PYPOWER were below 1e-9 per unit and
 1e-7 degrees, respectively. Generator reactive limits are disabled. Active
 network losses include shunts. A MATPOWER type-4 bus contributes no injection,
 shunt or incident branch. Its output slot is retained for indexing, and
@@ -43,6 +44,25 @@ but left a 0.0145 per unit mismatch. The reduced DC matrix of case300 has
 a minimum eigenvalue of approximately -1.398. Its mixed-sign spectrum
 precludes the original positive definite HHL encoding. The driver skips
 both quantum runs and retains the classical result.
+
+## Preparing an AC case
+
+Use integer bus identifiers and MATPOWER types 1 (PQ), 2 (PV), 3 (reference)
+and 4 (isolated). A generator at a PQ bus contributes its scheduled power.
+Its voltage target does not override the initial bus magnitude.
+
+Each connected island of active buses needs a reference. If an island has
+no reference bus with an online generator, the solver promotes its first
+PV bus with an online generator, in input order. If neither exists, the
+solver raises `ValueError` even when the initial mismatch is zero. Mark
+an intentionally excluded bus as type 4.
+
+With `flat_start=True`, both AC methods initialize PQ magnitudes at 1 pu
+and free angles at the first reference angle in each island. All prescribed
+reference angles are retained. Fast decoupled AC stops with
+`converged=False` if a proposed magnitude is zero or negative. Check
+`converged` before using the result. The [regression tests](../tests/test_powerflow_regressions.py)
+include a two-bus example with its reference shifted by 180 degrees.
 
 ## Newton equations
 

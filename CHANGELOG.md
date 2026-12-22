@@ -1,3 +1,26 @@
+# Unreleased
+
+- Read a full solution vector out from a finite number of copies with `tomography` (vector state tomography) and refine it with `FeedbackSolver` until a residual tolerance. `FixedShots`, `IntegralShots`, `KalmanShots`, `SeekingShots` and `DeadlineShots` set the copies or HHL runs of each refinement step, and `TimeModel` adds a cost per step and per run. See the [shot budget guide](docs/feedback.md) and the [archived runs](benchmarks/feedback).
+- Add `simulate(..., start="pscad")`, which forms the sample at t = 0 from two backward Euler half steps, and a [PSCAD/EMTDC 5.0.2 benchmark](docs/pscad.md) that this start reproduces to under 1e-12 V in nine runs. `constant`, `step` and `sine` record their value before t = 0. The voltage accuracy bound still requires the default start.
+- Add statistical switching studies (`closing_angle_peaks`, `two_percent_value`, `exceedance_probability`), ideal canonical amplitude estimation (`qtransient.qae`) and a resource estimate for a reversible EMT oracle (`qtransient.resources`). See [statistical switching](docs/statistical_switching.md).
+- Export a power flow case as a PSS/E RAW revision 33 file with `powerflow.write_psse_raw`, with [scripts to compare with PSS/E](docs/psse.md).
+- State in the README that each in-service island needs a reference or online PV bus, which 1.0.0rc2 already resolves per island.
+
+# 1.0.0rc2 · Release candidate
+
+- Keep the original circuit matrix, right-hand side and solution intact during refinement. Both integrators now check for nonfinite currents at prescribed nodes and use scaled residual norms.
+- Align built-in steps with coincident switching events at floating-point precision. A step at 5 µs on a 1 µs grid now reaches the load before a switch opens after that sample.
+- Resolve a reference for each active network island. Preserve its angle during AC flat starts, ignore generator voltage targets at PQ buses and reject invalid bus types and fractional identifiers. Stop the fast decoupled iteration before accepting a nonpositive voltage magnitude.
+- Stabilize HHL rotation selection at clock-grid boundaries and retain small nonzero Pauli terms in VQLS estimator calculations. Require a single finite real vector for quantum solves.
+- Preserve the source directory structure in the offline guide. Check local links in the homepage, Markdown files and tutorial notebooks during the build.
+
+# 1.0.0rc1 · Release candidate
+
+- Define a [proposed 1.x compatibility policy](docs/api_compatibility.md). Test public call signatures, result fields, voltage conventions, solver extensions and power flow. Run the original 0.3.0 tests against an installed wheel in CI.
+- Reset solver state after failed setup. Preserve complex components and accept single-precision inputs in standalone sparse LU. Reject invalid solver output before real-valued transient and power-flow calculations. Require a nonnegative integer iteration budget in fast decoupled AC power flow.
+- Add a [replication protocol](docs/replication.md), a JSON result with explicit skip reasons and a research replication issue form.
+- [Rehearse the IBM experiment locally](docs/hardware.md#rehearse-a-physical-trial-locally). Verify the archived circuits, receipt, polarity order and individual bits when replaying a run. No physical device data are included.
+
 # 0.9.0a1 · Development preview
 
 - Compile batches of signed HHL readouts, inspect routing and decode ordered V2 sampler results.

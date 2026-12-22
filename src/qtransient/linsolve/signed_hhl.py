@@ -32,15 +32,7 @@ class SignedHHLSolver(HHLSolver):
         super().__init__(clock_qubits, mode, refine_iters, refine_tol, rotation_constant,
                          max_qubits)
 
-    def prepare(self, A) -> None:
-        self.encoding = self._map = self._c = None
-        self._reset_stats()
-        self.encoding = encode_symmetric(A, self.max_qubits)
-        try:
-            self._prepare_encoding()
-        except Exception:
-            self.encoding = self._map = self._c = None
-            raise
+    _encode_matrix = staticmethod(encode_symmetric)
 
     @property
     def _levels(self) -> int:

@@ -33,6 +33,31 @@ class LinearSolver(ABC):
         return {"name": self.name}
 
 
+def _solve_real(solver, rhs, quantity):
+    """Keep the original RHS and reject invalid backend results before any cast."""
+    result = np.asarray(solver.solve(rhs.copy()))
+    if result.shape != rhs.shape or result.dtype.kind not in "fiu":
+        raise ArithmeticError(f"invalid or nonfinite {quantity}, expected a real vector")
+    # A backend may reuse its output buffer on the next refinement solve.
+    result = result.astype(float, copy=True)
+    if not np.isfinite(result).all():
+        raise ArithmeticError(f"invalid or nonfinite {quantity}")
+    return result
+
+
+def _real_rhs(b) -> np.ndarray:
+    """Accept one finite, real vector, including row and column forms."""
+    a = np.asarray(b)
+    if np.iscomplexobj(a):
+        raise ValueError("expected a real right-hand side")
+    if a.ndim > 2 or (a.ndim == 2 and 1 not in a.shape):
+        raise ValueError("expected a single right-hand side vector")
+    values = np.asarray(a, dtype=float).ravel()
+    if not np.isfinite(values).all():
+        raise ValueError("right-hand side entries must be finite")
+    return values
+
+
 class QuantumLinearSolver(LinearSolver):
     """Common steps of the quantum solvers.
 
@@ -45,7 +70,9 @@ class QuantumLinearSolver(LinearSolver):
     4. optionally repeats steps 1 to 3 on the residual (iterative refinement).
 
     Readout of ``|x>`` is ideal (exact amplitudes). The sampling cost of
-    reading out a full solution vector is not modelled.
+    reading out a full solution vector is not modelled here. For readout from
+    a finite number of copies, wrap the solver in
+    :class:`qtransient.linsolve.feedback.FeedbackSolver`.
     """
 
     def __init__(self, refine_iters: int = 0, refine_tol: float = 1e-12, max_qubits: int = 5) -> None:
@@ -72,10 +99,21 @@ class QuantumLinearSolver(LinearSolver):
         self._stats = {"calls": []}
 
     # public API --------------------------------------------------------------
-    def prepare(self, A: Any) -> None:
-        self.encoding = encode_spd(A, self.max_qubits)
+    _encode_matrix = staticmethod(encode_spd)
+
+    def _clear_preparation(self) -> None:
+        self.encoding = None
         self._reset_stats()
-        self._prepare_encoding()
+
+    def prepare(self, A: Any) -> None:
+        """Prepare a new system. Failed validation or setup leaves no active system."""
+        self._clear_preparation()
+        self.encoding = self._encode_matrix(A, self.max_qubits)
+        try:
+            self._prepare_encoding()
+        except Exception:
+            self._clear_preparation()
+            raise
 
     def _solve_padded(self, rhs: np.ndarray, matrix: np.ndarray) -> np.ndarray:
         nrm = np.linalg.norm(rhs)
@@ -88,9 +126,7 @@ class QuantumLinearSolver(LinearSolver):
         if self.encoding is None:
             raise RuntimeError("call prepare(A) before solve(b)")
         enc = self.encoding
-        if np.iscomplexobj(b):
-            raise ValueError("expected a real right-hand side")
-        b = np.asarray(b, dtype=float).ravel()
+        b = _real_rhs(b)
         if b.size != enc.n:
             raise ValueError(f"b has {b.size} entries, matrix has {enc.n} rows")
         bp = pad(b, enc.dim)

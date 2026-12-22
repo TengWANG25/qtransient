@@ -43,6 +43,12 @@ class _Converged(Exception):
     pass
 
 
+def _observable(matrix: np.ndarray) -> SparsePauliOp:
+    # A small eigenvalue can make every coefficient of A|b><b|A tiny.
+    # Keep all nonzero terms in both parts of the normalized cost.
+    return SparsePauliOp.from_operator(matrix, atol=0.0, rtol=0.0)
+
+
 def _ry(theta: float) -> np.ndarray:
     c, s = np.cos(theta / 2.0), np.sin(theta / 2.0)
     return np.array([[c, -s], [s, c]])
@@ -126,6 +132,11 @@ class VQLSSolver(QuantumLinearSolver):
         self._stats.update(cost=[], estimated_cost=[], evaluations=[], converged=[])
 
     # ----------------------------------------------------------------- prepare
+    def _clear_preparation(self) -> None:
+        super()._clear_preparation()
+        self.num_params = 0
+        self._theta = self._A = self._cx = self._circuit = self._obs_a2 = None
+
     def _prepare_encoding(self) -> None:
         enc = self.encoding
         q = enc.num_qubits
@@ -137,7 +148,7 @@ class VQLSSolver(QuantumLinearSolver):
         self._cx = _cx_chain_matrix(q)
         if self.estimator is not None:
             self._circuit = self.ansatz_circuit()
-            self._obs_a2 = SparsePauliOp.from_operator(self._A @ self._A)
+            self._obs_a2 = _observable(self._A.T @ self._A)
 
     def ansatz_circuit(self) -> QuantumCircuit:
         """The ansatz as a parameterized Qiskit circuit (same structure as the internal simulator)."""
@@ -157,6 +168,8 @@ class VQLSSolver(QuantumLinearSolver):
 
     def state(self, theta: np.ndarray) -> np.ndarray:
         """Ansatz statevector for parameters ``theta`` (real, little endian)."""
+        if self.encoding is None:
+            raise RuntimeError("call prepare(A) first")
         q = self.encoding.num_qubits
         th = np.asarray(theta, dtype=float).reshape(self.reps + 1, q)
         psi = np.zeros(2**q)
@@ -176,6 +189,8 @@ class VQLSSolver(QuantumLinearSolver):
     # -------------------------------------------------------------------- cost
     def cost(self, theta: np.ndarray, bhat: np.ndarray) -> float:
         """Normalized global cost for a unit right-hand side ``bhat`` (padded, scaled problem)."""
+        if self.encoding is None:
+            raise RuntimeError("call prepare(A) first")
         return self._cost_grad_statevector(np.asarray(theta, float), bhat, grad=False)[0]
 
     def _cost_grad_statevector(self, theta, bhat, grad=True):
@@ -221,7 +236,7 @@ class VQLSSolver(QuantumLinearSolver):
     def _solve_state(self, bhat: np.ndarray) -> np.ndarray:
         if self.estimator is not None:
             ab = self._A @ bhat
-            obs_b = SparsePauliOp.from_operator(np.outer(ab, ab))
+            obs_b = _observable(np.outer(ab, ab))
 
             def evaluate(th):
                 return self._cost_grad_estimator(th, obs_b)

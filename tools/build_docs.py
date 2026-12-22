@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import posixpath
+import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import numpy as np
@@ -29,6 +32,8 @@ from qtransient.probe import voltage_probe
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
+    "docs/api_compatibility.md",
+    "docs/replication.md",
     "benchmarks/hardware.csv",
     "benchmarks/readout_spice.csv",
     "benchmarks/mesh_validation.csv",
@@ -85,6 +90,11 @@ SOURCE_PATTERNS = (
     "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/linsolve/*.py",
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",
     "tools/build_docs.py", "website/README.md",
+    "benchmarks/feedback/*.csv", "benchmarks/feedback/*.png",
+    "benchmarks/statistical_switching/*.csv", "benchmarks/statistical_switching/*.png",
+    "benchmarks/oracle/*.csv", "benchmarks/oracle/*.png",
+    "examples/pscad/*.py", "examples/pscad/*.bat", "examples/pscad/*.csv", "examples/pscad/*.png",
+    "examples/pscad/results/*.csv", "examples/psse/*.py",
 )
 CLOCKS = range(5, 9)
 
@@ -370,6 +380,26 @@ def source_files():
             yield path.relative_to(ROOT).as_posix()
 
 
+def check_links(pages, targets):
+    """Check local file links against this build, ignoring stale output files."""
+    directories = {posixpath.dirname(name) for name in targets}
+    for name, text in pages.items():
+        if name.endswith(".html"):
+            links = re.findall(r'(?:href|src)="([^"]+)"', text)
+        else:
+            if name.endswith(".ipynb"):
+                cells = json.loads(text)["cells"]
+                text = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "markdown")
+            links = re.findall(r"\[[^\]\n]*\]\(([^)]+)\)", text)
+        for link in links:
+            url = urlsplit(link)
+            if url.scheme or url.netloc or not url.path:
+                continue
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(url.path)))
+            if target not in targets and target not in directories:
+                raise ValueError(f"Broken local link in {name}: {link}")
+
+
 def build(out):
     out = out.resolve()
     sources = list(source_files())
@@ -386,11 +416,25 @@ def build(out):
     for name in ASSETS:
         (out / name).write_bytes((ROOT / "website" / name).read_bytes())
     (out / "data.js").write_text(f"const DATA = {data};\n", encoding="utf-8", newline="\n")
-    for name in DOWNLOADS:
-        target = "LICENSE.txt" if name == "LICENSE" else Path(name).name
-        (files / target).write_bytes((ROOT / name).read_bytes())
+    # Keep the source layout so guides and notebooks can follow links such
+    # as ../examples/replicate.py even when the site is opened offline.
+    archive_name = f"qtransient-{qt.__version__}.zip"
+    pages = {"index.html": (out / "index.html").read_text(encoding="utf-8")}
+    targets = {*ASSETS, "data.js", f"files/{archive_name}"}
+    for name in sources:
+        if name.startswith(".") or (name.startswith("website/") and name != "website/README.md"):
+            continue
+        dest = files / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        data = (ROOT / name).read_bytes()
+        dest.write_bytes(data)
+        key = f"files/{name}"
+        targets.add(key)
+        if name.endswith((".md", ".ipynb")):
+            pages[key] = data.decode("utf-8")
+    check_links(pages, targets)
 
-    with ZipFile(files / f"qtransient-{qt.__version__}.zip", "w") as archive:
+    with ZipFile(files / archive_name, "w") as archive:
         for name in sources:
             # Stable timestamps and permissions independent of the host checkout.
             info = ZipInfo(f"qtransient/{name}")
