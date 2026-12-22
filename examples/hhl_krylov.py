@@ -4,6 +4,8 @@ Run from the repository root (needs pypower, and matplotlib for the figure):
 
     python examples/hhl_krylov.py [--out DIR] [--parts networks grids] [--jobs N]
 
+It takes about 20 minutes on two cores.
+
 The shot-budget studies (feedback_*.py) solve A x = b with HHL alone and refine
 until the residual is small. This one shares the work with a classical Krylov
 solver, whose cost is products with A, and counts what each HHL run saves.
@@ -77,9 +79,18 @@ estimate). Trial runs on 7 x 7, 20 x 20 and 45 x 45 grids, which are not in the
 study, halved the products with 1.4e4, 1.1e4 and 1.3e4 copies. The code was
 debugged on IEEE 14 and the two-section line, where HHL did not help.
 
+After the run, a check of what its result on the grids rests on:
+
+* The best setting of the four smaller grids is run with three other injections
+  (one load; five generators and five loads; a smooth profile), and with a step
+  length that is wrong by 10 % or 30 % (standard deviation).
+
 Writes krylov_networks.csv, krylov_sweep.csv (one row per setting),
-krylov_targets.csv, krylov_grids.csv, krylov_check.csv and hhl_krylov.png to
-benchmarks/krylov, or into the folder given with --out.
+krylov_targets.csv, krylov_grids.csv, krylov_check.csv, krylov_robustness.csv
+and, when both parts were run, hhl_krylov.png to benchmarks/krylov, or into the
+folder given with --out. The first design's prices are kept there in
+first_design_networks.csv; the script of commit 3a21309 writes that file under
+the name krylov_systems.csv.
 """
 
 from __future__ import annotations
@@ -89,7 +100,7 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # one thread per worker process
 
 import argparse  # noqa: E402
-import inspect  # noqa: E402
+import csv  # noqa: E402
 import math  # noqa: E402
 import sys  # noqa: E402
 import time  # noqa: E402
@@ -101,7 +112,7 @@ from pathlib import Path  # noqa: E402
 import numpy as np  # noqa: E402
 import scipy.sparse as sp  # noqa: E402
 from numpy.linalg import norm  # noqa: E402
-from scipy.sparse.linalg import eigsh, gmres, splu  # noqa: E402
+from scipy.sparse.linalg import eigsh, splu  # noqa: E402
 
 import qtransient as qt  # noqa: E402
 from qtransient import powerflow as pf  # noqa: E402
@@ -155,14 +166,30 @@ def prepare(A, b: np.ndarray) -> dict:
     return s | {"p_first": float(ideal_hhl(s, b[:, None])[2][0])}
 
 
-def gmres_products(A, b: np.ndarray) -> int:
-    """Products that GMRES without restarts takes to the relative residual TOL."""
-    norms: list[float] = []
-    tol = {"rtol" if "rtol" in inspect.signature(gmres).parameters else "tol": TOL}
-    gmres(A, b, restart=min(b.size, 1500), maxiter=1, callback=norms.append, callback_type="pr_norm", **tol)
-    if norms[-1] > TOL:
-        raise RuntimeError("GMRES did not converge")
-    return len(norms)
+def gmres_products(A, b: np.ndarray, most: int = 1500) -> int:
+    """Products that GMRES without restarts takes to the relative residual TOL (Saad and Schultz, 1986)."""
+    V = np.empty((min(b.size, most) + 1, b.size))  # orthonormal basis, one vector per row
+    V[0] = b / norm(b)
+    rotations: list[tuple[float, float]] = []
+    residual = 1.0
+    for k in range(len(V) - 1):
+        w = A @ V[k]
+        h = np.zeros(k + 1)
+        for _ in range(2):  # Gram-Schmidt, twice
+            d = V[: k + 1] @ w
+            w -= d @ V[: k + 1]
+            h += d
+        column = h.tolist()
+        for i, (c, t) in enumerate(rotations):
+            column[i], column[i + 1] = c * column[i] + t * column[i + 1], c * column[i + 1] - t * column[i]
+        tail = norm(w)
+        length = math.hypot(column[k], tail)
+        rotations.append((column[k] / length, tail / length))
+        residual *= tail / length
+        if residual <= TOL:
+            return k + 1
+        V[k + 1] = w / tail
+    raise RuntimeError("GMRES did not converge")
 
 
 def direct_solve_seconds(A) -> float:
@@ -407,12 +434,144 @@ def by_size(results: list[dict]) -> list[dict]:
     return out
 
 
+def robustness() -> list[dict]:
+    """The best setting of each grid with other injections, and with a step length that is not known exactly."""
+    out = []
+    for name, per_cycle in zip(list(GRIDS)[:4], (2, 4, 8, 16)):
+        base = system(name)
+        n, rng = base["n"], np.random.default_rng(5)
+        one, ten = np.zeros(n), np.zeros(n)
+        one[n // 2] = 1.0
+        ten[rng.choice(n, 10, replace=False)] = np.repeat([1.0, -1.0], 5) * rng.uniform(0.5, 1.5, 10)
+        for injections, b in (("random", base["b"]), ("one load", one), ("five generators and five loads", ten),
+                              ("smooth", np.sin(np.linspace(0.0, 3.0 * np.pi, n)))):
+            s = base | {"b": b, "classical": gmres_products(base["A"], b)}
+            for error in (0.0, 0.1, 0.3):
+                label = f"{injections}, {error}"
+                noise = np.random.default_rng([zlib.crc32(label.encode()), n])
+
+                def solver(s: dict, R: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                    X, length, p = never_fails(s, R)
+                    return X, length * (1.0 + error * noise.standard_normal(length.size)), p
+
+                r = measure(s, label, solver, (0, per_cycle), 1000, NEW_SEEDS, 3)
+                out.append({"system": name.split(",")[0], "injections": injections, "length_error": error,
+                            "products_per_cycle": per_cycle, "copies_per_call": 1000, "gmres_products": s["classical"],
+                            "products": r["products"], "share_of_gmres": r["products"] / s["classical"],
+                            "copies": r["copies"], "converged": r["converged"]})
+    return out
+
+
 def short(rows: list[dict]) -> list[dict]:
     """Rows for a file: six significant digits, and an empty cell for a missing value."""
     def cell(v):
         return "" if v is None else float(f"{v:.6g}") if isinstance(v, (float, np.floating)) else v
 
     return [{k: cell(v) for k, v in r.items()} for r in rows]
+
+
+def read(path: Path) -> list[dict]:
+    def value(text: str):
+        try:
+            return float(text)
+        except ValueError:
+            return text
+
+    with open(path, newline="", encoding="utf-8") as fh:
+        return [{k: value(v) for k, v in row.items()} for row in csv.DictReader(fh)]
+
+
+def figure(out: Path, path: Path, close: bool = True):
+    """(a) break-even times on the networks; (b) copies and (c) classical times as grids grow."""
+    import matplotlib.pyplot as plt
+
+    networks = sorted(read(out / "krylov_networks.csv"), key=lambda r: r["unknowns"])
+    first = {r["system"]: r["break_even_run_s"] for r in read(OUT / "first_design_networks.csv") if r["scaled"] == "False"}
+    grids = read(out / "krylov_grids.csv")
+    half, three = ([r for r in grids if r["target"] == target] for target in (0.5, 0.75))
+    n = [r["unknowns"] for r in half]
+    plt.rcParams.update({
+        "font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9, "axes.titlelocation": "left",
+        "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.spines.top": False, "axes.spines.right": False,
+        "xtick.direction": "out", "ytick.direction": "out",
+    })
+    blue, orange, purple, gray, ink = "#0072B2", "#B34700", "#7a5195", "#6b6b6b", "#222222"
+    small = {"fontsize": 8, "va": "center"}
+    fig = plt.figure(figsize=(7.2, 5.4))
+    a = fig.add_axes([0.155, 0.095, 0.375, 0.80])
+    b = fig.add_axes([0.655, 0.59, 0.315, 0.305])
+    c = fig.add_axes([0.655, 0.095, 0.315, 0.305])
+
+    # (a) how long a run may take, how long it takes, and how long the whole direct solve takes
+    names = {"RLC": "RLC circuit", "line, 2 sections": "2-section line", "line, 8 sections": "8-section line",
+             "grid 8x8": "grid 8 x 8", "grid 16x16": "grid 16 x 16"}
+    dot = {"color": blue, "marker": "o", "s": 22, "zorder": 4, "lw": 0}
+    diamond = {"facecolor": "white", "edgecolor": orange, "marker": "D", "s": 24, "zorder": 3, "lw": 1.2}
+    tick = {"color": ink, "marker": "|", "s": 60, "zorder": 3, "lw": 1.4}
+    for y, r in enumerate(networks):
+        hhl = max(first.get(r["system"]) or 0.0, r["hhl_break_even_run_s"] or 0.0)
+        if hhl:
+            a.plot([hhl, RUN_SECONDS], [y, y], color="#dddddd", lw=0.8, zorder=1)
+            a.scatter([hhl], [y], **dot)
+            a.scatter([r["never_fails_break_even_run_s"]], [y], **diamond)
+        else:
+            a.text(2e-15, y, "no product saved", color=gray, **small)
+        a.scatter([r["direct_solve_s"]], [y], **tick)
+    a.axvline(RUN_SECONDS, ymax=0.865, color=ink, lw=0.9, ls=(0, (4, 2)))
+    a.text(RUN_SECONDS * 0.55, -0.75, "one HHL run: 350 \u00b5s", color=ink, ha="right", **small)
+    for y, style, color, label in ((-2.9, dot, blue, "break-even time of an HHL run"),
+                                   (-2.2, diamond, orange, "the same if no run fails"),
+                                   (-1.5, tick, ink, "whole sparse LU solve")):
+        a.scatter([2.2e-15], [y], **style)
+        a.text(6e-15, y, label, color=color, **small)
+    a.set_xscale("log")
+    a.set_xlim(1e-15, 4e-3)
+    a.set_xticks([1e-15, 1e-12, 1e-9, 1e-6, 1e-3], ["1 fs", "1 ps", "1 ns", "1 \u00b5s", "1 ms"])
+    a.set_ylim(len(networks) - 0.4, -3.4)
+    a.set_yticks(range(len(networks)), [names.get(r["system"], r["system"]) for r in networks])
+    a.tick_params(axis="y", length=0)
+    a.spines["left"].set_visible(False)
+    a.set_xlabel("Time")
+    a.set_title("(a) No network comes near break-even")
+
+    for ax in (b, c):
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(45, 23_000)
+        ax.set_xticks(n, [f"{int(v)}" for v in n])
+        ax.set_xlabel("Unknowns of the grid")
+
+    # (b) copies of |x> as the grid grows
+    for rows, color, marker, label, at in ((half, orange, "D", "half", 2.1e4), (three, purple, "s", "three quarters", 2.2e3)):
+        y = np.array([r["copies"] for r in rows])
+        spread = np.array([[r["copies"] - r["copies_least"], r["copies_most"] - r["copies"]] for r in rows]).T
+        b.errorbar(n, y, yerr=np.maximum(spread, 0.0), color=color, marker=marker, ms=4.5, lw=1.4, elinewidth=1.0)
+        b.text(n[0], at, label, color=color, **small)
+    b.plot(n, n, color=gray, lw=1.0, ls=(0, (4, 2)))
+    b.text(420, 200, "one copy per unknown", color=gray, **small)
+    b.set_ylim(50, 6e4)
+    b.set_ylabel("Copies of |x\u27e9")
+    b.set_title("(b) Copies to cut GMRES's products to")
+
+    # (c) what the classical solvers take
+    c.plot(n, [r["classical_s"] for r in half], color=blue, lw=1.4, marker=".", ms=5)
+    c.plot(n, [r["classical_s"] * r["products"] / r["classical_products"] for r in half], color=orange,
+           ls=(0, (5, 2)), lw=1.4, marker=".", ms=5)
+    c.plot(n, [r["direct_solve_s"] for r in half], color=ink, lw=1.4, marker=".", ms=5)
+    c.text(900, 1.5e-2, "GMRES", color=blue, ha="right", **small)
+    c.text(23_000, 1.5e-5, "hybrid at half the products,\nHHL runs not counted", color=orange, ha="right", **small)
+    c.annotate("", xy=(1300, 2.1e-3), xytext=(3600, 3.6e-5), arrowprops={"arrowstyle": "-", "color": orange, "lw": 0.8})
+    c.text(6000, 3e-3, "sparse LU", color=ink, **small)
+    c.set_ylim(2e-6, 0.6)
+    c.set_yticks([1e-5, 1e-3, 1e-1], ["10 \u00b5s", "1 ms", "100 ms"])
+    c.set_ylabel("Time of one solve")
+    c.set_title("(c) Sparse LU needs the least work")
+    for ax in (a, b, c):
+        ax.minorticks_off()
+    fig.savefig(path, dpi=300, bbox_inches="tight", pad_inches=0.05)
+    if close:
+        plt.close(fig)
+    return fig
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -441,12 +600,15 @@ def main(argv: list[str] | None = None) -> None:
     if "grids" in args.parts:
         rows = by_size([results[c] for c in cases["grids"]])
         write_csv(args.out / "krylov_grids.csv", short(rows))
+        write_csv(args.out / "krylov_robustness.csv", short(robustness()))
         for r in rows:
             print(f"{r['system']:34s} {r['target']:.2f} of GMRES: {r['copies']:9.3g} copies ({r['copies_least']:.2g} to "
                   f"{r['copies_most']:.2g}), break-even {r['break_even_copy_s']:.2g} s per copy, "
                   f"{r['break_even_query_s']:.2g} s per query")
     for part in ("sweep", "targets"):
         write_csv(args.out / f"krylov_{part}.csv", short([row for c in wanted for row in results[c][part]]))
+    if len(args.parts) == 2:
+        figure(args.out, args.out / "hhl_krylov.png")
 
 
 if __name__ == "__main__":

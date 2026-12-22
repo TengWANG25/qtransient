@@ -1,5 +1,6 @@
 """The hybrid of HHL and MINRES in examples/hhl_krylov.py against plain references."""
 
+import inspect
 import runpy
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from numpy.linalg import norm
 from scipy.sparse.linalg import minres
 
 ROOT = Path(__file__).resolve().parents[1]
+RTOL = "rtol" if "rtol" in inspect.signature(minres).parameters else "tol"  # SciPy renamed it in 1.12
 
 
 @pytest.fixture(scope="module")
@@ -43,12 +45,26 @@ def test_the_readout_is_unbiased_for_any_number_of_copies(study):
 
 
 @pytest.mark.parametrize("which", ["grid", "indefinite"])
+def test_the_gmres_count_is_the_smallest_krylov_space_that_holds_a_solution(study, grid, which):
+    s = grid if which == "grid" else indefinite(study)
+    A, b = s["A"].toarray(), s["b"]
+    basis = [b]
+    while True:  # least squares over b, A b, A^2 b, ..., orthonormalized
+        Q = np.linalg.qr(np.array(basis).T)[0]
+        r = b - A @ Q @ np.linalg.lstsq(A @ Q, b, rcond=None)[0]
+        if norm(r) <= 1e-8 * norm(b):
+            break
+        basis = [*Q.T, A @ Q[:, -1]]
+    assert s["classical"] == len(basis)
+
+
+@pytest.mark.parametrize("which", ["grid", "indefinite"])
 def test_minres_steps_give_the_residuals_of_scipy(study, grid, which):
     s = grid if which == "grid" else indefinite(study)
     b = s["b"]
     for k in (1, 2, 5, 9):
         r, used = study["minres_steps"](s["A"], np.column_stack([b, 3 * b]), np.array([k, k + 1]), 1e-14)
-        x = minres(s["A"], b, maxiter=k, **{study["inspect"].signature(minres).parameters.get("rtol") and "rtol" or "tol": 0.0})[0]
+        x = minres(s["A"], b, maxiter=k, **{RTOL: 0.0})[0]
         assert np.allclose(r[:, 0], b - s["A"] @ x, atol=1e-9 * norm(b))
         assert list(used) == [k, k + 1] and norm(r[:, 1]) <= 3 * norm(r[:, 0]) * (1 + 1e-12)
 
@@ -56,14 +72,13 @@ def test_minres_steps_give_the_residuals_of_scipy(study, grid, which):
 def written_out(study, s, solver, before, per_cycle, runs, rng):
     """One hybrid solve with x in hand and every residual computed as b - A x."""
     A, b, goal, limit = s["A"], s["b"], 1e-8 * norm(s["b"]), s["classical"]
-    tol = {"rtol" if "rtol" in study["inspect"].signature(minres).parameters else "tol": 0.0}
     x, products, calls = np.zeros_like(b), 0, 0
 
     def smooth(x, k):
         used = 0
         r = b - A @ x
         for used in range(1, k + 1):
-            better = x + minres(A, r, maxiter=used, **tol)[0]
+            better = x + minres(A, r, maxiter=used, **{RTOL: 0.0})[0]
             if norm(b - A @ better) <= goal:
                 return better, used
         return (better, used) if used else (x, 0)
@@ -122,6 +137,22 @@ def test_calls_without_a_copy_cost_runs_but_no_product(study, grid):
 
     o = study["solve"](grid, broken, 0, 1, 7, 2, np.random.default_rng(0))
     assert not o["converged"].any() and (o["products"] == grid["classical"]).all() and (o["copies"] == 0).all()
+
+
+def test_the_archive_agrees_with_the_code(study):
+    pytest.importorskip("pypower")
+    archive = ROOT / "benchmarks" / "krylov"
+    networks = {r["system"]: r for r in study["read"](archive / "krylov_networks.csv")}
+    chosen = {(r["system"], r["solver"], r["target"]): r for r in study["read"](archive / "krylov_targets.csv")}
+    for name in ("9-bus", "IEEE 14"):
+        s, kept = study["system"](name), networks[name]
+        assert s["classical"] == kept["classical_products"]
+        assert s["direct_s"] == pytest.approx(kept["direct_solve_s"], rel=0.1)  # SciPy's ordering may change
+        r = chosen[name, "never fails", 0.75]
+        again = study["measure"](s, "never fails", study["never_fails"], (int(r["products_before"]),
+                                 int(r["products_per_cycle"])), int(r["runs_per_call"]), 20, 1)
+        assert again["products"] == pytest.approx(r["products"], rel=0.05)
+    assert not any(r["hhl_helps"] == "True" or r["never_fails_helps"] == "True" for r in networks.values())
 
 
 def test_the_package_solver_gives_the_same_state_length_and_success_rate(study):

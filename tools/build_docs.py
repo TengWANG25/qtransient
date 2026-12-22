@@ -91,6 +91,7 @@ SOURCE_PATTERNS = (
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",
     "tools/build_docs.py", "website/README.md",
     "benchmarks/feedback/*.csv", "benchmarks/feedback/*.png",
+    "benchmarks/krylov/*.csv", "benchmarks/krylov/*.png",
     "benchmarks/statistical_switching/*.csv", "benchmarks/statistical_switching/*.png",
     "benchmarks/oracle/*.csv", "benchmarks/oracle/*.png",
     "examples/pscad/*.py", "examples/pscad/*.bat", "examples/pscad/*.csv", "examples/pscad/*.png",
