@@ -65,8 +65,14 @@ Rules, written before any count on a network of the study:
 What was known before the first run. Sizes, condition numbers and the work of sparse LU
 had been computed for the 44 networks, but no flow, amplitude or count.
 
-The trial runs on systems outside the study, and what is expected from them, are added
-before the run.
+Trial runs on ten systems outside the study, the PGLib cases with 118 to 793 buses. The
+known count was 1.8e5 to 1.5e6 queries and left 3 to 66 ps per query. The scaling was 760
+to 6700 and left 0.5 to 17 ns, the limit 119 to 286 and left 14 to 145 ns.
+
+Expected: the known count stays short of 1 us by a factor of 100 or more on every network.
+The scaling stays short on nearly all, and the largest network may come close, because the
+work of LU grows faster than the queries. The limit passes above some thousand buses. With
+the stored row nothing passes.
 
 Writes networks.csv (one row per network), verdicts.csv, fit.csv and one_line_flow.png to
 benchmarks/one_line_flow, or into the folder given with --out.
@@ -111,23 +117,15 @@ BATCH = 64  # lines solved for at once
 
 # ------------------------------------------------------------------- systems
 def network(path: Path) -> dict:
+    """The DC power flow A x = b of hhl_krylov_pglib.py, and L theta = p with its branches. Bus 0 is the reference."""
     A, b, negative = pglib.network(path)
-    return with_lines(pf.load_matpower(path), A, b) | {"negative": negative}
-
-
-def grid(side: int) -> dict:
-    A, b, negative = pglib.grid(side)
-    return with_lines(pf.grid_case(side, side), A, b) | {"negative": negative}
-
-
-def with_lines(case: pf.Case, A: sp.csr_matrix, b: np.ndarray) -> dict:
-    """The DC power flow A x = b of a case with its branches in service. Bus 0 is the reference."""
+    case = pf.load_matpower(path)
     ref, pv, pq = bus_types(case)
     place = np.full(case.n_bus, -1)
     place[np.r_[ref, pv, pq]] = np.arange(b.size + 1)
     live, index = case.branch[case.branch[:, 10] > 0], case._bus_index()
     i, j = (place[[index[int(bus)] for bus in live[:, end]]] for end in (0, 1))
-    return {"A": A, "p": np.r_[-b.sum(), b], "i": i, "j": j, "shift": np.deg2rad(live[:, 9]),
+    return {"A": A, "p": np.r_[-b.sum(), b], "negative": negative, "i": i, "j": j, "shift": np.deg2rad(live[:, 9]),
             "y": 1.0 / (live[:, 3] * np.where(live[:, 8] == 0.0, 1.0, live[:, 8])),
             "ends": [f"{int(a)}-{int(b)}" for a, b in live[:, :2]]}
 
@@ -249,9 +247,9 @@ def any_number(r: dict, error: float = ERROR) -> dict:
             "limit": uses}
 
 
-def one(name: str, origin: str, path: Path | None, side: int = 0, keep: Path | None = None) -> dict:
+def one(name: str, origin: str, path: Path, keep: Path | None = None) -> dict:
     t0 = time.perf_counter()
-    s = network(path) if path else grid(side)
+    s = network(path)
     q = scaled(s)
     r = readouts(s, q)
     c, other = counts(r), any_number(r)
@@ -314,7 +312,7 @@ def main(argv: list[str] | None = None) -> None:
         except ValueError as error:
             print(f"left out: {error}")
             continue
-        jobs.append((path.stem.removeprefix("pglib_opf_"), pglib.source(path), path, 0, args.lines))
+        jobs.append((path.stem.removeprefix("pglib_opf_"), pglib.source(path), path, args.lines))
     done = {}
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
         running = {pool.submit(one, *job): job for job in reversed(jobs)}  # large networks first
@@ -327,8 +325,9 @@ def main(argv: list[str] | None = None) -> None:
     write_csv(args.out / "verdicts.csv", study.short(verdicts(rows)))
     write_csv(args.out / "fit.csv", study.short(fits(rows)))
     for r in verdicts(rows):
-        print(f"{r['question']:31s} {r['count']:8s} at least 1 us per query on {r['at_least_one_cycle']:2d}, a look-up "
-              f"on {r['at_least_one_lookup']:2d} of {r['networks']} networks ({r['least_s']:.2g} to {r['most_s']:.2g} s)")
+        print(f"{r['question']:31s} {r['count']:8s} at least a cycle per query on {r['at_least_one_cycle']:2d}, a "
+              f"look-up on {r['at_least_one_lookup']:2d} of {r['networks']} networks, "
+              f"{r['least_s']:.2g} to {r['most_s']:.2g} s")
     for r in fits(rows):
         print(f"{r['quantity']:16s} {r['points']:9s} {r['count']:2d} points: slope {r['slope']:.2f} "
               f"({r['low']:.2f} to {r['high']:.2f}), {r['least']:.3g} to {r['most']:.3g}")
