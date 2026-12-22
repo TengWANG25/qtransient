@@ -29,12 +29,20 @@ The six development milestones through 0.9 are integrated into `main`. The 1.0 c
 | How conservative is the voltage bound? | Vary damping, time step and horizon across RC, RLC and line models. | Peak error, residual bound, LU preparation time, correction counts and missed targets. |
 | When does scaling save work? | Extend the [paired study](benchmarks/scaling.csv) across damping ratios, clock sizes and line lengths. | Condition number, load waveform error, logical calls and expected post-selection attempts, including regressions. |
 | How much extra work does the [switched bound](docs/switched_accuracy.md) require? | Sweep fault duration, damping and grid spacing. | Voltage error relative to LU and ngspice, bound conservatism, setup time and solve counts. |
+| What does an HHL step add that a few classical iterations do not? | On the systems of the [shot budget guide](docs/feedback.md#networks-the-controllers-had-not-seen), follow each HHL step with a few MINRES products, or use HHL as the preconditioner of a flexible Krylov method. Compare with HHL as a [starting guess for conjugate gradients](https://arxiv.org/abs/2602.09696). | HHL runs against products with the matrix, with the classical method alone as the end point at zero HHL runs. |
+| Does `PredictiveShots` hold on other matrices? | Run the [same protocol](examples/feedback_unseen.py) on Newton-Raphson Jacobians and on cases above 299 unknowns. | Cost over the best fixed budget, solves that miss the step limit and classical products per solve. |
+| How long does one HHL run take? | Compile the refinement circuits for a named backend and read their schedules. | Duration, depth and two-qubit gates per system, and the budgets that `TimeModel` then gives. |
+| Can the solution be read out with fewer HHL runs? | Replace sampling from copies with [tomography that uses the state-preparation unitary](https://arxiv.org/abs/2207.08800). | HHL calls for the same residual, including the deeper circuits it needs. |
 
 ## Longer-term directions
 
 **Converters and line models.** Add dead time and a feedback controller to the buck example. Compare steady-state ripple and transient peaks with independent waveforms. Investigate a travelling-wave line using propagation delay and reflection tests.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
+
+**Quantum solvers and oracles.** Add linear solvers beyond HHL and VQLS, and evaluate the VQLS cost with Hadamard-test circuits. Build the reversible EMT oracle that the [resource estimate](docs/statistical_switching.md) counts, reduce its arithmetic and extend it to nonlinear networks.
+
+**Phasor-domain dynamics.** Add machines, exciters and governors for electromechanical transients next to the EMT engine.
 
 **Power flow.** Vary the retained variables and their locations in the Schur complement. Compare sparse fill, residuals, clock resolution and state preparation on irregular networks. Keep the acceptance test in the original power equations.
 

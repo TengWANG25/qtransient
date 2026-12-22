@@ -62,7 +62,7 @@ change results within a major version.
 The import `qt.inverter` remains available. Its contents and the switching,
 probe, measurement, noise, hardware and validation modules remain
 experimental. So do the additions after 1.0.0rc2: `FeedbackSolver`, the
-shot controllers, `TimeModel`, `refine` and `tomography`
+shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](feedback.md)), the `statistical`, `qae` and `resources` modules
 ([guide](statistical_switching.md)), `powerflow.write_psse_raw`
 ([guide](psse.md)) and `simulate(..., start="pscad")` ([guide](pscad.md)). Pin an exact version for experiments that depend on those

@@ -276,6 +276,7 @@ The shot-budget, statistical switching, oracle and PSCAD studies run the same wa
 python examples/feedback_refinement.py --out benchmark-run/feedback
 python examples/feedback_time.py --out benchmark-run/feedback
 python examples/feedback_deadline.py --out benchmark-run/feedback
+python examples/feedback_unseen.py --out benchmark-run/feedback
 python examples/statistical_switching.py --out benchmark-run/statistical_switching
 python examples/qae_oracle_cost.py --out benchmark-run/oracle
 python examples/pscad/compare_with_pscad.py --quantum --out benchmark-run/pscad

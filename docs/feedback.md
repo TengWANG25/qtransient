@@ -15,6 +15,7 @@ different question: one voltage from a one-bit interference test.
 python examples/feedback_refinement.py --out benchmark-run/feedback   # about two minutes
 python examples/feedback_time.py --out benchmark-run/feedback         # about a minute
 python examples/feedback_deadline.py --out benchmark-run/feedback     # a few minutes
+python examples/feedback_unseen.py --out benchmark-run/feedback       # about half an hour on two cores
 ```
 
 Without `--out`, the scripts write to [benchmarks/feedback](../benchmarks/feedback),
@@ -369,7 +370,7 @@ The whole 20 ms line energization, 1000 solves, 5 seeded runs each, from
 
 ![Runs against the budget per step, HHL's success rate against the residual, the step limit, and six cases against the best fixed budget](../benchmarks/feedback/feedback_deadline.png)
 
-`DeadlineShots` came within 1.18 times the best fixed budget in all six cases,
+On these two systems `DeadlineShots` came within 1.18 times the best fixed budget in all six cases,
 against 4.5 times for integral control on IEEE 118, and every solve converged
 (its largest error in the 20 ms runs was 6.1e-07 V against sparse LU). Its cost
 follows the limit it is given: from 1000 to 10000 steps it stayed between 0.96
@@ -377,16 +378,153 @@ and 1.04 times the best fixed budget that fits each limit. Above 3000 steps the
 runs no longer fall: the 2.2e5 budget, which needs 4919 steps on average, cost
 1.06e9 runs, about the same as 4.6e5 in 2248 steps.
 
+## Networks the controllers had not seen
+
+The controllers above were tuned and tested on the same two systems.
+[feedback_unseen.py](../examples/feedback_unseen.py) keeps their settings and
+changes only the network. Its rules were
+[committed before the first run](https://github.com/TengWANG25/qtransient/commit/0596580):
+
+- six systems in a first set, and five in a reserve set that is used only if a
+  controller has to change;
+- HHL's clock register is the smallest with 2^m − 1 ≥ κ, at least 5 qubits;
+- the reference is the cheapest fixed budget in a sweep of 5 budgets per decade
+  whose solves all converge within 3000 steps, measured again with new seeds;
+- a controller passes if all its solves converge and its mean cost is at most
+  1.25 times the reference on every system, both in HHL runs and in time.
+
+**First set: `DeadlineShots` missed on two of the six systems.** It cost 1.31
+times the reference on IEEE 300 and 1.99 times on the 8 x 8 grid (1.29 and 2.04 in
+time), and at most 1.09 times on the other four. It assumes that a smaller
+budget per step never costs more per unit of progress, so with steps free it
+used 2307 to 2472 of the 3000 steps on average on the five networks of this set.
+On the 8 x 8 grid the best fixed budget takes 56 steps, and one that takes 762
+steps costs 2.15 times as much (panel a of the figure).
+
+**`PredictiveShots`** is a model predictive controller
+([Rawlings, Mayne and Diehl, 2017](https://sites.engineering.ucsb.edu/~jbraw/mpc/)):
+it simulates the solve at several budgets and applies the cheapest one.
+
+1. `DeadlineShots`, with a limit of 200 steps, runs until the relative residual
+   is 0.3.
+2. Five products of MINRES
+   ([Paige and Saunders, 1975](https://doi.org/10.1137/0712047)) improve that
+   solution to x. This x solves a nearby system exactly, Ay = Ax, so it is a
+   manufactured solution
+   ([Roache, 2002](https://doi.org/10.1115/1.1436090)). When x is known, so is
+   HHL's output at every step: the state is the error (x − y) / ‖x − y‖, and the
+   success rate is (g ‖x − y‖ / ‖A(x − y)‖)², where g is HHL's rotation constant
+   times the spectral radius of A (`HHLSolver.inverse_gain`).
+   `qt.simulate_refinement` runs the refinement loop this way, with sampled
+   readout and without a quantum solver.
+3. The controller simulates the solve at the present budget and at doublings and
+   halvings of it until the cost exceeds 1.5 times the lowest. Each budget is
+   repeated until its standard error is 5 % (at most 64 times), and budgets that
+   need more than 80 % of the steps left are excluded. The largest budget within
+   one standard error of the cheapest is chosen, the one-standard-error rule of
+   model selection
+   ([Hastie, Tibshirani and Friedman, 2009, section 7.10](https://hastie.su.domains/ElemStatLearn/)).
+4. If the chosen budget is below the one in use, the solve starts again from
+   x = 0, as the simulated ones did. The steps already made stay in the count.
+5. The budget then stays fixed unless the measured runs per unit of progress
+   show that the solve would miss the step limit. In a time-domain run the choice
+   is repeated after 8, 16, 32, ... solves by simulating the last 8.
+
+```python
+ctl = qt.PredictiveShots(first=348, solver=hhl, unit="runs", step_cost=tm.step_cost)   # hhl: prepared for A
+out = qt.refine(A, b, state, ctl, tol=1e-8, max_steps=3000)
+ctl.plan.budget, ctl.plan.steps, ctl.products
+```
+
+It was developed on the first set and the two tuned systems, so those eight do
+not test it. Its code and settings were
+[committed](https://github.com/TengWANG25/qtransient/commit/32a6ca7), under the
+name `RehearsedShots`, before the reserve set was run for the first time.
+
+**Reserve set: `PredictiveShots` passed on all five systems**, at 1.00 to 1.13
+times the reference in the ten comparisons of single solves and 1.02 to 1.03
+times in the two for the whole run of the 8-section line. `DeadlineShots` missed
+on the 16 x 16 grid, at 4.40 and 4.56 times.
+
+One solve from x = 0 to a residual of 1e-8: cost over the reference in HHL runs
+with steps free / in time at 2 s per step. Bold is above 1.25. 50 seeds, or 20
+for IEEE 118, IEEE 300 and the 16 x 16 grid. From
+[unseen_summary.csv](../benchmarks/feedback/unseen_summary.csv) and
+[unseen_systems.csv](../benchmarks/feedback/unseen_systems.csv).
+
+| System | Unknowns | κ | Best fixed budget, steps free: runs per step (steps) | `IntegralShots` | `DeadlineShots` | `PredictiveShots` |
+| --- | --- | --- | --- | --- | --- | --- |
+| *First set* | | | | | | |
+| IEEE 14 | 13 | 119 | 398 (767) | **5.15** / **1.37** | 1.09 / 1.06 | 1.12 / 1.00 |
+| IEEE 30 | 29 | 493 | 4.0e4 (355) | **3.15** / **2.84** | 1.07 / 1.03 | 1.05 / 1.07 |
+| IEEE 57 | 56 | 799 | 1.6e5 (497) | **4.16** / **4.09** | 0.90 / 0.98 | 1.08 / 1.11 |
+| IEEE 300 | 299 | 1.1e5 | 4.0e9 (324) | **2.18** / **2.35** | **1.31** / **1.29** | 1.03 / 0.98 |
+| Grid 8 x 8 | 63 | 595 | 2.5e7 (56) | 1.08 / 1.09 | **1.99** / **2.04** | 1.01 / 1.01 |
+| Series RLC circuit | 2 | 19.9 | 1000 (9) | 1.03 / 1.07 | 1.08 / 1.06 | 1.20 / 0.97 |
+| *Tuned systems* | | | | | | |
+| 2-section line | 4 | 6.8 | 40 (38) | **1.40** / 1.00 | 1.04 / 1.03 | 0.99 / 1.03 |
+| IEEE 118 | 117 | 2896 | 4.0e5 (2577) | **4.62** / **4.60** | 1.03 / 1.03 | 1.14 / 1.12 |
+| *Reserve set* | | | | | | |
+| 9-bus | 8 | 59.1 | 1585 (195) | **1.52** / 1.08 | 1.14 / 1.03 | 1.00 / 1.07 |
+| 24-bus RTS | 23 | 184 | 2.5e4 (462) | **1.39** / **1.36** | 0.89 / 0.96 | 1.02 / 1.06 |
+| 39-bus | 38 | 1580 | 1.0e6 (508) | **1.83** / **1.80** | 0.95 / 1.06 | 1.08 / 1.09 |
+| Grid 16 x 16 | 255 | 3318 | 1.6e9 (58) | 1.10 / 1.12 | **4.40** / **4.56** | 1.02 / 1.00 |
+| 8-section line | 16 | 6.8 | 25 (527) | **2.51** / 1.05 | 1.08 / 1.07 | 1.13 / 1.04 |
+
+Whole time-domain runs, 5 seeds, from
+[unseen_emt_summary.csv](../benchmarks/feedback/unseen_emt_summary.csv):
+
+| Run | `IntegralShots` | `DeadlineShots` | `PredictiveShots` |
+| --- | --- | --- | --- |
+| Series RLC circuit, 5 ms, 500 solves (first set) | 1.03 / **1.25** | 1.07 / 1.16 | 1.07 / 1.03 |
+| 2-section line, 20 ms, 1000 solves (tuned) | **1.46** / 1.00 | 1.13 / 1.00 | 1.04 / 1.03 |
+| 8-section line, 20 ms, 1000 solves (reserve set) | **2.24** / 1.01 | 1.02 / 1.03 | 1.03 / 1.02 |
+
+![Cost of fixed budgets against the steps they take, and DeadlineShots and PredictiveShots over the best fixed budget on 13 systems](../benchmarks/feedback/feedback_unseen.png)
+
+**Where `PredictiveShots` misses.** On small grids the cost of a fixed budget
+rises and then falls again as the budget shrinks, so there is a second minimum at
+thousands of steps. The controller searches outwards from the present budget and
+stops where the cost is 1.5 times the lowest, so it does not find that minimum.
+Two sets of runs were added after the test to look for this case
+(unseen_summary.csv). With 3000 steps allowed it did no harm: on four grids from
+4 x 4 to 7 x 7 the cost was 1.02 to 1.05 times the reference, because budgets that
+small left some solves unfinished. With 10,000 steps allowed and steps free,
+`PredictiveShots` cost 1.37 times the reference on the 5 x 5 grid. On the 6 x 6 grid
+it cost 1.05 times, against 0.81 for `DeadlineShots` and 0.70 for `SeekingShots`.
+
+**HHL runs are not the whole cost.** Every refinement step also takes products
+with A on the classical computer, and so do the simulations. MINRES alone, without
+a preconditioner, reaches the same residual in 2 to 669 products
+(unseen_systems.csv). On 11 of the 13 systems that is fewer products than the best
+fixed budget takes steps, and `PredictiveShots` adds 646 to 38,625 products per
+solve. On these networks a classical solver alone therefore does less classical
+work than the loop around HHL. The two exceptions are IEEE 300 (324 steps against
+669 products) and the 16 x 16 grid (58 against 88), at 1.3e12 and 9.2e10 HHL runs
+per solve. The controllers answer how to spend HHL runs, not whether to use HHL.
+
+**Related work.** [Harkness et al. (2026)](https://arxiv.org/abs/2609.10250)
+analyse iterative refinement around a quantum linear solver with tomography at a
+fixed precision per step, and test HHL with a fixed number of shots per step.
+[Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696) run HHL once, on
+the small eigenvalues only, to start a conjugate gradient solve.
+
 ## Limitations
 
 - `FeedbackSolver` models only the sampling noise of the readout and the
-  post-selection of HHL. The controllers were tuned and tested on two systems,
-  and `SeekingShots` did not finish IEEE 118 within 3000 steps.
+  post-selection of HHL.
+- The largest system has 299 unknowns. `PredictiveShots`' settings were chosen on
+  eight systems and tested on five others. With steps free, `SeekingShots` left
+  solves unfinished after 3000 steps on 10 of the 13 systems.
 - `TimeModel` has two numbers, a time per step and a time per HHL run. It has
   no queue waits, no compile time that grows with the circuit, and no batching
   of several refinement steps into one job. Its default per-run time is that of
   a typical IBM circuit, not of a compiled HHL circuit.
 - `DeadlineShots`' update rule and its default of no copies floor were picked
-  in tuning runs on the same two systems. Its cost follows the step limit it is
-  given, and with steps free and a loose limit it takes many steps (about 8900
-  on IEEE 118 with a 10000-step limit).
+  in tuning runs on the line and IEEE 118. Its cost follows the step limit it is
+  given: with steps free and a loose limit it takes many steps (about 8900 on
+  IEEE 118 with a 10000-step limit), and on the 16 x 16 grid it cost 4.4 times the
+  best fixed budget.
+- `PredictiveShots` needs HHL's rotation constant and a matrix that the classical
+  computer can multiply by. Its simulations leave out the error of the finite
+  clock register.
