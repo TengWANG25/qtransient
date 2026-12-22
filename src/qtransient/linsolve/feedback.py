@@ -52,6 +52,10 @@ Controllers:
   step limit, for problems where a smaller budget is no dearer per unit of
   progress, only slower (IEEE 118: HHL's success rate rises as small budgets
   leave the residual in soft directions).
+* :class:`PredictiveShots`: model predictive control. Once the solve has its
+  first digits, it simulates the loop classically on a nearby system whose
+  solution is known, at doubled and halved budgets, and spends the cheapest
+  (:func:`simulate_refinement`).
 * :class:`KalmanShots`: a Kalman filter estimates ``theta2`` (and optionally
   ``theta1``) from the measured contractions, and ``N`` is set to the minimum of
   the estimated cost (certainty equivalence), in the manner of a self-tuning
@@ -73,7 +77,7 @@ import numpy as np
 
 from ._encoding import pad
 from .base import LinearSolver, QuantumLinearSolver
-from .readout import tomography
+from .readout import tomography, tomography_rows
 
 #: contraction per step that minimizes copies when the solver itself is exact
 RHO_TARGET = math.exp(-0.5)
@@ -165,7 +169,18 @@ class ShotController(ABC):
     def begin(self, rel_residual: float, tol: float, max_steps: int) -> None:
         """Called by :func:`refine` before each solve with the starting relative
         residual, the tolerance and the step limit. Only :class:`DeadlineShots`
-        uses it."""
+        and :class:`PredictiveShots` use it."""
+
+    def observe(self, A: np.ndarray, b: np.ndarray, x: np.ndarray, rel_residual: float,
+                rng: np.random.Generator) -> bool:
+        """Called by :func:`refine` before each step with the system, the answer so
+        far and its relative residual. Returning True starts the solve over from
+        its starting point. Only :class:`PredictiveShots` uses it."""
+        return False
+
+    def finish(self, x0: np.ndarray, x: np.ndarray) -> None:
+        """Called by :func:`refine` after a solve that converged, with its starting
+        point and its answer. Only :class:`PredictiveShots` uses it."""
 
     def describe(self) -> dict:
         return {"controller": self.name, "unit": self.unit}
@@ -326,7 +341,7 @@ class DeadlineShots(ShotController):
     often, a smaller budget per step is no dearer per unit of progress: on
     IEEE 118 the HHL runs per unit of ``ln ||r||`` reduction keep falling as
     the budget shrinks, down to budgets that no longer finish within the step
-    limit (README). The cheapest plan there uses the steps it is allowed. This
+    limit (docs/feedback.md). The cheapest plan there uses the steps it is allowed. This
     controller aims each step at the progress the rest of the solve needs,
 
         ``L* = (1 + margin) ln(||r|| / (tol ||b||)) / steps_left``,
@@ -336,7 +351,12 @@ class DeadlineShots(ShotController):
     a floor on the copies per step; with ``unit="runs"`` it becomes
     ``min_copies / p`` runs, where ``p`` is learned from the copies the steps
     get (exponential averages of copies and runs, weight ``p_weight``). On the
-    line and IEEE 118 the floor did not help (README), so it is off unless set.
+    line and IEEE 118 the floor did not help (docs/feedback.md), so it is off
+    unless set.
+
+    A smaller budget is not cheaper on every network: this rule cost 1.3 times
+    the best fixed budget on IEEE 300 and 2 to 4.6 times on two square grids
+    (docs/feedback.md). :class:`PredictiveShots` compares budgets first.
 
     The budget follows ``L*`` by integral action on ``ln N``: the change per
     step is ``gain (L* - L) / max(L*, L)``, at most a factor ``max_change``,
@@ -396,6 +416,15 @@ class DeadlineShots(ShotController):
     def next_budget(self) -> int:
         return self._clip(max(math.exp(self.log_n), self.floor()))
 
+    def _progress_needed(self, ratio: float) -> float:
+        """Books a step that contracted the residual by ``ratio``; returns the
+        progress per step that the rest of the solve needs, margin included."""
+        if self._res is None:
+            return 0.0
+        self._res *= ratio
+        self._left -= 1
+        return (1.0 + self.margin) * math.log(max(self._res / self._tol, 1.0)) / max(self._left, 1)
+
     def update(self, budget: int, ratio: float, *, copies: int | None = None, runs: float | None = None) -> None:
         ratio = min(max(float(ratio), 1e-300), 1.0)
         L = -math.log(ratio)
@@ -403,12 +432,7 @@ class DeadlineShots(ShotController):
             w, c, r = self.p_weight, float(copies or 0), float(runs)
             self._copies_avg = c if self._copies_avg is None else (1.0 - w) * self._copies_avg + w * c
             self._runs_avg = r if self._runs_avg is None else (1.0 - w) * self._runs_avg + w * r
-        need = 0.0
-        if self._res is not None:
-            self._res *= ratio
-            self._left -= 1
-            need = (1.0 + self.margin) * math.log(max(self._res / self._tol, 1.0)) / max(self._left, 1)
-        target = max(need, 0.5 * self.step_cost / float(budget))
+        target = max(self._progress_needed(ratio), 0.5 * self.step_cost / float(budget))
         lim = math.log(self.max_change)
         step = -lim if target <= 0.0 else self.gain * (target - L) / max(target, L)
         lo, hi = math.log(self.copies_min), math.log(self.copies_max)
@@ -422,6 +446,296 @@ class DeadlineShots(ShotController):
             out["success_rate"] = self.success_rate
         if self.target is not None:
             out["target"] = self.target
+        return out
+
+
+def simulate_refinement(
+    A: np.ndarray,
+    x: np.ndarray,
+    budget: int,
+    gain: float | None = None,
+    *,
+    x0: np.ndarray | None = None,
+    unit: str = "runs",
+    tol: float = 1e-8,
+    max_steps: int = 1000,
+    repeats: int = 4,
+    rng=None,
+) -> np.ndarray:
+    """Steps that :func:`refine` takes at a fixed ``budget`` on ``A y = A x``, simulated without a solver.
+
+    The solution ``x`` is known (a manufactured solution), so at every step the
+    exact correction is known too: the quantum solver's output state is
+    ``(x - y) / ||x - y||``, and its success probability is
+    ``(gain ||x - y|| / ||A (x - y)||)^2``, where ``gain`` is
+    :attr:`HHLSolver.inverse_gain` (None: every run succeeds). The readout is
+    sampled as in :func:`tomography`. A step costs one product with ``A`` per
+    repeat and no quantum runs. The error of the finite clock register is left
+    out.
+
+    Starts from ``y = x0`` (default 0) and returns the steps of each repeat, NaN
+    where ``max_steps`` did not reach ``||A (x - y)|| <= tol ||A x||``. ``x`` and
+    ``x0`` may hold several solves, one per row; the result then has one row each.
+    """
+    if unit not in ("copies", "runs"):
+        raise ValueError('unit must be "copies" or "runs"')
+    A, solutions = np.asarray(A, dtype=float), np.atleast_2d(np.asarray(x, dtype=float))
+    starts = np.zeros_like(solutions) if x0 is None else np.atleast_2d(np.asarray(x0, dtype=float))
+    repeats, rng = int(repeats), np.random.default_rng(rng)
+    goal = np.repeat(tol * np.linalg.norm(solutions @ A.T, axis=1), repeats)
+    if not np.all(goal > 0.0):
+        raise ValueError("A x must be nonzero")
+    err = np.repeat(solutions - starts, repeats, axis=0)  # x - y, one row per repeat
+    res = err @ A.T
+    size = np.linalg.norm(res, axis=1)
+    steps = np.where(size <= goal, 0.0, np.nan)
+    row = np.flatnonzero(size > goal)  # the repeats still going
+    err, res, size = err[row], res[row], size[row]
+    for k in range(1, int(max_steps) + 1):
+        if row.size == 0:
+            break
+        length = np.linalg.norm(err, axis=1)
+        copies = np.full(row.size, int(budget))
+        if unit == "runs" and gain is not None:
+            copies = rng.binomial(int(budget), np.minimum((gain * length / size) ** 2, 1.0))
+        read = copies >= 2
+        if read.any():
+            u = np.zeros_like(err)
+            u[read] = tomography_rows(err[read] / length[read, None], copies[read], rng)
+            au = u @ A.T
+            den = np.einsum("ij,ij->i", au, au)
+            alpha = np.divide(np.einsum("ij,ij->i", res, au), den, out=np.zeros(row.size), where=den > 0.0)[:, None]
+            err = err - alpha * u
+            res = res - alpha * au
+            size = np.linalg.norm(res, axis=1)
+            going = size > goal[row]
+            steps[row[~going]] = k
+            row, err, res, size = row[going], err[going], res[going], size[going]
+    return steps if np.ndim(x) == 1 else steps.reshape(len(solutions), repeats)
+
+
+def _polish(A: np.ndarray, b: np.ndarray, x: np.ndarray, products: int) -> np.ndarray:
+    """``x`` plus the correction from the Krylov space of ``b - A x`` that leaves the
+    smallest residual (MINRES in exact arithmetic); one product with ``A`` per dimension."""
+    r = b - A @ x
+    v, basis, images = r, [], []
+    for _ in range(min(products, x.size)):
+        before = float(np.linalg.norm(v))
+        for q in basis + basis:  # Gram-Schmidt, twice
+            v = v - float(q @ v) * q
+        after = float(np.linalg.norm(v))
+        if after <= 1e-10 * before or after == 0.0:
+            break
+        basis.append(v / after)
+        images.append(A @ basis[-1])
+        v = images[-1]
+    if not basis:
+        return x
+    return x + np.array(basis).T @ np.linalg.lstsq(np.array(images).T, r, rcond=None)[0]
+
+
+@dataclass(frozen=True)
+class ShotPlan:
+    """What :class:`PredictiveShots` decided: the budget per step, the steps and the
+    progress per step (``-ln rho``) its simulations averaged, and ``tried``, one
+    ``(budget, steps, cost)`` per budget simulated (cost of a solve in the budget
+    unit, step cost included; infinite for a budget too slow for the step limit)."""
+
+    budget: int
+    steps: float
+    pace: float
+    tried: tuple[tuple[int, float, float], ...]
+
+
+class PredictiveShots(DeadlineShots):
+    """Model predictive control: simulates the solve at several budgets and spends the cheapest.
+
+    Which budget is cheapest depends on the network (docs/feedback.md). This
+    controller finds out on a problem with a known solution, where a refinement
+    step needs no quantum solver (:func:`simulate_refinement`):
+
+    1. It runs as :class:`DeadlineShots` with a limit of ``first_steps`` until
+       the relative residual is ``digits``. That solution, after ``polish``
+       classical MINRES products, is the known solution ``x`` of a nearby
+       system, ``A y = A x``.
+    2. It simulates the solve of that system at the present budget and at
+       doublings and halvings of it, as long as the cost stays within 1.5 times
+       the lowest seen, each with enough repeats for a standard error of
+       ``precision`` (at most ``max_repeats``). A budget that needs more than
+       ``1 / (1 + margin)`` of the steps left is out.
+    3. It takes the largest budget whose cost is within one standard error of
+       the cheapest. If that is below the budget in use, the solve starts again
+       from its starting point, as the simulated ones did.
+    4. From there the budget stays put, unless the runs spent per unit of
+       progress, measured over about one unit, say that the solve would miss the
+       step limit.
+
+    The plan is kept for later solves with the same matrix. After 8, 16, 32, ...
+    of them it is made again by simulating the last 8 from the starting points
+    they had. A new matrix gets a new plan.
+
+    ``solver`` is the quantum solver being controlled; its ``inverse_gain`` gives
+    the success rate in the simulations. They take no quantum runs but many
+    products with ``A`` (:attr:`products`), more than a classical solver needs for
+    the whole system at the sizes tested.
+    """
+
+    name = "predictive"
+    #: finished solves that a new plan is based on
+    WINDOW = 8
+
+    def __init__(
+        self,
+        first: int,
+        solver: QuantumLinearSolver,
+        digits: float = 0.3,
+        first_steps: int = 200,
+        polish: int = 5,
+        precision: float = 0.05,
+        max_repeats: int = 64,
+        **kwargs,
+    ) -> None:
+        super().__init__(first, **kwargs)
+        if not 0.0 < digits < 1.0 or not 0.0 < precision < 1.0:
+            raise ValueError("need 0 < digits < 1 and 0 < precision < 1")
+        if first_steps < 1 or polish < 0 or max_repeats < 4:
+            raise ValueError("need first_steps >= 1, polish >= 0 and max_repeats >= 4")
+        self.solver = solver
+        self.digits = float(digits)
+        self.first_steps = int(first_steps)
+        self.polish = int(polish)
+        self.precision = float(precision)
+        self.max_repeats = int(max_repeats)
+        self.plan: ShotPlan | None = None
+        #: products with ``A`` that all simulations took so far
+        self.products = 0
+        self._limit = self._used = 0
+        self._first_residual = 1.0
+        self._new_solve = False
+        self._spent = self._gained = self._keep = 0.0
+        self._forget()
+
+    def _forget(self) -> None:
+        self.plan = None
+        self._matrix: np.ndarray | None = None  # the matrix that the plan is for
+        self._finished: list[tuple[np.ndarray, np.ndarray]] = []
+        self._solves, self._next_plan = 0, self.WINDOW
+
+    def begin(self, rel_residual: float, tol: float, max_steps: int) -> None:
+        self._limit, self._used, self._new_solve = int(max_steps), 0, True
+        self._first_residual = float(rel_residual)
+        super().begin(rel_residual, tol, max_steps if self._matrix is not None else min(max_steps, self.first_steps))
+
+    def observe(self, A: np.ndarray, b: np.ndarray, x: np.ndarray, rel_residual: float,
+                rng: np.random.Generator) -> bool:
+        if self._new_solve and self._matrix is not None:
+            if not (A is self._matrix or np.array_equal(A, self._matrix)):
+                self._forget()
+                self._left = min(self._limit, self.first_steps)
+            elif self._solves >= self._next_plan:
+                self._next_plan *= 2
+                starts, solutions = (np.array(v) for v in zip(*self._finished))
+                self._adopt(self._make_plan(self._inner(A), solutions, starts, rng))
+        self._new_solve = False
+        if self._matrix is not None or rel_residual > self.digits:
+            return False
+        self._matrix = A
+        self._left = self._limit - self._used
+        before, inner = self.next_budget(), self._inner(A)
+        n = len(inner)
+        self._adopt(self._make_plan(inner, _polish(inner, b[:n], x[:n], self.polish), None, rng))
+        if self.plan is None or self._used == 0 or self.plan.budget >= before:
+            return False
+        self._res = self._first_residual
+        return True
+
+    def finish(self, x0: np.ndarray, x: np.ndarray) -> None:
+        if self._matrix is not None:
+            n = len(self._inner(self._matrix))
+            self._finished = (self._finished + [(x0[:n], x[:n])])[-self.WINDOW:]
+            self._solves += 1
+
+    def _inner(self, A: np.ndarray) -> np.ndarray:
+        """``A`` without the padding that the quantum register needs."""
+        enc = getattr(self.solver, "encoding", None)
+        return A if enc is None else A[: enc.n, : enc.n]
+
+    def _adopt(self, plan: ShotPlan | None) -> None:
+        if plan is not None:  # else no budget is fast enough: go on as before
+            self.plan = plan
+            self.log_n = math.log(plan.budget)
+            self._spent, self._gained, self._keep = plan.budget / plan.pace, 1.0, math.exp(-plan.pace)
+
+    def _make_plan(self, A: np.ndarray, x: np.ndarray, x0: np.ndarray | None,
+                   rng: np.random.Generator) -> ShotPlan | None:
+        gain = getattr(self.solver, "inverse_gain", None)
+        each = 4 if x.ndim == 1 else 1  # repeats per round
+        allowed = self._left / (1.0 + self.margin)
+        start, worse = self.next_budget(), 1.5
+        mean: dict[int, float] = {}
+        cost: dict[int, float] = {}
+        error: dict[int, float] = {}
+
+        def lowest() -> float:
+            return min(cost.values(), default=math.inf)
+
+        def affordable(k: int) -> bool:
+            """Simulates ``2^k`` times the present budget; False if it costs too much."""
+            budget = self._clip(start * 2.0**k)
+            per_step = budget + self.step_cost
+            most = min(allowed, worse * lowest() / per_step)  # more steps than this rule the budget out
+            cap, steps = math.ceil(1.5 * most), np.zeros(0)
+            while True:
+                new = simulate_refinement(A, x, budget, gain, x0=x0, unit=self.unit, tol=self._tol, max_steps=cap,
+                                          repeats=each, rng=rng).ravel()
+                self.products += int(np.where(np.isnan(new), cap, new).sum())
+                steps = np.concatenate([steps, new])
+                m, e = float(steps.mean()), float(steps.std(ddof=1) / math.sqrt(steps.size))
+                if not m <= 1.25 * most or e <= self.precision * m or steps.size >= self.max_repeats:
+                    break
+            mean[k] = m
+            cost[k], error[k] = (m * per_step, e * per_step) if m <= allowed else (math.inf, math.inf)
+            return cost[k] <= worse * lowest() < math.inf
+
+        def in_range(k: int) -> bool:
+            return self.copies_min <= start * 2.0**k <= self.copies_max
+
+        k = 0
+        while not affordable(k):  # the present budget is too slow for the step limit
+            k += 1
+            if not in_range(k):
+                return None
+        for way in (-1, 1) if k == 0 else (1,):
+            j = k + way
+            while in_range(j) and affordable(j):
+                j += way
+        best = min(cost, key=cost.get)
+        pick = max(k for k in cost if cost[k] <= cost[best] + error[best])
+        if not mean[pick] > 0.0:  # nothing to do: every start met the tolerance
+            return None
+        starts = np.zeros_like(x) if x0 is None else x0
+        gap = np.linalg.norm(np.atleast_2d(x - starts) @ A.T, axis=1) / np.linalg.norm(np.atleast_2d(x) @ A.T, axis=1)
+        pace = float(np.mean(np.log(np.maximum(gap / self._tol, 1.0)))) / mean[pick]
+        tried = tuple((self._clip(start * 2.0**k), mean[k], cost[k]) for k in sorted(cost))
+        return ShotPlan(self._clip(start * 2.0**pick), mean[pick], pace, tried)
+
+    def update(self, budget: int, ratio: float, *, copies: int | None = None, runs: float | None = None) -> None:
+        self._used += 1
+        if self.plan is None:
+            super().update(budget, ratio, copies=copies, runs=runs)
+            return
+        ratio = min(max(float(ratio), 1e-300), 1.0)
+        self._spent = self._keep * self._spent + float(budget)
+        self._gained = self._keep * self._gained - math.log(ratio)
+        self.target = self._progress_needed(ratio)
+        guard = self.target * self._spent / max(self._gained, 1e-3)
+        self.log_n = math.log(self._clip(max(self.plan.budget, min(guard, self.max_change * float(budget)))))
+
+    def describe(self) -> dict:
+        out = super().describe()
+        out["simulation_products"] = self.products
+        if self.plan is not None:
+            out.update(planned_budget=self.plan.budget, planned_steps=self.plan.steps)
         return out
 
 
@@ -616,6 +930,8 @@ class RefineResult:
     success_probability: np.ndarray
     converged: bool
     runs: np.ndarray | None = None
+    #: steps made before the controller started the solve over (PredictiveShots), else None
+    restarted_after: int | None = None
 
     @property
     def steps(self) -> int:
@@ -677,7 +993,9 @@ def refine(
     into the estimate used for the update. With a copy-based controller each
     step reads out its budget of copies and is charged ``copies / p`` runs; with
     a run-based one it is charged its budget of runs and gets a binomial number
-    of copies. A step with fewer than 2 copies leaves ``x`` unchanged.
+    of copies. A step with fewer than 2 copies leaves ``x`` unchanged. If the
+    controller starts the solve over (:meth:`ShotController.observe`), the steps
+    already made stay in the count.
     """
     A = np.asarray(A, dtype=float)
     b = np.asarray(b, dtype=float).ravel()
@@ -692,8 +1010,14 @@ def refine(
     nr = float(np.linalg.norm(r))
     if hasattr(controller, "begin"):
         controller.begin(nr / nb, tol, max_steps)
+    observe = getattr(controller, "observe", None)
+    start, restarted_after = x, None
     res, cop, ps, rns = [nr / nb], [], [], []
     while nr > tol * nb and len(cop) < max_steps:
+        if observe is not None and observe(A, b, x, nr / nb, rng):
+            x, restarted_after = start, len(cop)
+            r = b - A @ x
+            nr = float(np.linalg.norm(r))
         budget = int(controller.next_budget())
         u, p = state(r / nr)
         if by_runs:
@@ -718,8 +1042,10 @@ def refine(
         cop.append(n)
         ps.append(p)
         rns.append(runs)
+    if nr <= tol * nb and hasattr(controller, "finish"):
+        controller.finish(start, x)
     return RefineResult(x, np.array(res), np.array(cop, dtype=np.int64), np.array(ps), nr <= tol * nb,
-                        np.array(rns))
+                        np.array(rns), restarted_after)
 
 
 # ------------------------------------------------------------ solver for EMT

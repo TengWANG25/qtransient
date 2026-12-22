@@ -133,6 +133,17 @@ class HHLSolver(QuantumLinearSolver):
             raise RuntimeError("call prepare(A) first")
         return self.encoding.num_qubits + self.clock_qubits + 1
 
+    @property
+    def inverse_gain(self) -> float:
+        """``g`` in the success probability ``(g ||A^-1 b||)^2`` of a unit ``b``.
+
+        It is the rotation constant times the spectral radius of ``A``. The
+        formula leaves out the error of the finite clock register.
+        """
+        if self.encoding is None or self._c is None:
+            raise RuntimeError("call prepare(A) first")
+        return float(self._c * self.encoding.scale)
+
     def _reset_stats(self) -> None:
         super()._reset_stats()
         self._stats["success_probability"] = []

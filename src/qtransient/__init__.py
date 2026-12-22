@@ -28,8 +28,8 @@ from . import qae, resources, statistical
 from .qae import qae_cost, qae_error_bound, qae_estimates, qae_probabilities, qae_run
 from .statistical import closing_angle_peaks, exceedance_probability, peak_voltage, two_percent_value
 from .linsolve import (
-    DeadlineShots, FeedbackSolver, FixedShots, IntegralShots, KalmanShots, SeekingShots,
-    TimeModel, refine, tomography,
+    DeadlineShots, FeedbackSolver, FixedShots, IntegralShots, KalmanShots, PredictiveShots,
+    SeekingShots, TimeModel, refine, simulate_refinement, tomography,
 )
 
 __version__ = "1.0.0rc2"
@@ -78,9 +78,11 @@ __all__ = [
     "FixedShots",
     "IntegralShots",
     "KalmanShots",
+    "PredictiveShots",
     "SeekingShots",
     "TimeModel",
     "refine",
+    "simulate_refinement",
     "tomography",
     "__version__",
 ]

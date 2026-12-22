@@ -11,8 +11,8 @@ from .dilation import DilationSolver
 from .schur import SchurSolver
 from .vqls import VQLSSolver
 from .feedback import (
-    DeadlineShots, FeedbackSolver, FixedShots, IntegralShots, KalmanShots, SeekingShots,
-    TimeModel, refine,
+    DeadlineShots, FeedbackSolver, FixedShots, IntegralShots, KalmanShots, PredictiveShots,
+    SeekingShots, TimeModel, refine, simulate_refinement,
 )
 from .readout import tomography
 
@@ -37,4 +37,5 @@ def get_solver(spec="lu", **kwargs) -> LinearSolver:
 __all__ = ["LinearSolver", "QuantumLinearSolver", "LUSolver", "HHLSolver", "VQLSSolver",
            "DiagonalScaling", "SignedHHLSolver", "DilationSolver", "SchurSolver", "get_solver",
            "DeadlineShots", "FeedbackSolver", "FixedShots", "IntegralShots", "KalmanShots",
-           "SeekingShots", "TimeModel", "refine", "tomography"]
+           "PredictiveShots", "SeekingShots", "TimeModel", "refine", "simulate_refinement",
+           "tomography"]
