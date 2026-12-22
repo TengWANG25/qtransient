@@ -320,7 +320,7 @@ def fits(rows: list[dict]) -> list[dict]:
 
 
 def figure(out: Path, path: Path, close: bool = True):
-    """(a) Queries for one line flow; (b) the time each may take on a new network and (c) for new injections."""
+    """(a) Queries for one line flow; the time each may take (b) on a new network and (c) for new injections."""
     import matplotlib.pyplot as plt
 
     rows = study.read(out / "networks.csv")
@@ -333,9 +333,15 @@ def figure(out: Path, path: Path, close: bool = True):
     colors = dict(zip(COUNTS, (orange, blue, gray)))
     small = {"fontsize": 8, "va": "center"}
     fig = plt.figure(figsize=(7.2, 3.3))
-    a = fig.add_axes([0.075, 0.15, 0.255, 0.72])
-    b = fig.add_axes([0.445, 0.15, 0.255, 0.72])
-    c = fig.add_axes([0.735, 0.15, 0.255, 0.72])
+    a = fig.add_axes([0.075, 0.15, 0.265, 0.72])
+    b = fig.add_axes([0.435, 0.15, 0.265, 0.72])
+    c = fig.add_axes([0.725, 0.15, 0.265, 0.72])
+    for ax in (a, b, c):
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(1000, 1.1e5)
+        ax.set_xticks([1e3, 1e4, 1e5], ["1k", "10k", "100k"])
+        ax.set_xlabel("Buses of the network")
 
     def dots(ax, key: str, color: str) -> None:
         for real in (False, True):
@@ -348,25 +354,28 @@ def figure(out: Path, path: Path, close: bool = True):
         dots(b, f"{key}_query_s", color)
         dots(c, f"{key}_query_again_s", color)
     dots(a, "sparse_lu_in_products", ink)
-    a.set_ylim(1, 1e9)
+    a.set_ylim(1, 2e9)
     a.set_yticks([1, 1e3, 1e6, 1e9], ["1", "1k", "1M", "1B"])
-    a.set_ylabel("Queries (LU: products with the matrix)")
-    a.set_title("(a) Work for one line flow")
-    lines = sorted((r["buses"], r["lookup_s"]) for r in rows)
-    for ax, title in ((b, "(b) New network"), (c, "(c) Same line, new injections")):
+    a.set_ylabel("Queries, or products for sparse LU")
+    a.set_title("(a) One line flow to 1 %")
+    for y, text, color in ((3.5e7, "known method", orange), (1.1e5, "best scaling known", blue),
+                           (1.6e3, "one query per use", gray), (32, "sparse LU", ink)):
+        a.text(1080, y, text, color=color, **small)
+    for x, face, text in ((1300, ink, "real grid"), (1.05e4, "white", "synthetic")):
+        a.scatter(x, 8e8, s=14, facecolor=face, edgecolor=ink, linewidth=0.9)
+        a.text(1.25 * x, 8e8, text, color=ink, **small)
+    lookup = sorted((r["buses"], r["lookup_s"]) for r in rows)
+    for ax, title in ((b, "(b) New network, against LU"), (c, "(c) New injections, stored row")):
         ax.axhline(CYCLE_S, color=ink, lw=0.9, zorder=1)
-        ax.plot(*zip(*lines), color=ink, lw=0.9, ls=(0, (4, 2)), zorder=1)
+        ax.plot(*zip(*lookup), color=ink, lw=0.9, ls=(0, (4, 2)), zorder=1)
         ax.set_ylim(1e-13, 1e-3)
         ax.set_yticks([1e-12, 1e-9, 1e-6, 1e-3], ["1 ps", "1 ns", "1 \u00b5s", "1 ms"])
         ax.set_title(title)
+    c.text(1080, 2.0e-6, "one error-correction cycle", color=ink, **small)
+    c.text(1080, 2.6e-5, "one look-up", color=ink, **small)
     b.set_ylabel("Time that one query may take")
     c.set_yticklabels([])
     for ax in (a, b, c):
-        ax.set_yscale("log")
-        ax.set_xscale("log")
-        ax.set_xlim(1000, 1.1e5)
-        ax.set_xticks([1e3, 1e4, 1e5], ["1k", "10k", "100k"])
-        ax.set_xlabel("Buses of the network")
         ax.minorticks_off()
     fig.savefig(path, dpi=300, bbox_inches="tight", pad_inches=0.05)
     if close:
