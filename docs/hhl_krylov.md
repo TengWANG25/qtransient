@@ -237,8 +237,8 @@ of the 49 systems, short of the 45 that we had set as the bar.
 - [Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696) let HHL invert
   the small eigenvalues only and start a conjugate gradient solver from the result.
   They treat reading the state out as negligible. With 1 µs cycles they find no gain
-  over conjugate gradients. The counts above put a number on that read-out for a
-  hybrid with repeated calls.
+  over conjugate gradients, and with 1 ns cycles one from about 2^36 unknowns. The counts
+  above put a number on that read-out for a hybrid with repeated calls.
 - [Baglio (2026)](https://arxiv.org/abs/2612.18831) derives a break-even price for
   quantum linear solvers from shots, queries and gates, and concludes against an
   advantage for power flow on grids up to 9241 buses. We have read its abstract only.

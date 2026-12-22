@@ -8,8 +8,8 @@ networks of that study, 1354 to 78,484 buses from
 ([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). The rules
 were [committed before the run](https://github.com/TengWANG25/qtransient/commit/f955a52).
 
-**No. The known method is too slow on all 44 networks, by a factor of 378 or more.**
-In small steps, with ranges over the networks from
+**No. With error-correction cycles of 1 µs the known method is too slow on all 44
+networks, by a factor of 378 or more.** In small steps, with ranges over the networks from
 [networks.csv](../benchmarks/one_line_flow/networks.csv) and
 [verdicts.csv](../benchmarks/one_line_flow/verdicts.csv):
 
@@ -21,16 +21,18 @@ In small steps, with ranges over the networks from
 | How many queries to the network data does the known method take? | 1.4 to 41 million, because every use needs a new quantum solve |
 | How long does sparse LU take? | 38 µs to 27 ms, and it gives all flows |
 | So how fast must a query be? | 9 ps to 2.6 ns |
-| How fast can a query be? | About 1 µs at best, one cycle of quantum error correction ([Miyashita and Shimada, 2026](https://arxiv.org/abs/2602.09696)) |
+| How fast can a query be? | It takes at least one cycle of quantum error correction. [Google Quantum AI (2024)](https://arxiv.org/abs/2408.13687) measured 1.1 µs, and we count 1 µs |
 | Does a larger error help? | No. Even an error of 100 % leaves at most 0.72 µs |
 | Would better constants help? | No. The best scaling known, with every constant set to one, leaves 5 ns to 0.86 µs |
+| What if cycles become 1000 times faster? | At 1 ns, the optimistic case of [Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696), the known method would allow one cycle per query on 6 networks. The look-up in a query needs 11 to 17 cycles, and it allows those on none |
 | Is it ruled out for every algorithm? | No. If every use took a single query, 24 of the networks would leave 1 µs or more |
 | What if the same line is wanted again, for new injections? | Then it is ruled out. The stored PTDF row gives the flow in 2n operations for n buses, and even a single query per use leaves at most 0.47 µs |
 
 ![Queries for one line flow on 44 networks, and the time that one query may take against sparse LU and against a stored PTDF row](../benchmarks/one_line_flow/one_line_flow.png)
 
 Panels (b) and (c) show the time that one query may take if the quantum computer is to
-match the classical one. The dashed line is a look-up among all lines of the network.
+match the classical one. The solid line is a cycle of 1 µs, the dashed one a look-up among
+all lines of the network at that speed.
 
 ## What is counted
 
@@ -127,10 +129,13 @@ from [fit.csv](../benchmarks/one_line_flow/fit.csv):
 
 ## Limitations
 
-- **1 µs is generous.** A query contains a look-up among all lines of the network. The
-  fastest circuits known need log2(m) layers of gates for m lines
-  ([Jaques and Rattew, 2023](https://arxiv.org/abs/2305.10310)), here 11 to 17 cycles. The
-  best scaling leaves that on no network, and one query per use on 7.
+- **One cycle per query is generous.** A query contains a look-up among all lines of the
+  network. The fastest circuits known need log2(m) layers of gates for m lines
+  ([Jaques and Rattew, 2023](https://arxiv.org/abs/2305.10310)), here 11 to 17 cycles. At
+  1 µs per cycle the best scaling leaves that on no network, and one query per use on 7.
+- **The answer depends on the cycle time.** With cycles of 1 ns the best scaling, with every
+  constant set to one, would allow the look-up on 38 networks. A new network would then be
+  an open question.
 - **Other numbers.** A number with an amplitude of 0.71 in the state of the flows takes at
   least 50 uses for 1 %. The known method then leaves at most 17 ns per query. The best
   scaling leaves 1 µs or more on 10 networks, but on none the time of a look-up.

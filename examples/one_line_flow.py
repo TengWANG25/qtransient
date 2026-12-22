@@ -78,11 +78,14 @@ the stored row nothing passes.
 
 After the run. The scaling had been counted with sqrt(ET) times the square root of the norm
 of S, in the trial runs too. That factor is 1.4 on most networks and not in the rules. It
-was corrected and everything was run again. No answer changed. Two checks were added then:
+was corrected and everything was run again. No answer changed. Three checks were added then:
 
 * Low-fill LU does less than one operation per nanosecond, so --parts measure times KLU on
   one core, with its ordering.
 * The known count is repeated with an error of 100 % of the flow.
+* The marks are repeated for cycles of 1 ns. A cycle of 1.1 us has been measured
+  (arXiv:2408.13687), and 1 us is the conservative case of arXiv:2602.09696. Its optimistic
+  case is 1 ns.
 
 Writes networks.csv (one row per network), lu_times.csv, verdicts.csv, fit.csv and
 one_line_flow.png to benchmarks/one_line_flow, or into the folder given with --out.
@@ -119,7 +122,7 @@ import hhl_krylov_pglib as pglib  # noqa: E402
 from feedback_refinement import write_csv  # noqa: E402
 
 ERROR = 0.01  # of the line's own flow
-CYCLE_S = 1e-6  # one cycle of quantum error correction
+CYCLE_S, FAST_CYCLE_S = 1e-6, 1e-9  # one cycle of quantum error correction, today and in an optimistic case
 READOUTS = ("angles", "PTDF row", "flows")
 COUNTS = ("known", "scaling", "limit")
 BATCH = 64  # lines solved for at once
@@ -304,19 +307,22 @@ def measured_lu(path: Path, repeats: int = 5) -> float:
 def verdicts(rows: list[dict], measured: dict[str, float]) -> list[dict]:
     """On how many networks each count leaves at least the time of a cycle or of a look-up per query."""
     out = []
-    for question, time_of in (
-            ("one line, new network", lambda r, key: r[f"{key}_query_s"]),
-            ("same line, new injections", lambda r, key: r[f"{key}_query_again_s"]),
-            ("largest amplitude, new network", lambda r, key: r[f"{key}_query_any_number_s"]),
-            ("one line, new network, error of 100 %", lambda r, key: r[f"{key}_query_any_error_s"]),
-            ("one line, new network, KLU measured", lambda r, key: measured[r["system"]] / r[f"{key}_queries"])):
+    for question, cycle, time_of in (
+            ("one line, new network", CYCLE_S, lambda r, key: r[f"{key}_query_s"]),
+            ("same line, new injections", CYCLE_S, lambda r, key: r[f"{key}_query_again_s"]),
+            ("largest amplitude, new network", CYCLE_S, lambda r, key: r[f"{key}_query_any_number_s"]),
+            ("one line, new network, error of 100 %", CYCLE_S, lambda r, key: r[f"{key}_query_any_error_s"]),
+            ("one line, new network, cycles of 1 ns", FAST_CYCLE_S, lambda r, key: r[f"{key}_query_s"]),
+            ("one line, new network, KLU measured", CYCLE_S,
+             lambda r, key: measured[r["system"]] / r[f"{key}_queries"])):
         if "measured" in question and not measured:
             continue
         for key in COUNTS if "error" not in question else COUNTS[:1]:
             times = [time_of(r, key) for r in rows]
+            lookups = [r["lookup_s"] * cycle / CYCLE_S for r in rows]
             out.append({"question": question, "count": key, "networks": len(rows),
-                        "at_least_one_cycle": sum(t >= CYCLE_S for t in times),
-                        "at_least_one_lookup": sum(t >= r["lookup_s"] for t, r in zip(times, rows)),
+                        "at_least_one_cycle": sum(t >= cycle for t in times),
+                        "at_least_one_lookup": sum(t >= lookup for t, lookup in zip(times, lookups)),
                         "least_s": min(times), "most_s": max(times)})
     return out
 
