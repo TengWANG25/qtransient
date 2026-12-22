@@ -369,7 +369,7 @@ def figure(out: Path, path: Path, close: bool = True):
     a.set_ylabel("Queries, or products for sparse LU")
     a.set_title("(a) One line flow to 1 %")
     for y, text, color in ((1.4e8, "known method", orange), (1.1e5, "best scaling known", blue),
-                           (1.05e3, "one query per use", gray), (42, "sparse LU", ink)):
+                           (1.05e3, "one query per use", gray), (50, "sparse LU", ink)):
         a.text(1080, y, text, color=color, **small)
     for x, face, text in ((1300, ink, "real grid"), (1.05e4, "white", "synthetic")):
         a.scatter(x, 8e8, s=14, facecolor=face, edgecolor=ink, linewidth=0.9)
