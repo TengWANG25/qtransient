@@ -1,3 +1,11 @@
+# 1.0.0rc2 · Release candidate
+
+- Keep the original circuit matrix, right-hand side and solution intact during refinement. Both integrators now check for nonfinite currents at prescribed nodes and use scaled residual norms.
+- Align built-in steps with coincident switching events at floating-point precision. A step at 5 µs on a 1 µs grid now reaches the load before a switch opens after that sample.
+- Resolve a reference for each active network island. Preserve its angle during AC flat starts, ignore generator voltage targets at PQ buses and reject invalid bus types and fractional identifiers. Stop the fast decoupled iteration before accepting a nonpositive voltage magnitude.
+- Stabilize HHL rotation selection at clock-grid boundaries and retain small nonzero Pauli terms in VQLS estimator calculations. Require a single finite real vector for quantum solves.
+- Preserve the source directory structure in the offline guide. Check local links in the homepage, Markdown files and tutorial notebooks during the build.
+
 # 1.0.0rc1 · Release candidate
 
 - Define a [proposed 1.x compatibility policy](docs/api_compatibility.md). Test public call signatures, result fields, voltage conventions, solver extensions and power flow. Run the original 0.3.0 tests against an installed wheel in CI.

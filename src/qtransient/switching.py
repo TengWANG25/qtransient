@@ -19,9 +19,10 @@ from scipy.sparse.linalg import splu
 
 from .accuracy import SwitchedVoltageGain, VoltageReport, VoltageTolerance, _output_index
 from .circuit import Circuit
-from .emt import _compile, _solve_step
+from .emt import _checked_current, _compile, _relative_residual, _solve_step
 from .linsolve import LinearSolver, get_solver
 from .result import SimulationResult
+from .sources import _coincident
 
 __all__ = ["ResistanceEvent", "SwitchEvent", "SwitchedVoltageGain", "simulate_switched",
            "switched_voltage_gain", "synchronous_buck"]
@@ -63,11 +64,6 @@ class SwitchEvent:
             raise ValueError("event time must be finite and nonnegative")
         if not isinstance(self.closed, bool):
             raise TypeError("closed must be a bool")
-
-
-def _coincident(a, b):
-    # Expressions such as .1 + .2 and .3 can describe the same physical edge.
-    return abs(a - b) <= 8 * max(math.ulp(a), math.ulp(b))
 
 
 def _grid_time(t, dt):
@@ -266,7 +262,8 @@ def simulate_switched(
         series = {idx for *_, idx in net.norton}
         passive = [(currents[name], j) for j, name in enumerate(net.br_names) if j not in series]
         start = time.perf_counter()
-        lin.prepare(net.g_uu)
+        # Preserve the original conductances for the independent residual.
+        lin.prepare(net.g_uu.copy())
         prepare_time += time.perf_counter() - start
 
         for k in range(first + 1, last + 1):
@@ -293,8 +290,7 @@ def simulate_switched(
             if accuracy is not None:
                 refinements[k] = extra
             imbalance[k] = np.max(np.abs(residual))
-            norm = np.linalg.norm(b)
-            relative[k] = np.linalg.norm(residual) / norm if norm else (np.inf if imbalance[k] else 0.0)
+            relative[k] = _relative_residual(residual, b)
             v[net.unknown] = x
             volts[k] = v[:-1]
             drop = v[net.br_a] - v[net.br_c]
@@ -307,13 +303,13 @@ def simulate_switched(
             for trace, j in passive:
                 trace[k] = current[j]
             for name, *_, j in net.norton:
-                currents[name][k] -= current[j]
+                currents[name][k] = _checked_current(currents[name][k] - current[j], name, k)
             if net.ideal_v:
                 leaving = -inj
                 np.add.at(leaving, net.br_a, current)
                 np.add.at(leaving, net.br_c, -current)
                 for name, index, _ in net.ideal_v:
-                    currents[name][k] = leaving[index]
+                    currents[name][k] = _checked_current(leaving[index], name, k)
 
         segments.append(dict(start_s=t[first], end_s=t[last], step_s=h, changes_ohm=values,
                              switches_closed=switches,

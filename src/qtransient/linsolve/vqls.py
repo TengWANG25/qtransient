@@ -43,6 +43,12 @@ class _Converged(Exception):
     pass
 
 
+def _observable(matrix: np.ndarray) -> SparsePauliOp:
+    # A small eigenvalue can make every coefficient of A|b><b|A tiny.
+    # Keep all nonzero terms in both parts of the normalized cost.
+    return SparsePauliOp.from_operator(matrix, atol=0.0, rtol=0.0)
+
+
 def _ry(theta: float) -> np.ndarray:
     c, s = np.cos(theta / 2.0), np.sin(theta / 2.0)
     return np.array([[c, -s], [s, c]])
@@ -142,7 +148,7 @@ class VQLSSolver(QuantumLinearSolver):
         self._cx = _cx_chain_matrix(q)
         if self.estimator is not None:
             self._circuit = self.ansatz_circuit()
-            self._obs_a2 = SparsePauliOp.from_operator(self._A @ self._A)
+            self._obs_a2 = _observable(self._A.T @ self._A)
 
     def ansatz_circuit(self) -> QuantumCircuit:
         """The ansatz as a parameterized Qiskit circuit (same structure as the internal simulator)."""
@@ -230,7 +236,7 @@ class VQLSSolver(QuantumLinearSolver):
     def _solve_state(self, bhat: np.ndarray) -> np.ndarray:
         if self.estimator is not None:
             ab = self._A @ bhat
-            obs_b = SparsePauliOp.from_operator(np.outer(ab, ab))
+            obs_b = _observable(np.outer(ab, ab))
 
             def evaluate(th):
                 return self._cost_grad_estimator(th, obs_b)

@@ -24,13 +24,23 @@ def constant(value: float) -> Waveform:
     return f
 
 
+def _coincident(a, b):
+    # Expressions such as .1 + .2 and .3 can describe the same physical edge.
+    return (math.isfinite(a) and math.isfinite(b)
+            and abs(a - b) <= 8 * max(math.ulp(a), math.ulp(b)))
+
+
 def step(amplitude: float, t_on: float = 0.0) -> Waveform:
-    """Step of ``amplitude`` switched on at ``t_on`` (zero before ``t_on``)."""
+    """Step of ``amplitude`` switched on at ``t_on`` (zero before ``t_on``).
+
+    As with coincident switch edges, samples within eight floating-point
+    spacings of the onset count as being at the onset.
+    """
     amplitude = float(amplitude)
     t_on = float(t_on)
 
     def f(t: float) -> float:
-        return amplitude if t >= t_on else 0.0
+        return amplitude if t >= t_on or _coincident(t, t_on) else 0.0
 
     return f
 

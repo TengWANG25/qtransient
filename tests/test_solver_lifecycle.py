@@ -127,3 +127,17 @@ def test_power_flow_rejects_invalid_backend_output(mode):
 def test_fast_decoupled_iteration_limit(limit):
     with pytest.raises(ValueError, match="max_iter"):
         qt.powerflow.ac_power_flow(qt.powerflow.grid_case(2, 2), max_iter=limit)
+
+
+@pytest.mark.parametrize("make", [qt.HHLSolver, qt.SignedHHLSolver, qt.VQLSSolver])
+def test_quantum_solver_requires_one_finite_rhs(make):
+    solver = make()
+    solver.prepare(np.eye(4))
+    for bad in (np.ones((2, 2)), np.ones((1, 4, 1))):
+        with pytest.raises(ValueError, match="vector"):
+            solver.solve(bad)
+    for invalid in (np.nan, np.inf, -np.inf):
+        with pytest.raises(ValueError, match="finite"):
+            solver.solve([1, 0, invalid, 0])
+    for shape in ((4,), (1, 4), (4, 1)):
+        np.testing.assert_array_equal(solver.solve(np.zeros(shape)), np.zeros(4))

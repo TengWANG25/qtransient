@@ -8,7 +8,7 @@ The first question for qtransient is how much linear-solver accuracy a transient
 - [History replay and a finite-horizon voltage bound](docs/accuracy.md) for one unknown node on a fixed network.
 - [EMT benchmark data](benchmarks/emt_accuracy.csv) and [IEEE 118-bus power flow](examples/ieee118_power_flow.py).
 
-## Release candidate · 1.0.0rc1
+## Release candidate · 1.0.0rc2
 
 The six development milestones through 0.9 are integrated into `main`. The 1.0 candidate adds a compatibility contract and a repeatable verification workflow. The final column lists open research and review questions.
 

@@ -7,7 +7,7 @@
 
 qtransient is a Python research package for electromagnetic transients (EMT) and power flow. Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
-**1.0.0rc1 is a release candidate.** The six development milestones through [0.9](https://github.com/TengWANG25/qtransient/pull/6) are now in `main`. This candidate adds a [compatibility guide](docs/api_compatibility.md), a [replication protocol](docs/replication.md) and a [local rehearsal](docs/hardware.md) for a future physical experiment. The official release remains 0.3.0.
+**1.0.0rc2 is a release candidate.** The six development milestones through [0.9](https://github.com/TengWANG25/qtransient/pull/6) are now in `main`. This revision fixes solver error bounds, event timing, AC initialization and quantum solver scaling. It includes a [compatibility guide](docs/api_compatibility.md), a [replication protocol](docs/replication.md) and a [local rehearsal](docs/hardware.md) for a future physical experiment. The official release remains 0.3.0.
 
 | Research question | Start here |
 | --- | --- |

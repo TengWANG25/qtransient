@@ -22,6 +22,7 @@ VQLS and the results can be compared step by step.
 
 from __future__ import annotations
 
+import math
 import time
 import warnings
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
+from scipy.linalg.blas import dnrm2
 
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
@@ -247,6 +249,23 @@ def _time_grid(dt, t_end):
     return dt, n_steps
 
 
+def _checked_current(value, name, step):
+    """Check reconstructed source currents, even at prescribed voltages."""
+    if not math.isfinite(value):
+        raise ArithmeticError(f"nonfinite current for {name!r} at step {step}")
+    return value
+
+
+def _relative_residual(r, b):
+    """Use scaled BLAS norms to avoid squaring extreme currents directly."""
+    nr, nb = dnrm2(r), dnrm2(b)
+    if math.isinf(nr) or math.isinf(nb):
+        # The norm itself can exceed float64 even when all entries are finite.
+        scale = max(np.max(np.abs(r)), np.max(np.abs(b)))
+        nr, nb = dnrm2(r / scale), dnrm2(b / scale)
+    return nr / nb if nb else (np.inf if nr else 0.)
+
+
 def _solve_step(lin, matrix, b, step, accuracy, limit):
     """Apply the same residual check in original units for both integrators."""
     start = time.perf_counter()
@@ -265,7 +284,7 @@ def _solve_step(lin, matrix, b, step, accuracy, limit):
             new_r = matrix @ candidate - b
             # Accept any correction within budget. Otherwise require progress
             # in 2-norm since a correction can rotate the residual.
-            if np.max(np.abs(new_r)) > limit and np.linalg.norm(new_r) >= np.linalg.norm(r):
+            if np.max(np.abs(new_r)) > limit and dnrm2(new_r) >= dnrm2(r):
                 break
             x, r = candidate, new_r
     imbalance = np.max(np.abs(r))
@@ -325,7 +344,8 @@ def simulate(
         gain_time = time.perf_counter() - t0
         refinements = np.zeros(n_steps + 1, dtype=int)
     t0 = time.perf_counter()
-    lin.prepare(net.g_uu)
+    # Preserve the original conductances if a backend scales in place.
+    lin.prepare(net.g_uu.copy())
     prepare_time = time.perf_counter() - t0
 
     n = len(net.nodes)
@@ -368,15 +388,15 @@ def simulate(
         if v_known.size:
             b = b - net.g_uk @ v_known
 
-        if not np.all(np.isfinite(b)) or not np.all(np.isfinite(v_known)):
+        # The reduced RHS omits injections at prescribed voltage nodes.
+        if not (np.isfinite(inj).all() and np.isfinite(b).all() and np.isfinite(v_known).all()):
             raise ArithmeticError(f"nonfinite voltage or current input at step {step}")
         v_u, r, extra, elapsed = _solve_step(lin, net.g_uu, b, step, accuracy, limit)
         solve_time += elapsed
         residual_inf[step] = np.max(np.abs(r))
         if accuracy is not None:
             refinements[step] = extra
-        nb = np.linalg.norm(b)
-        residual[step] = np.linalg.norm(r) / nb if nb else (np.inf if residual_inf[step] else 0.)
+        residual[step] = _relative_residual(r, b)
 
         v_ext[net.unknown] = v_u
         v_ext[net.known] = v_known
@@ -384,19 +404,23 @@ def simulate(
         vb = v_ext[net.br_a] - v_ext[net.br_c]
         conduct = net.conduct(vb)
         ib = conduct + hist
-        hist = np.where(net.is_l, ib + conduct, np.where(net.is_c, -ib - conduct, 0.0))
-        hist[~dynamic] = 0.0
+        if not np.isfinite(ib).all():
+            raise ArithmeticError(f"nonfinite branch current at step {step}")
+        # Only L and C have history. Doubling a large resistor current can
+        # overflow even though its history entry is always zero.
+        np.add(ib, conduct, out=hist, where=dynamic)
+        np.negative(hist, out=hist, where=net.is_c)
 
         volts[step] = v_ext[:n]
         i_br[step] = ib
-        for j, (*_, br) in enumerate(net.norton):
-            i_norton[step, j] = norton_val[j] - ib[br]
+        for j, (name, *_, br) in enumerate(net.norton):
+            i_norton[step, j] = _checked_current(norton_val[j] - ib[br], name, step)
         if net.ideal_v:
             leaving = np.zeros(n + 1)
             np.add.at(leaving, net.br_a, ib)
             np.add.at(leaving, net.br_c, -ib)
-            for j, (_, k, _) in enumerate(net.ideal_v):
-                i_ideal[step, j] = leaving[k] - inj[k]
+            for j, (name, k, _) in enumerate(net.ideal_v):
+                i_ideal[step, j] = _checked_current(leaving[k] - inj[k], name, step)
 
     currents: dict[str, np.ndarray] = {}
     series_branches = {br for *_, br in net.norton}

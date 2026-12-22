@@ -76,19 +76,28 @@ solver configuration, inputs and seeds alongside the results.
   A positive current source injects into its second terminal. Use `v`,
   `vdiff` and `i` for waveforms. `residual` is relative and
   `residual_inf_a` is the largest absolute current imbalance in amperes.
+  The built-in step treats a sample within eight floating-point spacings
+  of its onset as coincident. A switch at that time changes the circuit
+  after the sample. Nonfinite injections and branch currents raise an error.
 - **Solver reuse.** Prepare once per matrix and solve for each right-hand
   side. After a failed `prepare`, built-in solvers require a successful
   preparation before another solve. This prevents reuse of stale factors
   or encodings. A custom EMT solver should accept sparse matrices and
-  return a finite real vector with the same shape as its input.
+  return a finite real vector with the same shape as its input. The EMT
+  integrators retain independent copies for checking residuals. A backend
+  may scale its input matrix in place or reuse an output buffer.
 - **Direct LU.** `LUSolver` uses double precision for dense and sparse
   matrices, including single-precision inputs. A right-hand side can be
   a vector or an array with one column per vector. Complex components are
   preserved in direct LU calls. The EMT equations continue to use real
   signals. See [solver tests](../tests/test_solver_lifecycle.py).
 - **Simulated quantum solves.** `HHLSolver` and `VQLSSolver` require real
-  symmetric positive definite matrices and real right-hand sides. Passing
-  a complex right-hand side raises `ValueError`. Use the separate
+  symmetric positive definite matrices. Supply one finite real vector
+  per solve. Row and column vectors are accepted. Multiple right-hand
+  sides, nonfinite entries and complex data raise `ValueError`.
+  Use a positive integer for the HHL clock width. Analytic simulation
+  allocates arrays proportional to two raised to that width.
+  Use the separate
   [signed solver](signed_hhl.md) for a nonsingular real symmetric matrix
   with both signs of eigenvalue. The wrappers and additional solver names
   leave `"lu"` as the default.

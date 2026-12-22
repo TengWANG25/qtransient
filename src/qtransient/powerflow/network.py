@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
 
 from .case import (
     BR_B,
@@ -38,15 +39,15 @@ from .case import (
 )
 
 
-def _bus_index(case: Case) -> dict[int, int]:
-    return {int(b): i for i, b in enumerate(case.bus[:, BUS_I])}
+def _endpoints(branch, index):
+    f = np.fromiter((index[b] for b in branch[:, F_BUS]), dtype=np.intp, count=len(branch))
+    t = np.fromiter((index[b] for b in branch[:, T_BUS]), dtype=np.intp, count=len(branch))
+    return f, t
 
 
 def _incidence(case: Case):
-    idx = _bus_index(case)
     nb, nl = case.n_bus, case.branch.shape[0]
-    f = np.array([idx[int(b)] for b in case.branch[:, F_BUS]])
-    t = np.array([idx[int(b)] for b in case.branch[:, T_BUS]])
+    f, t = _endpoints(case.branch, case._bus_index())
     rows = np.arange(nl)
     Cf = sp.csr_matrix((np.ones(nl), (rows, f)), shape=(nl, nb))
     Ct = sp.csr_matrix((np.ones(nl), (rows, t)), shape=(nl, nb))
@@ -123,28 +124,50 @@ def make_bdc(case: Case) -> tuple[sp.csr_matrix, np.ndarray]:
 
 def make_sbus(case: Case) -> np.ndarray:
     """Scheduled complex power injections in per unit (in-service generators minus load)."""
-    idx = _bus_index(case)
+    idx = case._bus_index()
     s = -(case.bus[:, PD] + 1j * case.bus[:, QD])
     for g in case.gen:
         if g[GEN_STATUS] > 0:
-            s[idx[int(g[GEN_BUS])]] += g[PG] + 1j * g[QG]
+            s[idx[g[GEN_BUS]]] += g[PG] + 1j * g[QG]
     s[case.bus[:, BUS_TYPE] == NONE] = 0.
     return s / case.base_mva
 
 
-def bus_types(case: Case) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Indices of the reference, PV and PQ buses (MATPOWER ``bustypes`` rules)."""
-    idx = _bus_index(case)
+def _classify_buses(case: Case):
+    """Classify buses and find one angle origin per in-service island."""
+    idx = case._bus_index()
     has_gen = np.zeros(case.n_bus, dtype=bool)
     for g in case.gen:
         if g[GEN_STATUS] > 0:
-            has_gen[idx[int(g[GEN_BUS])]] = True
-    types = case.bus[:, BUS_TYPE].astype(int)
-    ref = np.flatnonzero((types == REF) & has_gen)
-    pv = np.flatnonzero((types == PV) & has_gen)
+            has_gen[idx[g[GEN_BUS]]] = True
+    types = case.bus[:, BUS_TYPE]
+    ref = (types == REF) & has_gen
+    pv = (types == PV) & has_gen
     pq = np.flatnonzero((types == PQ) | ((types != NONE) & ~has_gen))
-    if ref.size == 0:
-        if pv.size == 0:
-            raise ValueError("no reference bus and no PV bus to replace it")
-        ref, pv = pv[:1], pv[1:]
-    return ref, pv, np.setdiff1d(pq, ref)
+
+    active = _in_service(case.bus, case.branch)
+    f, t = _endpoints(case.branch[active], idx)
+    graph = sp.csr_matrix((np.ones(len(f)), (f, t)), shape=(case.n_bus, case.n_bus))
+    count, labels = connected_components(graph, directed=False)
+    # Prefer explicit references. Promote the first online PV bus in each
+    # remaining island, retaining all prescribed angles in multi-slack cases.
+    candidates = np.r_[np.flatnonzero(ref), np.flatnonzero(pv)]
+    if not candidates.size:
+        raise ValueError("no reference bus and no PV bus to replace it")
+    groups, first = np.unique(labels[candidates], return_index=True)
+    origins = np.full(count, -1, dtype=np.intp)
+    chosen = candidates[first]
+    origins[groups] = chosen
+    anchor = origins[labels]
+    missing = np.flatnonzero((types != NONE) & (anchor < 0))
+    if missing.size:
+        bus = int(case.bus[missing[0], BUS_I])
+        raise ValueError(f"island containing bus {bus} has no reference or online PV bus")
+    ref[chosen] = True
+    anchor[types == NONE] = np.flatnonzero(types == NONE)
+    return np.flatnonzero(ref), np.flatnonzero(pv & ~ref), pq, anchor
+
+
+def bus_types(case: Case) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Indices of reference, PV and PQ buses, resolving references per active island."""
+    return _classify_buses(case)[:3]

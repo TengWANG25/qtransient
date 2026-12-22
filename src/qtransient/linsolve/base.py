@@ -38,10 +38,24 @@ def _solve_real(solver, rhs, quantity):
     result = np.asarray(solver.solve(rhs.copy()))
     if result.shape != rhs.shape or result.dtype.kind not in "fiu":
         raise ArithmeticError(f"invalid or nonfinite {quantity}, expected a real vector")
-    result = result.astype(float, copy=False)
+    # A backend may reuse its output buffer on the next refinement solve.
+    result = result.astype(float, copy=True)
     if not np.isfinite(result).all():
         raise ArithmeticError(f"invalid or nonfinite {quantity}")
     return result
+
+
+def _real_rhs(b) -> np.ndarray:
+    """Accept one finite, real vector, including row and column forms."""
+    a = np.asarray(b)
+    if np.iscomplexobj(a):
+        raise ValueError("expected a real right-hand side")
+    if a.ndim > 2 or (a.ndim == 2 and 1 not in a.shape):
+        raise ValueError("expected a single right-hand side vector")
+    values = np.asarray(a, dtype=float).ravel()
+    if not np.isfinite(values).all():
+        raise ValueError("right-hand side entries must be finite")
+    return values
 
 
 class QuantumLinearSolver(LinearSolver):
@@ -110,9 +124,7 @@ class QuantumLinearSolver(LinearSolver):
         if self.encoding is None:
             raise RuntimeError("call prepare(A) before solve(b)")
         enc = self.encoding
-        if np.iscomplexobj(b):
-            raise ValueError("expected a real right-hand side")
-        b = np.asarray(b, dtype=float).ravel()
+        b = _real_rhs(b)
         if b.size != enc.n:
             raise ValueError(f"b has {b.size} entries, matrix has {enc.n} rows")
         bp = pad(b, enc.dim)
