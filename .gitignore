@@ -14,3 +14,9 @@ qpu-runs/
 site-output/
 .ipython/
 .jupyter/
+examples/psse/case*.raw
+examples/psse/psse_*_solution.csv
+examples/psse/psse_comparison.png
+examples/pscad/pscad_cases_*/
+examples/pscad/results/*/
+examples/pscad/*.log

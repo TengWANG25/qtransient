@@ -1,3 +1,11 @@
+# Unreleased
+
+- Read a full solution vector out from a finite number of copies with `tomography` (vector state tomography) and refine it with `FeedbackSolver` until a residual tolerance. `FixedShots`, `IntegralShots`, `KalmanShots`, `SeekingShots` and `DeadlineShots` set the copies or HHL runs of each refinement step, and `TimeModel` adds a cost per step and per run. See the [shot budget guide](docs/feedback.md) and the [archived runs](benchmarks/feedback).
+- Add `simulate(..., start="pscad")`, which forms the sample at t = 0 from two backward Euler half steps, and a [PSCAD/EMTDC 5.0.2 benchmark](docs/pscad.md) that this start reproduces to under 1e-12 V in nine runs. `constant`, `step` and `sine` record their value before t = 0. The voltage accuracy bound still requires the default start.
+- Add statistical switching studies (`closing_angle_peaks`, `two_percent_value`, `exceedance_probability`), ideal canonical amplitude estimation (`qtransient.qae`) and a resource estimate for a reversible EMT oracle (`qtransient.resources`). See [statistical switching](docs/statistical_switching.md).
+- Export a power flow case as a PSS/E RAW revision 33 file with `powerflow.write_psse_raw`, with [scripts to compare with PSS/E](docs/psse.md).
+- State in the README that each in-service island needs a reference or online PV bus, which 1.0.0rc2 already resolves per island.
+
 # 1.0.0rc2 · Release candidate
 
 - Keep the original circuit matrix, right-hand side and solution intact during refinement. Both integrators now check for nonfinite currents at prescribed nodes and use scaled residual norms.
