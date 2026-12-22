@@ -29,6 +29,7 @@ qtransient is a Python research package for electromagnetic transients (EMT) and
 | How many HHL runs does a whole solution vector cost, and how should each refinement step spend them? | [Shot budgets for iterative refinement](docs/feedback.md) and [archived runs](benchmarks/feedback) |
 | Can HHL take over part of a classical solver's work? | [HHL inside a classical solver](docs/hhl_krylov.md) and [archived runs](benchmarks/krylov) |
 | Do larger networks need more copies of the solution state? | [44 PGLib networks](docs/hhl_krylov.md#transmission-networks) from 1354 to 78,484 buses |
+| Does a quantum solver win if only one line flow is wanted? | [Query counts against sparse LU](docs/one_line_flow.md) on the same 44 networks and [archived counts](benchmarks/one_line_flow) |
 | Does the EMT engine reproduce PSCAD/EMTDC? | [Nine PSCAD 5.0.2 comparisons](docs/pscad.md) and `simulate(..., start="pscad")` |
 | What is the 2% switching overvoltage, and what would amplitude estimation need? | [Statistical switching, QAE and a reversible oracle estimate](docs/statistical_switching.md) |
 | Can PSS/E solve the same case? | [RAW export and comparison scripts](docs/psse.md) |
@@ -270,8 +271,8 @@ independent circuit decks and all nine comparisons. Run
 deck and the inverter comparison on three grids. For the two current ramps,
 run `python examples/validate_readout.py --out benchmark-run`.
 
-The shot-budget, HHL and Krylov, statistical switching, oracle and PSCAD studies run the same way. The archived results are in
-[benchmarks/feedback](benchmarks/feedback), [benchmarks/krylov](benchmarks/krylov), [benchmarks/statistical_switching](benchmarks/statistical_switching),
+The shot-budget, HHL and Krylov, one-line-flow, statistical switching, oracle and PSCAD studies run the same way. The archived results are in
+[benchmarks/feedback](benchmarks/feedback), [benchmarks/krylov](benchmarks/krylov), [benchmarks/one_line_flow](benchmarks/one_line_flow), [benchmarks/statistical_switching](benchmarks/statistical_switching),
 [benchmarks/oracle](benchmarks/oracle) and [examples/pscad](examples/pscad).
 
 ```bash
@@ -281,6 +282,7 @@ python examples/feedback_deadline.py --out benchmark-run/feedback
 python examples/feedback_unseen.py --out benchmark-run/feedback
 python examples/hhl_krylov.py --out benchmark-run/krylov
 python examples/hhl_krylov_pglib.py PGLIB_DIR --out benchmark-run/krylov  # needs a copy of PGLib-OPF
+python examples/one_line_flow.py PGLIB_DIR --out benchmark-run/one_line_flow
 python examples/statistical_switching.py --out benchmark-run/statistical_switching
 python examples/qae_oracle_cost.py --out benchmark-run/oracle
 python examples/pscad/compare_with_pscad.py --quantum --out benchmark-run/pscad

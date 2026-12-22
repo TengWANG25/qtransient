@@ -237,8 +237,8 @@ of the 49 systems, short of the 45 that we had set as the bar.
 - [Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696) let HHL invert
   the small eigenvalues only and start a conjugate gradient solver from the result.
   They treat reading the state out as negligible. With 1 µs cycles they find no gain
-  over conjugate gradients. The counts above put a number on that read-out for a
-  hybrid with repeated calls.
+  over conjugate gradients, and with 1 ns cycles one from about 2^36 unknowns. The counts
+  above put a number on that read-out for a hybrid with repeated calls.
 - [Baglio (2026)](https://arxiv.org/abs/2612.18831) derives a break-even price for
   quantum linear solvers from shots, queries and gates, and concludes against an
   advantage for power flow on grids up to 9241 buses. We have read its abstract only.
@@ -261,6 +261,8 @@ a short search.
   fictitious data by their own headers. The largest network built from a real grid has
   13,659 buses.
 - The learned reference has to be prepared once per copy. That is not counted.
+- The whole solution is read out. What a single number takes is counted in
+  [Reading out one line flow](one_line_flow.md).
 - Each solve stands alone. An EMT simulation reuses its LU factors at every step,
   which makes the classical solver cheaper still.
 

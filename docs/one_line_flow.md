@@ -1,0 +1,158 @@
+# Reading out one line flow
+
+A quantum solver loses against sparse LU when the
+[whole solution is read out](hhl_krylov.md). Does it win when only one number is
+wanted? We counted what the flow on one line of a DC power flow takes on the 44
+networks of that study, 1354 to 78,484 buses from
+[PGLib-OPF v23.07](https://github.com/power-grid-lib/pglib-opf)
+([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). The rules
+were [committed before the run](https://github.com/TengWANG25/qtransient/commit/f955a52).
+
+**No. With error-correction cycles of 1 µs the known method is too slow on all 44
+networks, by a factor of 378 or more.** In small steps, with ranges over the networks from
+[networks.csv](../benchmarks/one_line_flow/networks.csv) and
+[verdicts.csv](../benchmarks/one_line_flow/verdicts.csv):
+
+| Question | Answer |
+| --- | --- |
+| What is wanted? | The flow on one line with an error of 1 %. We take the line that is easiest for the quantum computer |
+| Why is one number cheaper than the whole solution? | With T uses of the solution state, the error of [amplitude estimation](https://doi.org/10.1090/conm/305/05215) falls as 1/T, that of sampling as 1/√T |
+| How many uses does it take at least? | 124 to 474, because the flow is an amplitude of only 0.10 to 0.34 in the state |
+| How many queries to the network data does the known method take? | 1.4 to 41 million, because every use needs a new quantum solve |
+| How long does sparse LU take? | 38 µs to 27 ms, and it gives all flows |
+| So how fast must a query be? | 9 ps to 2.6 ns |
+| How fast can a query be? | It takes at least one cycle of quantum error correction. [Google Quantum AI (2024)](https://arxiv.org/abs/2408.13687) measured 1.1 µs, and we count 1 µs |
+| Does a larger error help? | No. Even an error of 100 % leaves at most 0.72 µs |
+| Would better constants help? | No. The best scaling known, with every constant set to one, leaves 5 ns to 0.86 µs |
+| Is it ruled out for every algorithm? | No. If every use took a single query, 24 of the networks would leave 1 µs or more |
+| What if the same line is wanted again, for new injections? | Then every count is too slow. The stored PTDF row gives the flow in 2n operations for n buses, and even a single query per use leaves at most 0.47 µs |
+| What if cycles become 1000 times faster? | At 1 ns, the optimistic case of [Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696), the known method would allow one cycle per query on 6 networks. The look-up in a query needs 11 to 17 cycles, and it allows those on none |
+
+![Queries for one line flow on 44 networks, and the time that one query may take against sparse LU and against a stored PTDF row](../benchmarks/one_line_flow/one_line_flow.png)
+
+Panels (b) and (c) show the time that one query may take if the quantum computer is to
+match the classical one. The solid line is a cycle of 1 µs, the dashed one a look-up among
+all lines of the network at that speed.
+
+## What is counted
+
+The flow on a line is an inner product, f = c · L⁻¹p, of the injections p and a vector c
+that belongs to the line. A quantum computer reads it as the amplitude
+a = f / (length × length) between two states. The solver can work on the injections (the
+state holds the angles), on the line (its PTDF row) or half on each. The last one is the
+state of the flows, whose amplitude on a line is proportional to f √x for the reactance x.
+
+A use is one preparation of the state, and a query is one look at the network data in
+superposition. For an error e of the amplitude:
+
+| Count | Uses | Queries per use |
+| --- | --- | --- |
+| Known method | 2π √(1 − a²) / e by [canonical amplitude estimation](https://doi.org/10.1090/conm/305/05215), right in at least 81 % of the runs | √κ ln(2√2 / e) by the solver of [Dalzell (2024)](https://arxiv.org/abs/2406.12086) |
+| Best scaling known | √(1 − a²) / (2e), the [Heisenberg limit](https://doi.org/10.1103/PhysRevLett.96.010401) of the standard deviation | √ET, the steps of a quantum walk ([Apers and Piddock, 2022](https://arxiv.org/abs/2211.16379)) without constants, logarithms and a factor 1/e |
+| One query per use | The same, for the best of the three states | 1 |
+
+- **κ** is the condition number of the network Laplacian, scaled by its diagonal: 3400 to
+  970,000. The square root is enough because the flows solve a system with the weighted
+  incidence matrix (our derivation, checked in
+  [test_one_line_flow.py](../tests/test_one_line_flow.py)).
+  [Orsucci and Dunjko (2021)](https://arxiv.org/abs/2101.11868) describe such gains for
+  other positive definite systems.
+- **ET** is the escape time of the flow, Σ d θ² / Σ p θ for the weighted degree d of each
+  bus and angles with Σ d θ = 0. Its root is 10 to 248.
+- **In favour of the quantum computer**, the lengths, the state of the line and the
+  loading of the injections cost nothing.
+- **Lines** are all branches in a loop. A line in no loop carries the sum of the
+  injections behind it. The median line takes 13 to 323 times the queries of the easiest
+  one with the known method.
+- **Negative reactances** occur in 15 networks. Buses with a negative diagonal entry are
+  eliminated first, which is exact. Three networks keep 2 to 4 negative eigenvalues, which
+  enter with their absolute values.
+
+## Networks
+
+Thirteen of the 44, from [networks.csv](../benchmarks/one_line_flow/networks.csv). The
+last three columns give the time per query that would match sparse LU.
+
+| Case | Grid | Buses | Sparse LU | Uses | Queries, known method | Known method | Best scaling | One query per use |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1354_pegase | Europe | 1354 | 38 µs | 288 | 2.1 million | 0.018 ns | 8.8 ns | 0.13 µs |
+| 1888_rte | France | 1888 | 48 µs | 463 | 5.4 million | 0.0089 ns | 11 ns | 0.10 µs |
+| 2383wp_k | Poland | 2383 | 110 µs | 179 | 3.4 million | 0.032 ns | 11 ns | 0.61 µs |
+| 3012wp_k | Poland | 3012 | 150 µs | 136 | 2.0 million | 0.074 ns | 18 ns | 1.1 µs |
+| 6468_rte | France | 6468 | 290 µs | 474 | 6.0 million | 0.048 ns | 40 ns | 0.62 µs |
+| 9241_pegase | Europe | 9241 | 600 µs | 427 | 41 million | 0.015 ns | 15 ns | 1.4 µs |
+| 13659_pegase | Europe | 13,659 | 650 µs | 381 | 36 million | 0.018 ns | 16 ns | 1.7 µs |
+| 2000_goc | synthetic | 2000 | 120 µs | 250 | 2.6 million | 0.046 ns | 29 ns | 0.48 µs |
+| 4020_goc | synthetic | 4020 | 1.5 ms | 124 | 1.5 million | 1.0 ns | 420 ns | 12 µs |
+| 10192_epigrids | synthetic | 10,189 | 2.9 ms | 200 | 1.6 million | 1.8 ns | 730 ns | 15 µs |
+| 19402_goc | synthetic | 19,402 | 10 ms | 243 | 3.9 million | 2.6 ns | 850 ns | 42 µs |
+| 30000_goc | synthetic | 30,000 | 4.2 ms | 292 | 14 million | 0.31 ns | 80 ns | 14 µs |
+| 78484_epigrids | synthetic | 78,478 | 27 ms | 331 | 13 million | 2.0 ns | 320 ns | 81 µs |
+
+**Does size help?** A little, on the synthetic networks. For n buses, with 95 % intervals
+from [fit.csv](../benchmarks/one_line_flow/fit.csv):
+
+| Quantity | All networks | Real grids alone |
+| --- | --- | --- |
+| Uses of the state of the flows | n^0.09 (−0.04 to 0.22) | n^0.26 (−0.13 to 0.65) |
+| Queries, known method | n^0.75 (0.50 to 1.00) | n^1.30 (0.74 to 1.85) |
+| Work of sparse LU | n^1.39 (1.16 to 1.63) | n^1.31 (1.08 to 1.55) |
+| Time per query to match LU, known method | n^0.64 (0.22 to 1.06) | n^0.02 (−0.67 to 0.71) |
+
+## Checks
+
+- A separate program, written from the rules with its own file reader and dense algebra,
+  gave the same counts on eight networks to 4 parts in a million.
+- On the easiest line of all 44 networks, the exact outcome distribution of amplitude
+  estimation puts the error below 1.01 % with a probability of 0.81 to 1.
+- The first run had counted √ET 1.4 to 2.9 times too large. It was corrected and repeated,
+  and no answer changed.
+- LU is counted at one operation per nanosecond. KLU, timed on one core with its ordering,
+  took 1.1 to 10 times as long
+  ([lu_times.csv](../benchmarks/one_line_flow/lu_times.csv)). With these times the known
+  method leaves at most 3.2 ns per query. The best scaling leaves 1.0 to 1.2 µs on three
+  networks and less than 1 µs on the others.
+
+## Related work
+
+- [Pareek et al. (2024)](https://arxiv.org/abs/2402.08617) compare the complexity of HHL
+  and conjugate gradients for DC power flow. On PGLib systems they find no speed-up even
+  for a single read-out unless the condition number is reduced. We compute the amplitude of
+  every line flow, take faster quantum methods and compare with sparse LU.
+- [Wang (2013)](https://arxiv.org/abs/1311.1851) gives quantum algorithms for the currents
+  and voltages of large networks. Their time is polynomial in 1/λ for the spectral gap λ
+  of the normalized Laplacian, and he shows that this cannot be avoided in general.
+- [Jaques and Rattew (2023)](https://arxiv.org/abs/2305.10310) argue that hardware which
+  serves quantum look-ups could run a parallel classical algorithm instead. Then the
+  counts can be compared directly. Sparse LU does the work of 1.5 to 29 products with the
+  matrix, and the three read-outs need at least 124 queries.
+
+## Limitations
+
+- **One cycle per query is generous.** A query contains a look-up among all lines of the
+  network. The fastest circuits known need log2(m) layers of gates for m lines
+  ([Jaques and Rattew, 2023](https://arxiv.org/abs/2305.10310)), here 11 to 17 cycles. At
+  1 µs per cycle the best scaling leaves that on no network, and one query per use on 7.
+- **The answer depends on the cycle time.** With cycles of 1 ns the best scaling, with every
+  constant set to one, would allow the look-up on 38 networks. A new network would then be
+  an open question.
+- **Other numbers.** A number with an amplitude of 0.71 in the state of the flows takes at
+  least 50 uses for 1 %. The known method then leaves at most 17 ns per query. The best
+  scaling leaves 1 µs or more on 10 networks, but on none the time of a look-up.
+- **Other algorithms.** The third count holds for the three states above. For the state of
+  the flows it also covers every preconditioner.
+- **Other problems.** All of this is for the DC power flow, where sparse LU is cheap.
+
+## Reproduce the study
+
+```bash
+git clone https://github.com/power-grid-lib/pglib-opf   # the files used here are commit dc6be4b
+python examples/one_line_flow.py pglib-opf --out benchmark-run/one_line_flow   # 5 minutes on four cores
+python -m pip install kvxopt
+python examples/one_line_flow.py pglib-opf --out benchmark-run/one_line_flow --parts measure
+```
+
+Without `--out`, the script writes to
+[benchmarks/one_line_flow](../benchmarks/one_line_flow), where the archived results are.
+They were made with Python 3.10, NumPy 2.2.6, SciPy 1.15.3 and kvxopt 1.3.3.1. Python 3.13
+with NumPy 2.5.3 and SciPy 1.18.1 gave identical files.
