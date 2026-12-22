@@ -201,6 +201,8 @@ def test_one_network_from_file_to_row(line, tmp_path):
         assert h[f"{key}_queries"] <= h[f"{key}_median_queries"]
     assert h["limit_queries"] <= h["scaling_queries"] <= h["known_queries"]
     table = line.verdicts([h, h | {"known_query_s": 2e-6}], {"case5_k": 3e-6 * h["known_queries"]})
-    assert [r["at_least_one_cycle"] for r in table if r["count"] == "known"] == [1, 0, 0, 2]
-    assert [r["at_least_one_lookup"] for r in table if r["count"] == "known"] == [0, 0, 0, 2]
-    assert len(line.verdicts([h], {})) == 9
+    assert [r["at_least_one_cycle"] for r in table if r["count"] == "known"] == [1, 0, 0, 0, 2]
+    assert [r["at_least_one_lookup"] for r in table if r["count"] == "known"] == [0, 0, 0, 0, 2]
+    assert len(line.verdicts([h], {})) == 10
+    gain = h["known_query_any_error_s"] / h["known_query_s"]
+    assert 100.0 < gain < 1000.0  # 100 times fewer uses and a smaller logarithm

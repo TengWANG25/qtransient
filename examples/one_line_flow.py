@@ -76,6 +76,14 @@ The scaling stays short on nearly all, and the largest network may come close, b
 work of LU grows faster than the queries. The limit passes above some thousand buses. With
 the stored row nothing passes.
 
+After the run. The scaling had been counted with sqrt(ET) times the square root of the norm
+of S, which is 1.4 on most networks and not in the rules. It was corrected and everything
+was run again. No answer changed. Two checks were added then:
+
+* Low-fill LU does less than one operation per nanosecond, so --parts measure times KLU on
+  one core, with its ordering.
+* The known count is repeated with an error of 100 % of the flow.
+
 Writes networks.csv (one row per network), lu_times.csv, verdicts.csv, fit.csv and
 one_line_flow.png to benchmarks/one_line_flow, or into the folder given with --out.
 """
@@ -273,6 +281,7 @@ def one(name: str, origin: str, path: Path, keep: Path | None = None) -> dict:
         out |= {f"{key}_queries": c[key].min(), f"{key}_median_queries": np.median(c[key]),
                 f"{key}_query_s": direct / c[key].min(), f"{key}_query_again_s": again / c[key].min(),
                 f"{key}_query_any_number_s": direct / other[key]}
+    out["known_query_any_error_s"] = direct / counts(r, 1.0)["known"].min()  # an error as large as the flow
     return {"head": out, "seconds": time.perf_counter() - t0}
 
 
@@ -299,10 +308,11 @@ def verdicts(rows: list[dict], measured: dict[str, float]) -> list[dict]:
             ("one line, new network", lambda r, key: r[f"{key}_query_s"]),
             ("same line, new injections", lambda r, key: r[f"{key}_query_again_s"]),
             ("largest amplitude, new network", lambda r, key: r[f"{key}_query_any_number_s"]),
+            ("one line, new network, error of 100 %", lambda r, key: r[f"{key}_query_any_error_s"]),
             ("one line, new network, KLU measured", lambda r, key: measured[r["system"]] / r[f"{key}_queries"])):
         if "measured" in question and not measured:
             continue
-        for key in COUNTS:
+        for key in COUNTS if "error" not in question else COUNTS[:1]:
             times = [time_of(r, key) for r in rows]
             out.append({"question": question, "count": key, "networks": len(rows),
                         "at_least_one_cycle": sum(t >= CYCLE_S for t in times),
@@ -419,7 +429,7 @@ def main(argv: list[str] | None = None) -> None:
     write_csv(args.out / "verdicts.csv", study.short(table))
     write_csv(args.out / "fit.csv", study.short(slopes))
     for r in table:
-        print(f"{r['question']:35s} {r['count']:8s} at least a cycle per query on {r['at_least_one_cycle']:2d}, a "
+        print(f"{r['question']:37s} {r['count']:8s} at least a cycle per query on {r['at_least_one_cycle']:2d}, a "
               f"look-up on {r['at_least_one_lookup']:2d} of {r['networks']} networks, "
               f"{r['least_s']:.2g} to {r['most_s']:.2g} s")
     for r in slopes:
