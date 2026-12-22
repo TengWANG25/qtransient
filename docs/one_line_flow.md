@@ -24,9 +24,9 @@ networks, by a factor of 378 or more.** In small steps, with ranges over the net
 | How fast can a query be? | It takes at least one cycle of quantum error correction. [Google Quantum AI (2024)](https://arxiv.org/abs/2408.13687) measured 1.1 µs, and we count 1 µs |
 | Does a larger error help? | No. Even an error of 100 % leaves at most 0.72 µs |
 | Would better constants help? | No. The best scaling known, with every constant set to one, leaves 5 ns to 0.86 µs |
-| What if cycles become 1000 times faster? | At 1 ns, the optimistic case of [Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696), the known method would allow one cycle per query on 6 networks. The look-up in a query needs 11 to 17 cycles, and it allows those on none |
 | Is it ruled out for every algorithm? | No. If every use took a single query, 24 of the networks would leave 1 µs or more |
-| What if the same line is wanted again, for new injections? | Then it is ruled out. The stored PTDF row gives the flow in 2n operations for n buses, and even a single query per use leaves at most 0.47 µs |
+| What if the same line is wanted again, for new injections? | Then every count is too slow. The stored PTDF row gives the flow in 2n operations for n buses, and even a single query per use leaves at most 0.47 µs |
+| What if cycles become 1000 times faster? | At 1 ns, the optimistic case of [Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696), the known method would allow one cycle per query on 6 networks. The look-up in a query needs 11 to 17 cycles, and it allows those on none |
 
 ![Queries for one line flow on 44 networks, and the time that one query may take against sparse LU and against a stored PTDF row](../benchmarks/one_line_flow/one_line_flow.png)
 
