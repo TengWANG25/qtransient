@@ -65,7 +65,10 @@ experimental. So do the additions after 1.0.0rc2: `FeedbackSolver`, the
 shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](feedback.md)), the `statistical`, `qae` and `resources` modules
 ([guide](statistical_switching.md)), `powerflow.write_psse_raw`
-([guide](psse.md)) and `simulate(..., start="pscad")` ([guide](pscad.md)). Pin an exact version for experiments that depend on those
+([guide](psse.md)), `simulate(..., start="pscad")` ([guide](pscad.md)) and
+`simulate(..., control=..., events=...)` with `add_switch`, `add_diode`,
+`SwitchEvent`, `ResistanceEvent` and `qtransient.control`
+([guide](control.md)). Pin an exact version for experiments that depend on those
 interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
@@ -73,6 +76,15 @@ solver configuration, inputs and seeds alongside the results.
 
 ## Migration notes
 
+- **Qiskit is optional.** The package installs with NumPy and SciPy alone.
+  Install the `quantum` extra, for example with
+  `python -m pip install ".[quantum]"` in a source checkout, for scripts that
+  build a circuit, use `mode="circuit"`, count gates, pass an `estimator` to
+  `VQLSSolver`, or import `qtransient.measurement`, `qtransient.noise` or
+  `qtransient.hardware`. Without Qiskit they raise an `ImportError` that says
+  how to install it. The extras for tests, tutorials, noise and devices
+  include it. A benchmark report records `None` as the version of a missing
+  Qiskit.
 - **Circuit conventions.** Times are in seconds. `simulate` returns the
   initial sample and `round(t_end / dt)` steps. Voltage columns follow
   first appearance of non-ground nodes. Passive current flows from `n1`

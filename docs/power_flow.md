@@ -47,6 +47,11 @@ both quantum runs and retains the classical result.
 
 ## Preparing an AC case
 
+Use `pf.load_matpower("case118.m")` for literal MATPOWER version 2 data. The
+parser never executes MATLAB. It rejects indexed writes and repeated
+assignments to the required fields. For scripts that calculate or convert
+values, use `pf.from_ppc` with evaluated data. Case files are not bundled.
+
 Use integer bus identifiers and MATPOWER types 1 (PQ), 2 (PV), 3 (reference)
 and 4 (isolated). A generator at a PQ bus contributes its scheduled power.
 Its voltage target does not override the initial bus magnitude.

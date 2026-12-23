@@ -1,7 +1,12 @@
+from importlib.util import find_spec
+
 import numpy as np
 import pytest
 
 import qtransient as qt
+
+# Qiskit is optional. Mark a test with this if it builds or runs a circuit.
+needs_qiskit = pytest.mark.skipif(find_spec("qiskit") is None, reason="needs the quantum extra")
 
 
 def series_rlc(V=1.0, R=1.0, L=1e-3, C=100e-6):

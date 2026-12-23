@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from scipy.linalg import expm
 
+pytest.importorskip("qiskit", reason="needs the quantum extra")
 from qtransient.measurement import prepare_hhl_readout
 from qtransient.probe import voltage_probe
 

@@ -15,12 +15,14 @@ The six development milestones through 0.9 are integrated into `main`. The 1.0 c
 | Milestone | In this branch | Still to demonstrate |
 | --- | --- | --- |
 | 0.4 | Diagonal scaling, 72 EMT cases, six independent continuous-time checks | Review API and reproduce the [ngspice comparisons](docs/spice.md) on more platforms |
-| 0.5 | Scheduled openings and reclosing, off-grid events, fault clearing and [voltage bounds through switching](docs/switched_accuracy.md) | State-triggered events, arbitrary topologies, and validation on measured data |
-| 0.6 | Synchronous buck, [coupled PWM inverter](docs/inverter.md), delta and floating-wye loads, [ngspice current checks](docs/inverter_spice.md) | Closed-loop control, dead time, semiconductor models and experimental waveforms |
+| 0.5 | Scheduled openings and reclosing, off-grid events, fault clearing and [voltage bounds through switching](docs/switched_accuracy.md) | Arbitrary topologies and validation on measured data |
+| 0.6 | Synchronous buck, [coupled PWM inverter](docs/inverter.md), delta and floating-wye loads, [ngspice current checks](docs/inverter_spice.md) | Semiconductor models and experimental waveforms |
 | 0.7 | [Signed voltage estimates](docs/readout.md), shot intervals, simulated gate and readout noise, V2 sampler and target compilation | Current device data and uncertainty over a trajectory |
 | 0.8 | [Signed HHL](docs/signed_hhl.md), hybrid Newton, sparse elimination and [72 AC/DC runs](docs/large_networks.md) through 16,384 synthetic buses | Alternative partitions, irregular meshes and repeated studies with measured device costs |
 | 0.9 | [Device snapshot simulations](docs/hardware.md), [RC ramp error analysis](docs/readout_spice.md) and [26 PYPOWER comparisons](docs/mesh_validation.md) | Repeated physical runs with measured costs, accuracy over time and external replication |
 | 1.0 | [API and migration tests](docs/api_compatibility.md), [replication protocol](docs/replication.md) and [offline rehearsal](docs/hardware.md#rehearse-a-physical-trial-locally) | Review the contract, collect results from external researchers and compare with authorized physical runs |
+
+Since the candidate, `main` also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible.
 
 ## Next studies
 
@@ -29,15 +31,14 @@ The six development milestones through 0.9 are integrated into `main`. The 1.0 c
 | How conservative is the voltage bound? | Vary damping, time step and horizon across RC, RLC and line models. | Peak error, residual bound, LU preparation time, correction counts and missed targets. |
 | When does scaling save work? | Extend the [paired study](benchmarks/scaling.csv) across damping ratios, clock sizes and line lengths. | Condition number, load waveform error, logical calls and expected post-selection attempts, including regressions. |
 | How much extra work does the [switched bound](docs/switched_accuracy.md) require? | Sweep fault duration, damping and grid spacing. | Voltage error relative to LU and ngspice, bound conservatism, setup time and solve counts. |
-| Is anything left for a quantum solver when only a few numbers are read out? | The [hybrid study](docs/hhl_krylov.md) reads the whole solution and does not beat sparse LU. Estimate one line flow or one voltage instead, by [amplitude estimation](https://doi.org/10.1090/conm/305/05215) on the solution state, and compare with sparse LU for the same number. | Queries to the matrix for a given error, and their break-even time against sparse LU, over network size. |
-| Does the constant copy count of the [hybrid study](docs/hhl_krylov.md#larger-grids) hold on real networks? | Repeat the runs of the growing grids on transmission cases from about 1000 to 80,000 buses, for example [PGLib](https://arxiv.org/abs/1908.02788). | Copies that halve GMRES's products, products per cycle and the work of sparse LU, over network size. |
+| Is there a power engineering problem where a quantum solver could matter? | On transmission networks sparse LU is far cheaper than the [hybrid](docs/hhl_krylov.md#transmission-networks) and than reading out [one line flow](docs/one_line_flow.md). Repeat both where LU fills in, for example on three-dimensional finite element models of a transformer, with a preconditioner on both sides and one global number, such as the stored energy, for the read-out. | Copies that halve the preconditioned solver's products, queries for the one number, and the work of the best classical solver, over mesh size. |
 | Does `PredictiveShots` hold on other matrices? | Run the [same protocol](examples/feedback_unseen.py) on Newton-Raphson Jacobians and on cases above 299 unknowns. | Cost over the best fixed budget, solves that miss the step limit and classical products per solve. |
 | How long does one HHL run take? | Compile the refinement circuits for a named backend and read their schedules. | Duration, depth and two-qubit gates per system, and the budgets that `TimeModel` then gives. |
 | Can the solution be read out with fewer HHL runs? | Replace sampling from copies with [tomography that uses the state-preparation unitary](https://arxiv.org/abs/2207.08800). | HHL calls for the same residual, including the deeper circuits it needs. |
 
 ## Longer-term directions
 
-**Converters and line models.** Add dead time and a feedback controller to the buck example. Compare steady-state ripple and transient peaks with independent waveforms. Investigate a travelling-wave line using propagation delay and reflection tests.
+**Converters and line models.** Add a three-phase transformer, a grid-following inverter with its phase-locked loop and a battery behind a converter, and compare each with PSCAD. Investigate a travelling-wave line using propagation delay and reflection tests.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 

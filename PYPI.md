@@ -1,39 +1,67 @@
 # qtransient
 
-How much can a small error in a linear solve change a voltage waveform? qtransient lets you compare sparse LU, simulated Harrow–Hassidim–Lloyd (HHL) and variational quantum linear solvers (VQLS) on the same circuit. It also provides DC and fast-decoupled AC power flow.
+qtransient simulates electromagnetic transients (EMT) and power flow in Python. Describe a circuit in a few lines, run it and read every voltage and current as a NumPy array. Controllers and relays are Python functions that act on the running circuit.
 
-## Install the release candidate from a checkout
+![Open-end voltages of a 230 kV line after energization](https://raw.githubusercontent.com/TengWANG25/qtransient/main/examples/first_simulation.png)
+
+## Install
+
+Use Python 3.10 or later. The package needs only NumPy and SciPy.
 
 ```bash
-python -m pip install .
+python -m pip install qtransient
 ```
 
-Python 3.10 or later is required. The simulations run locally with NumPy, SciPy and Qiskit. Use `python -m pip install ".[tutorial]"` for JupyterLab, interactive controls, Matplotlib and PYPOWER. The source checkout includes nine worked notebooks. Version 1.0.0rc2 includes a compatibility guide, local device rehearsal and a replication protocol with reference calculations for transients and power flow. Use Python 3.11 or later with `python -m pip install ".[hardware]"` for the local device study. The package includes signed HHL for indefinite matrices, a sparse Schur complement solver and hybrid AC Newton power flow. The scale study reaches 16,384 synthetic buses with eight variables retained for the simulated quantum solve. Install `python -m pip install ".[noise]"` for the optional Qiskit Aer gate and readout models.
+From a source checkout run `python -m pip install .` instead.
 
-## Reproduce the candidate results
+## First simulation
 
-Install `python -m pip install ".[test]"` from the candidate source. Run `python examples/replicate.py --out benchmark-run/replication` to generate a local report with version information, acceptance limits and observed errors. The optional ngspice check is marked as skipped when its console executable is unavailable. No physical device or account is required.
-
-## Test a 1 mV voltage tolerance
+Energize a 230 kV, 100 km line whose far end is open. The three breaker poles close together at the voltage peak of phase a.
 
 ```python
 import qtransient as qt
 
-c = qt.Circuit("Series RLC")
-c.add_voltage_source("Vs", "src", "0", qt.step(1.0))
-c.add_resistor("R", "src", "a", 1.0)
-c.add_inductor("L", "a", "out", 1e-3)
-c.add_capacitor("C", "out", "0", 100e-6)
+def pi_section(net, start, end, r, l, c):
+    net.add_resistor(f"R{start}", start, f"{start}m", r)
+    net.add_inductor(f"L{start}", f"{start}m", end, l)
+    net.add_capacitor(f"C{start}s", start, "0", c / 2)
+    net.add_capacitor(f"C{start}r", end, "0", c / 2)
 
-ref = qt.simulate(c, 1e-5, 5e-3)
-target = qt.VoltageTolerance("out", 1e-3, on_failure="raise")
-run = qt.simulate(c, 1e-5, 5e-3, qt.HHLSolver(clock_qubits=6), accuracy=target)
-print(run.accuracy.met)
-print(round(1000 * run.max_error(ref, ["out"]), 3))
+peak = 230e3 * (2 / 3) ** 0.5  # V, phase to ground
+net = qt.Circuit("line energization")
+for phase, angle in zip("abc", (90, -30, 210)):
+    source = qt.sine(peak, 60, angle)
+    net.add_voltage_source(f"V{phase}", f"s{phase}", "0", source, r_series=3.8)
+    net.add_inductor(f"Ls{phase}", f"s{phase}", f"{phase}0", 0.1)
+    for k in range(10):  # ten sections of 10 km
+        pi_section(net, f"{phase}{k}", f"{phase}{k + 1}", 0.5, 12.945e-3, 89e-9)
+
+run = qt.simulate(net, dt=10e-6, t_end=50e-3)
+for phase in "abc":
+    print(phase, round(abs(run.v(f"{phase}10")).max() / peak, 2), "pu")
 ```
 
-For this 500-step example the measured maximum capacitor-voltage difference from sparse LU is 0.115 mV. The [error bound](https://github.com/TengWANG25/qtransient/blob/v0.3.0/docs/accuracy.md) applies to one selected node on the same fixed time grid. It assumes exact arithmetic and excludes model and discretization errors.
+```text
+a 2.31 pu
+b 1.55 pu
+c 1.59 pu
+```
 
-## Research scope
+The open end of phase a reaches 2.31 times the peak of the source voltage. The [script behind the figure](https://github.com/TengWANG25/qtransient/blob/main/examples/first_simulation.py) names the source of the line data.
 
-The two transient integrators support fixed and scheduled switched linear RLC circuits, respectively. The quantum solvers assume ideal readout. Adaptive correction uses classical work to compute a voltage gain. Logical call counts do not establish a runtime advantage. The source tree contains separate experiments on switched circuits and finite-shot measurements. `FeedbackSolver` reads a full solution vector out from a finite number of copies and refines it, with controllers that set the copies or HHL runs of each step. Other additions reproduce the first sample of PSCAD/EMTDC, run statistical switching studies with ideal amplitude estimation and export PSS/E RAW files. See the [project repository](https://github.com/TengWANG25/qtransient) for released examples, references and citation information.
+## What it simulates
+
+- Transients in fixed linear circuits, with [results that match PSCAD/EMTDC](https://github.com/TengWANG25/qtransient/blob/main/docs/pscad.md) on two test circuits
+- [Events, controls and diodes](https://github.com/TengWANG25/qtransient/blob/main/docs/control.md): faults and breakers at set times, relays, converters with digital controllers and diode rectifiers
+- A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
+- AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), also from MATPOWER files, with export to PSS/E
+
+It has no machines, saturating transformers, grid-following inverters or travelling-wave lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
+
+## Quantum solver research
+
+The linear solver can be exchanged. qtransient also simulates the Harrow, Hassidim and Lloyd (HHL) algorithm and a variational quantum linear solver (VQLS), and a voltage tolerance limits the error that they add. All quantum runs are simulated on a classical computer. No study here shows a speedup. Building circuits needs Qiskit, which `python -m pip install "qtransient[quantum]"` adds. See the [research guide](https://github.com/TengWANG25/qtransient/blob/main/docs/quantum_solvers.md).
+
+## Links
+
+[Documentation](https://tengwang25.github.io/qtransient/) · [Source](https://github.com/TengWANG25/qtransient) · [Changelog](https://github.com/TengWANG25/qtransient/blob/main/CHANGELOG.md) · [Issues](https://github.com/TengWANG25/qtransient/issues) · [MIT license](https://github.com/TengWANG25/qtransient/blob/main/LICENSE)

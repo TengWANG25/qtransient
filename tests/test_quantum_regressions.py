@@ -2,6 +2,8 @@
 
 import numpy as np
 import pytest
+
+pytest.importorskip("qiskit", reason="needs the quantum extra")
 from qiskit.primitives import StatevectorEstimator
 
 from qtransient import HHLSolver, SignedHHLSolver, VQLSSolver

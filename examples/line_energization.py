@@ -16,7 +16,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from qiskit import transpile
 
 import qtransient as qt
 from qtransient.emt import _compile
@@ -87,6 +86,8 @@ def main() -> dict:
             )
 
     # Model one illustrative circuit for each method outside the EMT timings.
+    from qiskit import transpile
+
     net = _compile(ckt, DT)
     hhl = qt.HHLSolver(clock_qubits=CLOCK_QUBITS)
     hhl.prepare(net.g_uu)

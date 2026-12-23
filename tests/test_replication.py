@@ -8,6 +8,7 @@ import pytest
 
 import qtransient as qt
 
+pytest.importorskip("qiskit", reason="needs the quantum extra")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "examples" / "replicate.py"
 spec = importlib.util.spec_from_file_location("replicate", SCRIPT)

@@ -32,6 +32,9 @@ Two evaluation modes give the same result:
 
 Both modes cache the dense map at preparation. Each subsequent logical
 call applies it in O(N^2) time and uses ideal readout.
+
+Qiskit is needed only for ``mode="circuit"``, ``build_circuit`` and
+``resource_counts``.
 """
 
 from __future__ import annotations
@@ -39,15 +42,17 @@ from __future__ import annotations
 import math
 import warnings
 from numbers import Integral
+from typing import TYPE_CHECKING
 
 import numpy as np
-from qiskit import QuantumCircuit, QuantumRegister, transpile
-from qiskit.circuit.library import QFTGate, RYGate, StatePreparation, UnitaryGate
-from qiskit.quantum_info import Statevector
 from scipy.linalg import expm
 
+from .._optional import require_qiskit
 from ._encoding import pad
 from .base import QuantumLinearSolver, _real_rhs
+
+if TYPE_CHECKING:
+    from qiskit import QuantumCircuit
 
 #: circuit mode simulates every qubit, so keep it small
 MAX_CIRCUIT_QUBITS = 14
@@ -207,6 +212,10 @@ class HHLSolver(QuantumLinearSolver):
 
     # ----------------------------------------------------------------- circuit
     def _qpe(self) -> QuantumCircuit:
+        require_qiskit("Building an HHL circuit")
+        from qiskit import QuantumCircuit
+        from qiskit.circuit.library import QFTGate, UnitaryGate
+
         enc = self.encoding
         q, m = enc.num_qubits, self.clock_qubits
         system = list(range(q))
@@ -220,6 +229,9 @@ class HHLSolver(QuantumLinearSolver):
         return qc
 
     def _rotation(self) -> QuantumCircuit:
+        from qiskit import QuantumCircuit
+        from qiskit.circuit.library import RYGate
+
         m = self.clock_qubits
         qc = QuantumCircuit(m + 1, name="1/lambda")
         for k, a_k in enumerate(self.rotation_amplitudes(), start=1):
@@ -238,6 +250,10 @@ class HHLSolver(QuantumLinearSolver):
         """
         if self.encoding is None:
             raise RuntimeError("call prepare(A) first")
+        require_qiskit("Building an HHL circuit")
+        from qiskit import QuantumCircuit, QuantumRegister
+        from qiskit.circuit.library import StatePreparation
+
         enc = self.encoding
         sys_reg = QuantumRegister(enc.num_qubits, "b")
         clk = QuantumRegister(self.clock_qubits, "clock")
@@ -277,6 +293,8 @@ class HHLSolver(QuantumLinearSolver):
                 "Use mode='analytic'."
             )
         core = self.build_circuit(b=None, flat=True)
+        from qiskit.quantum_info import Statevector
+
         keep = (1 << (q + m)) + np.arange(N)  # ancilla = 1, clock = 0
         M = np.zeros((N, N), dtype=complex)
         for s in range(N):
@@ -299,6 +317,8 @@ class HHLSolver(QuantumLinearSolver):
         if b is None:
             b = np.linspace(1.0, 2.0, self.encoding.n)
         qc = self.build_circuit(b, flat=True)
+        from qiskit import transpile
+
         tqc = transpile(qc, basis_gates=["cx", "u"], optimization_level=optimization_level)
         ops = tqc.count_ops()
         return {

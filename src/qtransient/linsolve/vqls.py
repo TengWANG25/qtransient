@@ -26,17 +26,23 @@ Evaluation:
 
 Readout and final convergence diagnostics refer to the ideal simulated
 ansatz state in both modes. They do not certify a noisy device state.
+
+Qiskit is needed only for ``ansatz_circuit`` and for an ``estimator``.
 """
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
-from qiskit import QuantumCircuit
-from qiskit.circuit import ParameterVector
-from qiskit.quantum_info import SparsePauliOp
 from scipy.optimize import minimize
 
+from .._optional import require_qiskit
 from .base import QuantumLinearSolver
+
+if TYPE_CHECKING:
+    from qiskit import QuantumCircuit
+    from qiskit.quantum_info import SparsePauliOp
 
 
 class _Converged(Exception):
@@ -44,6 +50,8 @@ class _Converged(Exception):
 
 
 def _observable(matrix: np.ndarray) -> SparsePauliOp:
+    from qiskit.quantum_info import SparsePauliOp
+
     # A small eigenvalue can make every coefficient of A|b><b|A tiny.
     # Keep all nonzero terms in both parts of the normalized cost.
     return SparsePauliOp.from_operator(matrix, atol=0.0, rtol=0.0)
@@ -154,6 +162,10 @@ class VQLSSolver(QuantumLinearSolver):
         """The ansatz as a parameterized Qiskit circuit (same structure as the internal simulator)."""
         if self.encoding is None:
             raise RuntimeError("call prepare(A) first")
+        require_qiskit("The VQLS ansatz circuit")
+        from qiskit import QuantumCircuit
+        from qiskit.circuit import ParameterVector
+
         q = self.encoding.num_qubits
         theta = ParameterVector("t", self.num_params)
         qc = QuantumCircuit(q, name="ansatz")

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from numbers import Integral, Real
 
+from ._optional import require_qiskit
+
+require_qiskit("qtransient.noise")
 from qiskit.primitives import BaseSamplerV2
 from qiskit.transpiler import PassManager, generate_preset_pass_manager
 

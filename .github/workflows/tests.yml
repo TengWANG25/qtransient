@@ -8,6 +8,33 @@ permissions:
   contents: read
 
 jobs:
+  classical:
+    name: simulation without Qiskit (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.10"
+            versions: "numpy==1.24.* scipy==1.11.*"  # the oldest supported releases
+          - python-version: "3.13"
+            versions: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install the package and the test tools, but no Qiskit
+        run: python -m pip install . pytest pypower ${{ matrix.versions }}
+      - name: Confirm that Qiskit is missing
+        run: python -c "import importlib.util as u; assert u.find_spec('qiskit') is None"
+      - name: Run the first simulation
+        run: python examples/first_simulation.py
+      - name: Run tests
+        run: python -m pytest -q
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
