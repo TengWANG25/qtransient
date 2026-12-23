@@ -19,19 +19,9 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
 
 _GROUP = re.compile(r"(D|YN?)(d|yn?)(1[01]|[0-9])")
 _PHASES = "abc"
-
-
-@dataclass(frozen=True)
-class Transformer:
-    """What a circuit remembers of a transformer besides its coils and resistors."""
-
-    label: str  # one line for Circuit.summary
-    inside: set  # names of its elements
-    currents: dict  # name of a reported current -> [(element, sign), ...]
 
 
 def connections(group: str):
@@ -77,7 +67,7 @@ def _number(name, label, value, low=0.0, strict=True):
 def add(circuit, name, hv, lv, group, *, rated_va, hv_v, lv_v, frequency_hz, reactance_pu,
         resistance_pu, magnetizing_pu, core_loss_pu, hv_neutral, lv_neutral) -> None:
     """Add the coils and resistors of a transformer. See Circuit.add_transformer."""
-    from .circuit import Element, is_ground
+    from .circuit import Assembly, Element, is_ground
 
     if not isinstance(name, str) or not name:
         raise ValueError("element name must be a non-empty string")
@@ -141,7 +131,7 @@ def add(circuit, name, hv, lv, group, *, rated_va, hv_v, lv_v, frequency_hz, rea
         if kind == "YN":
             currents[f"{name}.{side}.n"] = terminal[star]
 
-    inside = {part.name for part in parts}
+    inside = frozenset(part.name for part in parts)
     taken = circuit._names & (inside | set(currents))
     if taken:
         raise ValueError(f"duplicate element name {min(taken)!r}")
@@ -152,7 +142,7 @@ def add(circuit, name, hv, lv, group, *, rated_va, hv_v, lv_v, frequency_hz, rea
         circuit.add_mutual_inductance(
             first, second, polarity * (1 / magnetizing - x / 2) * v1 * v2 / (power * omega))
     circuit._names |= {name} | set(currents)
-    circuit._transformers[name] = Transformer(
-        f"{name:<8} {' -> '.join(ends)}  {group}, {rated_va / 1e6:g} MVA, "
+    circuit._models[name] = Assembly(
+        f"T {name:<8} {' -> '.join(ends)}  {group}, {rated_va / 1e6:g} MVA, "
         f"{hv_v / 1e3:g} kV to {lv_v / 1e3:g} kV, {frequency_hz:g} Hz, {100 * x:g} % reactance",
-        inside, currents)
+        inside, inside, currents)

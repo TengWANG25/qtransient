@@ -9,7 +9,9 @@ forms it the way PSCAD did, and then reproduces PSCAD to under 1e-12 V on
 every sample of all nine runs. Eight more runs check the three-phase
 transformer and six the transmission line, see the guides to
 [transformers](transformer.md#against-pscad) and
-[lines](line.md#against-pscad).
+[lines](line.md#against-pscad). For [diode
+rectifiers](rectifier.md#against-pscad) both programs are compared with
+the exact solution.
 
 ## Reproduce the study
 
