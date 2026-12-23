@@ -52,7 +52,7 @@ b 1.55 pu
 c 1.59 pu
 ```
 
-The open end of phase a reaches 2.31 times the peak of the source voltage. As in any EMT study, check the result with a finer model. A quarter of the time step and four times as many sections give 2.27 pu. The [script behind the figure](examples/first_simulation.py) names the source of the line data.
+The open end of phase a reaches 2.31 times the peak of the source voltage. As in any EMT study, check the result with a finer model. A quarter of the time step and four times as many sections give 2.27 pu. A [travelling-wave line](#add-a-transmission-line) needs no sections and gives 2.25 pu. The [script behind the figure](examples/first_simulation.py) names the source of the line data.
 
 Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, amperes, ohms, henries, farads and seconds.
 
@@ -64,6 +64,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Faults, breakers and load changes at set times | `qt.simulate` with `events` | [Example](#apply-and-clear-a-fault), [guide](docs/control.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
 | Controllers, relays and converters in closed loop | `qt.simulate` with `control` | [Example](#close-a-control-loop), [guide](docs/control.md) |
 | Diode rectifiers | `add_diode` | [Guide](docs/control.md#diodes) |
+| Transmission lines with travelling waves | `add_line` | [Example](#add-a-transmission-line), [guide](docs/line.md) |
 | Three-phase transformers from their nameplate | `add_transformer` | [Example](#add-a-transformer), [guide](docs/transformer.md) |
 | Three-phase PWM inverter with a delta or wye load | `three_phase_inverter` | [Example](#run-a-three-phase-inverter), [guide](docs/inverter.md), [tutorial 6](notebooks/06_inverter.ipynb) |
 | Synchronous buck converter | `synchronous_buck` | [Guide](docs/switching.md#three-phases-and-a-buck-converter) |
@@ -76,7 +77,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 
 - **Ready-made converters and controls.** You write the control yourself. A PI controller is included, but no phase-locked loop, grid-following inverter or battery model.
 - **Machines and nonlinear devices.** There are no generators, motors or surge arresters. The core of a transformer does not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
-- **Travelling-wave lines.** Lines are chains of pi sections. There is no line model with distributed parameters.
+- **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
 - **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow.
 - **Reactive limits.** AC power flow does not enforce the reactive power limits of generators.
 
@@ -86,9 +87,9 @@ The [roadmap](ROADMAP.md) lists planned work.
 
 | Compared with | Result |
 | --- | --- |
-| PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)) |
+| PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)) |
 | PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
@@ -118,6 +119,35 @@ print(round(run.v("out")[cleared].max(), 1), "V after clearing")
 ```
 
 The exact solution of this circuit gives 79.1 V as well. [Tutorial 5](notebooks/05_fault_clearing.ipynb) runs the circuit with `simulate_switched`, the older first-order loop, and compares linear solvers.
+
+## Add a transmission line
+
+`add_line` replaces the chain of sections by one element on which waves travel. This is the first simulation again.
+
+```python
+import qtransient as qt
+
+peak = 230e3 * (2 / 3) ** 0.5
+near, far = ["near a", "near b", "near c"], ["far a", "far b", "far c"]
+net = qt.Circuit("line energization")
+for node, angle in zip(near, (90, -30, 210)):
+    net.add_voltage_source(f"V {node}", f"source {node}", "0", qt.sine(peak, 60, angle), r_series=3.8)
+    net.add_inductor(f"L {node}", f"source {node}", node, 0.1)
+net.add_line("line", near, far, length_km=100, r_ohm_per_km=(0.05, 0.363),
+             l_h_per_km=(1.2945e-3, 3.51e-3), c_f_per_km=(8.9e-9, 6.16e-9))
+
+run = qt.simulate(net, dt=10e-6, t_end=50e-3)
+for node in far:
+    print(node, round(abs(run.v(node)).max() / peak, 2), "pu")
+```
+
+```text
+far a 2.25 pu
+far b 1.58 pu
+far c 1.56 pu
+```
+
+The two numbers of each line constant belong to the positive and the zero sequence. With more sections and shorter steps the chain approaches these values. The [guide](docs/line.md) trips a line for a ground fault and recloses it onto the charge that stayed on it.
 
 ## Add a transformer
 
