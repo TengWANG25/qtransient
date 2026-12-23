@@ -283,6 +283,7 @@ python examples/feedback_unseen.py --out benchmark-run/feedback
 python examples/hhl_krylov.py --out benchmark-run/krylov
 python examples/hhl_krylov_pglib.py PGLIB_DIR --out benchmark-run/krylov  # needs a copy of PGLib-OPF
 python examples/one_line_flow.py PGLIB_DIR --out benchmark-run/one_line_flow
+python examples/flow_state.py PGLIB_DIR --out benchmark-run/one_line_flow
 python examples/statistical_switching.py --out benchmark-run/statistical_switching
 python examples/qae_oracle_cost.py --out benchmark-run/oracle
 python examples/pscad/compare_with_pscad.py --quantum --out benchmark-run/pscad

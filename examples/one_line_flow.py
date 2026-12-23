@@ -78,7 +78,9 @@ the stored row nothing passes.
 
 After the run. The scaling had been counted with sqrt(ET) times the square root of the norm
 of S, in the trial runs too. That factor is 1.4 on most networks and not in the rules. It
-was corrected and everything was run again. No answer changed. Three checks were added then:
+was corrected and everything was run again. No answer changed. The square root in the known
+count is a result of Wang (arXiv:1311.1851, Section 3.2), which this text did not say at
+first. flow_state.py tests it. Three checks were added after the run:
 
 * Low-fill LU does less than one operation per nanosecond, so --parts measure times KLU on
   one core, with its ordering.

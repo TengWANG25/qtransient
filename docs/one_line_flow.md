@@ -53,10 +53,8 @@ superposition. For an error e of the amplitude:
 
 - **κ** is the condition number of the network Laplacian, scaled by its diagonal: 3400 to
   970,000. The square root is enough because the flows solve a system with the weighted
-  incidence matrix (our derivation, checked in
-  [test_one_line_flow.py](../tests/test_one_line_flow.py)).
-  [Orsucci and Dunjko (2021)](https://arxiv.org/abs/2101.11868) describe such gains for
-  other positive definite systems.
+  incidence matrix, a result of [Wang (2017)](https://arxiv.org/abs/1311.1851). The steps
+  and a test are [below](#why-the-square-root-is-enough).
 - **ET** is the escape time of the flow, Σ d θ² / Σ p θ for the weighted degree d of each
   bus and angles with Σ d θ = 0. Its root is 10 to 248.
 - **In favour of the quantum computer**, the lengths, the state of the line and the
@@ -67,6 +65,45 @@ superposition. For an error e of the amplitude:
 - **Negative reactances** occur in 15 networks. Buses with a negative diagonal entry are
   eliminated first, which is exact. Three networks keep 2 to 4 negative eigenvalues, which
   enter with their absolute values.
+
+## Why the square root is enough
+
+[Wang (2017)](https://arxiv.org/abs/1311.1851) states in Section 3.2 that the system of the
+flows has the square root of the condition number of the Laplacian system. We add the
+scaling by the diagonal, the number of queries and the networks with negative reactances.
+$A$ is the incidence matrix, $W$ holds the weights $1/x$ of the lines, $D$ is the diagonal
+of the Laplacian $L=A^TWA$, and $\lambda$ is the smallest nonzero eigenvalue of the scaled
+Laplacian $D^{-1/2}LD^{-1/2}$.
+
+1. **The flows solve Kirchhoff's current law.** With $M=W^{1/2}AD^{-1/2}$ it reads
+   $M^Tg=D^{-1/2}p$. The state of the flows $g=W^{1/2}A\theta$ lies in the range of $M$, so
+   it is the minimum-norm solution.
+2. **M has the condition number √κ.** $M^TM$ is the scaled Laplacian, so the singular values
+   of $M$ are the square roots of its eigenvalues.
+3. **One query applies M.** It takes a bus to the ends of its lines, with the amplitude
+   $1/\sqrt{xd}$ for the diagonal entry $d$ of the bus. The difference between the two ends
+   of each line needs no data and gives $M/\sqrt{2}$.
+4. **The solver does the rest.** [Dalzell (2024)](https://arxiv.org/abs/2406.12086) reaches
+   the minimum-norm solution to a trace distance $e$ with
+   $2\lceil\sqrt{2/\lambda}\ln(2\sqrt{2}/e)/2\rceil$ uses of $M$, if the norm of the
+   solution is known. That is at most $\sqrt{2\kappa}\ln(2\sqrt{2}/e)+2$.
+
+For positive definite systems in general, the queries grow at least in proportion to κ
+([Orsucci and Dunjko, 2021](https://arxiv.org/abs/2101.11868)). That bound does not apply
+here, because the lines of the network already give a factor $M$ of the Laplacian.
+
+[flow_state.py](../examples/flow_state.py) tests this on the networks for a trace distance of
+0.001, with the results in [flow_state.csv](../benchmarks/one_line_flow/flow_state.csv):
+
+| Question | Answer |
+| --- | --- |
+| On how many networks does it hold? | 41 of 44 |
+| What if a reactance is negative? | Then the root of its weight is not real. On 12 of the 15 networks with such lines, they all touch buses with a negative diagonal entry, and a group of these buses with all its lines has no negative eigenvalue. The group then takes the place of its lines, and every use of M takes a second query |
+| Which networks are left? | case2853_sdet, case9241_pegase and case13659_pegase, which keep negative eigenvalues. There √κ is an assumption |
+| Does the solver get as close as promised? | Yes, on all 41. The trace distance is 0.00062 to 0.00075 after 464 to 6620 uses of M |
+| Are all these uses needed? | Nearly, 93 to 96 % of them |
+| Is √κ in the known count high enough? | Almost. It is at most 0.4 % below step 4 on the 29 networks without negative reactances, and at most 12 % on the other 12, before their second query |
+| What if only the proven steps count, with the line read out directly? | One line flow then takes at least 588 times as long as sparse LU, instead of 378 times |
 
 ## Networks
 
@@ -119,9 +156,11 @@ from [fit.csv](../benchmarks/one_line_flow/fit.csv):
   and conjugate gradients for DC power flow. On PGLib systems they find no speed-up even
   for a single read-out unless the condition number is reduced. We compute the amplitude of
   every line flow, take faster quantum methods and compare with sparse LU.
-- [Wang (2013)](https://arxiv.org/abs/1311.1851) gives quantum algorithms for the currents
-  and voltages of large networks. Their time is polynomial in 1/λ for the spectral gap λ
-  of the normalized Laplacian, and he shows that this cannot be avoided in general.
+- [Wang (2017)](https://arxiv.org/abs/1311.1851) gives quantum algorithms for the currents
+  and voltages of large networks, among them the current on one line. The square root in the
+  known count comes from there. The counts have no constants. They are polynomial in 1/λ for
+  the spectral gap λ of the normalized Laplacian, and he shows that this cannot be avoided in
+  general.
 - [Jaques and Rattew (2023)](https://arxiv.org/abs/2305.10310) argue that hardware which
   serves quantum look-ups could run a parallel classical algorithm instead. Then the
   counts can be compared directly. Sparse LU does the work of 1.5 to 29 products with the
@@ -148,11 +187,12 @@ from [fit.csv](../benchmarks/one_line_flow/fit.csv):
 ```bash
 git clone https://github.com/power-grid-lib/pglib-opf   # the files used here are commit dc6be4b
 python examples/one_line_flow.py pglib-opf --out benchmark-run/one_line_flow   # 5 minutes on four cores
+python examples/flow_state.py pglib-opf --out benchmark-run/one_line_flow   # half a minute on two cores
 python -m pip install kvxopt
 python examples/one_line_flow.py pglib-opf --out benchmark-run/one_line_flow --parts measure
 ```
 
-Without `--out`, the script writes to
+Without `--out`, the scripts write to
 [benchmarks/one_line_flow](../benchmarks/one_line_flow), where the archived results are.
 They were made with Python 3.10, NumPy 2.2.6, SciPy 1.15.3 and kvxopt 1.3.3.1. Python 3.13
 with NumPy 2.5.3 and SciPy 1.18.1 gave identical files.
