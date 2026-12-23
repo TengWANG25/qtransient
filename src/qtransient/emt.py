@@ -361,7 +361,8 @@ def simulate(
         reads voltages and currents and changes switches, resistors and
         sources from then on.
     events : iterable of SwitchEvent and ResistanceEvent, optional
-        Changes at times known before the run. They need not be on the grid.
+        Changes at times before ``t_end`` that are known before the run. They
+        need not be on the grid.
 
     Notes
     -----
@@ -373,7 +374,7 @@ def simulate(
     t_start = time.perf_counter()
     if start not in ("rest", "pscad"):
         raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
-    events = tuple(events)
+    events = tuple(events or ())
     if control is not None or events or any(el.kind == "D" for el in circuit.elements):
         if not (isinstance(solver, str) and solver.lower() == "lu") or accuracy is not None:
             raise ValueError("controls, events and diodes need the default solver, without accuracy")

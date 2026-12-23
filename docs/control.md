@@ -69,7 +69,7 @@ A control takes one argument. We call it `now`, because it stands for the circui
 
 ## Trip a breaker
 
-A relay sees the fault current, and the breaker opens two cycles later at the next current zero.
+A relay sees the fault current, and the breaker opens two cycles later at the next current zero. `now.trip` waits for this zero, so a DC current that never reaches zero keeps the switch closed.
 
 ```python
 import qtransient as qt

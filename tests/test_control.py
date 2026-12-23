@@ -417,6 +417,7 @@ def test_mistakes_in_a_control(act, error):
 
 def test_mistakes_in_a_call():
     net = series_rlc()
+    assert qt.simulate(net, 1e-5, 1e-4, events=None).events == []
     for bad in (5, [nothing, 5]):
         with pytest.raises(TypeError):
             qt.simulate(net, 1e-5, 1e-4, control=bad)
