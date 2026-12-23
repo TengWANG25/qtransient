@@ -5,7 +5,7 @@
 
 [Documentation](https://tengwang25.github.io/qtransient/) · [Tutorials](notebooks/README.md) · [What it simulates](#what-you-can-simulate) · [Validation](#how-it-was-checked) · [Quantum solver research](docs/quantum_solvers.md)
 
-qtransient simulates electromagnetic transients (EMT) and power flow in Python. Describe a circuit in a few lines, run it and read every voltage and current as a NumPy array.
+qtransient simulates electromagnetic transients (EMT) and power flow in Python. Describe a circuit in a few lines, run it and read every voltage and current as a NumPy array. Controllers and relays are Python functions that act on the running circuit.
 
 ![Open-end voltages of a 230 kV line after energization](examples/first_simulation.png)
 
@@ -61,7 +61,9 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Study | Use | Start here |
 | --- | --- | --- |
 | Energization and other transients in fixed circuits | `qt.simulate` | [First simulation](#first-simulation), [tutorial 1](notebooks/01_line.ipynb) |
-| Faults, breakers and load changes at set times | `simulate_switched` | [Example](#apply-and-clear-a-fault), [guide](docs/switching.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
+| Faults, breakers and load changes at set times | `qt.simulate` with `events` | [Example](#apply-and-clear-a-fault), [guide](docs/control.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
+| Controllers, relays and converters in closed loop | `qt.simulate` with `control` | [Example](#close-a-control-loop), [guide](docs/control.md) |
+| Diode rectifiers | `add_diode` | [Guide](docs/control.md#diodes) |
 | Three-phase PWM inverter with a delta or wye load | `three_phase_inverter` | [Example](#run-a-three-phase-inverter), [guide](docs/inverter.md), [tutorial 6](notebooks/06_inverter.ipynb) |
 | Synchronous buck converter | `synchronous_buck` | [Guide](docs/switching.md#three-phases-and-a-buck-converter) |
 | Magnetically coupled windings | `add_mutual_inductance` | [Guide](docs/mutual.md) |
@@ -71,11 +73,10 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 
 ## What it cannot do yet
 
-- **Controls and protection.** Sources and switches follow times set before the run. Nothing reacts to a simulated voltage or current, so there are no controllers, relays or diodes.
-- **Machines and nonlinear devices.** There are no generators, motors, surge arresters or saturating transformers.
+- **Ready-made converters and controls.** You write the control yourself. A PI controller is included, but no phase-locked loop, grid-following inverter or battery model.
+- **Machines and nonlinear devices.** There are no generators, motors, surge arresters or saturating transformers. Switches and diodes have no switching losses.
 - **Travelling-wave lines.** Lines are chains of pi sections. There is no line model with distributed parameters.
 - **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow.
-- **Accuracy at switching events.** `simulate_switched` uses backward Euler, which is [first order](docs/switching.md#integration-and-checks). Use small steps and repeat the run with half the step.
 - **Reactive limits.** AC power flow does not enforce the reactive power limits of generators.
 
 The [roadmap](ROADMAP.md) lists planned work.
@@ -85,55 +86,98 @@ The [roadmap](ROADMAP.md) lists planned work.
 | Compared with | Result |
 | --- | --- |
 | PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)) |
-| ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)) |
+| ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)) |
 | PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
 
 ## Apply and clear a fault
 
-A 48 V feeder supplies a 12 Ω load and a 200 µF capacitor through 1 Ω and 1 mH. A 0.6 Ω fault starts at 8.01 ms and clears at 12.01 ms. A `SwitchEvent` connects or disconnects a resistor, and `align_events=True` adds the event times to the time grid.
+A 48 V feeder supplies a 12 Ω load and a 200 µF capacitor through 1 Ω and 1 mH. A 0.6 Ω fault starts at 8.01 ms and clears at 12.01 ms. Both times lie between two samples.
 
 ```python
 import qtransient as qt
-from qtransient.switching import SwitchEvent, simulate_switched
 
 net = qt.Circuit("48 V feeder")
 net.add_voltage_source("Vs", "send", "0", 48, r_series=1)
 net.add_inductor("L", "send", "out", 1e-3)
 net.add_capacitor("C", "out", "0", 200e-6)
 net.add_resistor("load", "out", "0", 12)
-net.add_resistor("fault", "out", "0", 0.6)
-events = [SwitchEvent(0, "fault", False), SwitchEvent(8.01e-3, "fault", True),
-          SwitchEvent(12.01e-3, "fault", False)]
+net.add_switch("fault", "out", "0", on_ohm=0.6, closed=False)
+events = [qt.SwitchEvent(8.01e-3, "fault", True), qt.SwitchEvent(12.01e-3, "fault", False)]
 
-run = simulate_switched(net, dt=20e-6, t_end=20e-3, events=events, align_events=True)
+run = qt.simulate(net, dt=20e-6, t_end=20e-3, events=events)
 cleared = run.t > 12.01e-3
 print(round(run.v("out")[cleared].max(), 1), "V after clearing")
 ```
 
 ```text
-77.7 V after clearing
+79.1 V after clearing
 ```
 
-With 5 µs steps the peak is 78.8 V, and the exact solution of this circuit gives 79.1 V. [Tutorial 5](notebooks/05_fault_clearing.ipynb) compares the waveforms.
+The exact solution of this circuit gives 79.1 V as well. [Tutorial 5](notebooks/05_fault_clearing.ipynb) runs the circuit with `simulate_switched`, the older first-order loop, and compares linear solvers.
+
+## Close a control loop
+
+A switch and a diode convert 48 V to 12 V. Every 10 µs a digital controller reads the output voltage and the inductor current and sets the next pulse. A second load connects at 2 ms.
+
+```python
+import qtransient as qt
+from qtransient.control import PI, every
+
+net = qt.Circuit("48 V to 12 V converter")
+net.add_voltage_source("Vin", "in", "0", 48)
+net.add_switch("S", "in", "sw", on_ohm=2e-3, closed=False)
+net.add_diode("D", "0", "sw", on_ohm=2e-3, forward_v=0.5)
+net.add_inductor("L", "sw", "out", 10e-6)
+net.add_capacitor("C", "out", "0", 2e-3)
+net.add_resistor("load", "out", "0", 0.6)
+net.add_switch("second load", "out", "0", on_ohm=0.6, closed=False)
+
+T = 10e-6  # switching period, 100 kHz
+voltage = PI(kp=25, ki=60e3, low=0, high=60)     # sets the current in A
+current = PI(kp=0.013, ki=160, low=0, high=0.9)  # sets the duty cycle
+
+@every(T)
+def controller(now):
+    target = voltage(12 - now.v("out"), T)
+    duty = current(target - now.i("L"), T)
+    on = now.t + (1 - duty) / 2 * T
+    now.switch("S", True, at=on)
+    now.switch("S", False, at=on + duty * T)
+
+run = qt.simulate(net, dt=0.5e-6, t_end=4e-3, control=controller,
+                  events=[qt.SwitchEvent(2e-3, "second load", True)])
+volts = run.v("out")
+print(round(volts[run.t > 2e-3].min(), 2), "V at the lowest point after the load step")
+print(round(volts[-20:].mean(), 2), "V at the end")
+```
+
+```text
+11.45 V at the lowest point after the load step
+11.99 V at the end
+```
+
+![Output voltage, currents and three switching periods of the converter](examples/closed_loop_converter.png)
+
+The switch turns between the samples, and the simulation finds the instants at which the diode follows. The output voltage stays within 0.13 mV of an independent solution with matrix exponentials ([study](docs/control.md#checks)). The [guide](docs/control.md) lists what a control can read and change. It also trips a breaker at a current zero and builds a three-phase diode rectifier.
 
 ## Run a three-phase inverter
 
 A 48 V bridge with a 1 kHz carrier feeds three coupled windings in delta. The gate signals come from a sinusoidal reference at 50 Hz, without feedback from the load.
 
 ```python
+import qtransient as qt
 from qtransient.inverter import cycle_metrics, three_phase_inverter
-from qtransient.switching import simulate_switched
 
 net, gates = three_phase_inverter()
-run = simulate_switched(net, dt=20e-6, t_end=40e-3, events=gates, align_events=True)
-print(round(cycle_metrics(run.t, run.i("Lab")).rms, 2), "A RMS in winding AB")
+run = qt.simulate(net, dt=20e-6, t_end=40e-3, events=gates)
+print(round(cycle_metrics(run.t, run.i("Lab")).rms, 3), "A RMS in winding AB")
 ```
 
 ```text
-3.85 A RMS in winding AB
+3.855 A RMS in winding AB
 ```
 
 The [inverter guide](docs/inverter.md) covers wye loads, your own duty cycles and the switch model.
@@ -172,7 +216,7 @@ Start with [line energization](notebooks/01_line.ipynb), [fault clearing](notebo
 
 - **Fixed circuits.** Dommel's trapezoidal companion models ([1969](https://doi.org/10.1109/TPAS.1969.292459)) replace inductors and capacitors by conductances and history currents. Each step solves `G_uu v_u = i_u − G_uk v_k` for the unknown node voltages. The matrix stays constant, so [SuperLU in SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.splu.html) factors it once.
 - **First sample.** By default sources act from the first step on, so a step at time zero enters as a ramp over the first interval. With `start="pscad"` the first sample is formed [as PSCAD/EMTDC does](docs/pscad.md#how-pscad-forms-the-first-sample).
-- **Switched circuits.** `simulate_switched` uses backward Euler and prepares a new matrix after each event. Only existing resistors can switch.
+- **Changes during a run.** Events, controls and diodes cut a step at the instant of each change. Two short backward Euler steps and a two-stage Runge-Kutta step carry the run on. This avoids numerical oscillation and keeps second order ([guide](docs/control.md#how-a-change-is-computed)). The older `simulate_switched` uses backward Euler throughout and also accepts the quantum solvers ([guide](docs/switching.md)).
 - **Sources.** An ideal voltage source needs a grounded terminal. With `r_series` a source can sit between any two nodes.
 - **Power flow.** AC power flow uses Newton's method or the fast decoupled method ([Stott and Alsac, 1974](https://doi.org/10.1109/TPAS.1974.293985)) in its XB form (van Amerongen, 1989). Each island in service needs a reference bus or a PV bus with an online generator.
 

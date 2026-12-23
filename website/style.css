@@ -84,6 +84,7 @@ aside a[aria-current]{border-left:3px solid var(--teal);padding-left:17px;color:
 .article h3{font-size:22px;letter-spacing:-.02em;line-height:1.32;margin:32px 0 12px}
 .article .chart-top h3{font-size:19px;color:white;margin:0}
 .article p{margin-bottom:17px}
+.article img{display:block;max-width:100%;height:auto}
 code,pre,summary{font-family:var(--mono);font-size:15px}
 p code{background:#eef4f6;color:var(--ink);padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}
 pre{margin:20px 0;line-height:1.65;border-radius:9px;background:#102d44;color:#e6f6fa;overflow:auto;padding:48px 20px 18px;position:relative;tab-size:4}

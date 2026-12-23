@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Simulate electromagnetic transients and power flow in Python with qtransient. Energize lines, apply faults, run a PWM inverter and solve AC power flow. Open source, MIT license.">
+<meta name="description" content="Simulate electromagnetic transients and power flow in Python with qtransient. Energize lines, apply faults, close control loops and solve AC power flow. Open source, MIT license.">
 <title>qtransient · Power system simulation in Python</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script><script defer src="app.js"></script>
@@ -27,7 +27,7 @@
 <p class="note">100 km line with an open end, closed at the voltage peak of phase a. The dashed lines mark the source peak, 1 pu. Sparse LU with 10 µs steps.</p></div>
 </div></section>
 <div class="wrap body">
-<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#models">What it simulates</a><a href="#fault">Fault clearing</a><a href="#inverter">PWM inverter</a><a href="#tutorials">Notebook tutorials</a><a href="#api">Python API</a><a href="#quantum">Quantum research</a><a href="#replicate">Replication guide</a><a href="#hardware">Simulated hardware</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#benchmarks">Benchmark explorer</a><a href="#project">Cite and contribute</a></div></aside>
+<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#models">What it simulates</a><a href="#control">Closed-loop control</a><a href="#fault">Fault clearing</a><a href="#inverter">PWM inverter</a><a href="#tutorials">Notebook tutorials</a><a href="#api">Python API</a><a href="#quantum">Quantum research</a><a href="#replicate">Replication guide</a><a href="#hardware">Simulated hardware</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#benchmarks">Benchmark explorer</a><a href="#project">Cite and contribute</a></div></aside>
 <div class="article">
 <section id="start">
 <div class="label">Getting started</div><h2>Energize a line</h2>
@@ -63,21 +63,63 @@ python -m pytest -q</code></pre>
 <div class="label">Scope</div><h2>What can you simulate?</h2>
 <div class="rows">
 <a href="files/docs/validation.md" download><strong>Transients in fixed circuits</strong><span>Resistors, inductors, capacitors, coupled windings and sources, with the trapezoidal method.</span><em>Guide</em></a>
-<a href="files/docs/switching.md" download><strong>Faults and breakers</strong><span>Connect or disconnect a resistor at set times.</span><em>Guide</em></a>
-<a href="files/docs/inverter.md" download><strong>Three-phase PWM inverter</strong><span>Delta or wye load, sinusoidal PWM or your own duty cycles, no feedback control.</span><em>Guide</em></a>
+<a href="files/docs/control.md" download><strong>Faults and breakers</strong><span>Open and close switches at set times, also between two time steps, or at a current zero.</span><em>Guide</em></a>
+<a href="files/docs/control.md" download><strong>Controllers and relays</strong><span>Python functions that read voltages and currents during the run and act on switches, resistors and sources.</span><em>Guide</em></a>
+<a href="files/docs/control.md" download><strong>Diodes and converters</strong><span>Rectifiers and switched converters. The simulation finds the instants at which the diodes turn.</span><em>Guide</em></a>
+<a href="files/docs/inverter.md" download><strong>Three-phase PWM inverter</strong><span>Delta or wye load, sinusoidal PWM or your own duty cycles.</span><em>Guide</em></a>
 <a href="files/docs/statistical_switching.md" download><strong>Statistical switching</strong><span>Peak overvoltages over many closing angles and their 2% value.</span><em>Guide</em></a>
 <a href="files/docs/power_flow.md" download><strong>AC and DC power flow</strong><span>Newton and fast decoupled methods. Read MATPOWER files and export to PSS/E.</span><em>Guide</em></a>
 </div>
 <h3>What it cannot do yet</h3>
-<p>Sources and switches follow times set before the run, so there are no controllers, relays or diodes. There are no machines, saturating transformers or travelling-wave lines. Every run starts with all voltages and currents at zero. Circuits with switching events use a first-order method that needs small steps.</p>
+<p>You write the control yourself. A PI controller is included, but no phase-locked loop, grid-following inverter or battery model. There are no machines, saturating transformers or travelling-wave lines. Every run starts with all voltages and currents at zero.</p>
 <h3>How it was checked</h3>
 <div class="tablebox"><table aria-label="Validation results"><thead><tr><th>Compared with</th><th>Largest difference</th></tr></thead><tbody>
 <tr><td><a href="files/docs/pscad.md" download>PSCAD/EMTDC 5.0.2</a>, nine runs</td><td>under 1e-12 V</td></tr>
 <tr><td><a href="files/docs/spice.md" download>ngspice</a>, 1 V line at 5 µs steps</td><td>5.4 mV</td></tr>
 <tr><td><a href="files/docs/inverter_spice.md" download>ngspice</a>, inverter at 5 µs steps</td><td>27 mA of 3.85 A</td></tr>
+<tr><td><a href="files/docs/control.md" download>ngspice</a>, diode rectifier at 20 µs steps</td><td>9 mV of 670 V</td></tr>
+<tr><td><a href="files/docs/control.md" download>Exact solution</a>, converter in closed loop at 0.5 µs steps</td><td>0.12 mV of 12 V</td></tr>
 <tr><td><a href="files/docs/power_flow.md" download>PYPOWER</a>, 14 to 300 buses</td><td>under 1e-9 pu and 1e-7°</td></tr>
 </tbody></table></div>
 <p>The PSCAD runs use <code>start="pscad"</code>, which forms the first sample as PSCAD does.</p>
+</section>
+<section id="control">
+<div class="label">Controls &nbsp; / &nbsp; 48 V to 12 V converter</div>
+<h2>Close a control loop</h2>
+<p>A switch and a diode convert 48 V to 12 V. Every 10 µs a digital controller reads the output voltage and the inductor current and sets the next pulse. A second load connects at 2 ms.</p>
+<pre id="control-example"><code><b>import</b> qtransient <b>as</b> qt
+<b>from</b> qtransient.control <b>import</b> PI, every
+
+net = qt.Circuit("48 V to 12 V converter")
+net.add_voltage_source("Vin", "in", "0", 48)
+net.add_switch("S", "in", "sw", on_ohm=2e-3, closed=False)
+net.add_diode("D", "0", "sw", on_ohm=2e-3, forward_v=0.5)
+net.add_inductor("L", "sw", "out", 10e-6)
+net.add_capacitor("C", "out", "0", 2e-3)
+net.add_resistor("load", "out", "0", 0.6)
+net.add_switch("second load", "out", "0", on_ohm=0.6, closed=False)
+
+T = 10e-6  # switching period, 100 kHz
+voltage = PI(kp=25, ki=60e3, low=0, high=60)     # sets the current in A
+current = PI(kp=0.013, ki=160, low=0, high=0.9)  # sets the duty cycle
+
+@every(T)
+<b>def</b> controller(now):
+    target = voltage(12 - now.v("out"), T)
+    duty = current(target - now.i("L"), T)
+    on = now.t + (1 - duty) / 2 * T
+    now.switch("S", True, at=on)
+    now.switch("S", False, at=on + duty * T)
+
+run = qt.simulate(net, dt=0.5e-6, t_end=4e-3, control=controller,
+                  events=[qt.SwitchEvent(2e-3, "second load", True)])
+volts = run.v("out")
+print(round(volts[run.t &gt; 2e-3].min(), 2), "V at the lowest point after the load step")
+print(round(volts[-20:].mean(), 2), "V at the end")</code></pre>
+<p class="result"><strong>Expected output</strong> &nbsp; <code>11.45 V at the lowest point after the load step</code> and <code>11.99 V at the end</code>.</p>
+<p><img src="files/examples/closed_loop_converter.png" width="1383" height="767" alt="Output voltage and currents over 4 milliseconds, and switch node voltage and inductor current during three switching periods"></p>
+<p>The switch turns between the samples, and the simulation finds the instants at which the diode follows.</p>
+<p><a href="files/docs/control.md" download>Guide to events, controls and diodes</a> &nbsp; · &nbsp; <a href="files/examples/closed_loop_converter.py" download>Script behind the figure</a> &nbsp; · &nbsp; <a href="files/benchmarks/control.csv" download>Seven checks</a></p>
 </section>
 <section id="fault">
 <div class="label">Switched circuits &nbsp; / &nbsp; 48 V feeder</div>
@@ -96,7 +138,7 @@ python -m pytest -q</code></pre>
 <div><small>HHL vs LU</small><strong id="solverDelta"></strong></div>
 </div></div>
 <p class="result" id="faultNote" aria-live="polite"></p>
-<p>The plot compares backward Euler with the continuous state equations. The two differences below the plot are maximum absolute errors over 20 ms. The ngspice comparison uses a separate circuit deck. The simulated HHL run uses six clock qubits, ideal readout and a 1 mV solver target.</p>
+<p>The plot compares the backward Euler loop of <code>simulate_switched</code> with the continuous state equations. With <code>qt.simulate</code> and the same events the largest error at 20 µs is <a href="files/docs/control.md" download>33 mV</a>. The two differences below the plot are maximum absolute errors over 20 ms. The ngspice comparison uses a separate circuit deck. The simulated HHL run uses six clock qubits, ideal readout and a 1 mV solver target.</p>
 <p><a href="files/benchmarks/fault_clearing.csv" download>Five solver runs</a> &nbsp; · &nbsp; <a href="files/docs/switched_accuracy.md" download>Voltage bound</a> &nbsp; · &nbsp; <a href="files/benchmarks/spice.csv" download>ngspice data</a> &nbsp; · &nbsp; <a href="files/docs/spice.md" download>Validation guide</a></p>
 </section>
 <section id="inverter">
@@ -135,13 +177,14 @@ python -m jupyterlab notebooks</code></pre>
 <section id="api">
 <div class="label">Python reference</div><h2>Core functions</h2>
 <p>Import the package as <code>qt</code>. Voltages are in volts, currents in amperes and time in seconds unless shown otherwise.</p>
-<details open><summary>qt.Circuit(name)</summary><p>Build a fixed linear network with <code>add_resistor</code>, <code>add_inductor</code>, <code>add_capacitor</code>, <code>add_voltage_source</code> and <code>add_current_source</code>. Each takes a name, two nodes and a value or waveform. Use <code>"0"</code> for ground. Ideal voltage sources require a grounded negative terminal.</p></details>
+<details open><summary>qt.Circuit(name)</summary><p>Build a network with <code>add_resistor</code>, <code>add_inductor</code>, <code>add_capacitor</code>, <code>add_voltage_source</code> and <code>add_current_source</code>. Each takes a name, two nodes and a value or waveform. <code>add_switch</code> and <code>add_diode</code> add switches and diodes. Use <code>"0"</code> for ground. Ideal voltage sources require a grounded negative terminal.</p></details>
 <details><summary>qtransient.probe.voltage_probe</summary><p>Choose a positive step and a free node in a fixed circuit. The result contains the reduced nodal matrix, injection vector, component index and reference voltage from LU history.</p></details>
 <details><summary>qtransient.measurement.prepare_hhl_readout</summary><p>Pass the matrix, right-hand side and component. Call <code>plan.run(shots=4096, seed=7)</code> for an estimate in the original units and an individual 95% interval. See the <a href="files/docs/readout.md" download>readout guide</a> for optional Aer noise and backend compilation.</p></details>
 <details><summary>qt.inverter.three_phase_inverter</summary><p>Returns the bridge circuit and its complementary gate events. Use <code>connection="delta"</code> or <code>connection="wye"</code>. Pass the gates to <code>simulate_switched</code> with <code>align_events=True</code>. Supply a custom duty table with <code>qt.inverter.pwm_events</code>.</p></details>
 <details><summary>qt.Circuit.add_mutual_inductance</summary><p>Provide two inductor names and their signed mutual inductance in henries. The first terminal of each winding is its dot reference. The group must have a positive-definite inductance matrix. See the <a href="files/docs/mutual.md" download>coupled-coil derivation</a>.</p></details>
-<details><summary>qtransient.switching.simulate_switched</summary><p>Pass a circuit, nominal step, end time and list of events. A <code>SwitchEvent(time_s, resistor, closed)</code> disconnects or restores a resistor after the boundary sample. Set <code>align_events=True</code> to split intervals at those times and <code>accuracy=goal</code> to track a voltage tolerance across events. See the <a href="files/docs/switching.md" download>switching guide</a>.</p></details>
-<details><summary>qt.simulate(circuit, dt, t_end, solver="lu", *, accuracy=None, start="rest")</summary><p>Returns a <code>SimulationResult</code>. Read <code>t</code>, <code>v(node)</code>, <code>i(element)</code>, <code>residual_inf_a</code> and <code>solver</code>. The default is sparse LU. The network starts de-energized and takes <code>round(t_end / dt)</code> steps. With <code>start="pscad"</code> the sample at t = 0 averages two backward Euler half steps, as PSCAD/EMTDC does (<a href="files/docs/pscad.md" download>benchmark</a>).</p></details>
+<details><summary>qtransient.switching.simulate_switched</summary><p>The older first-order loop. It also accepts the quantum solvers. Pass a circuit, nominal step, end time and list of events. A <code>SwitchEvent(time_s, resistor, closed)</code> disconnects or restores a resistor after the boundary sample. Set <code>align_events=True</code> to split intervals at those times and <code>accuracy=goal</code> to track a voltage tolerance across events. See the <a href="files/docs/switching.md" download>switching guide</a>.</p></details>
+<details><summary>qtransient.control</summary><p>A control is a function of one argument, <code>now</code>. Read <code>now.v(node)</code> and <code>now.i(element)</code>, then act with <code>now.switch</code>, <code>now.trip</code>, <code>now.resistance</code> or <code>now.source</code>. <code>every(period)</code> samples a digital controller and <code>PI(kp, ki, low, high)</code> is a PI controller with output limits (<a href="files/docs/control.md" download>guide</a>).</p></details>
+<details><summary>qt.simulate(circuit, dt, t_end, solver="lu", *, accuracy=None, start="rest", control=None, events=())</summary><p>Returns a <code>SimulationResult</code>. Read <code>t</code>, <code>v(node)</code>, <code>i(element)</code>, <code>residual_inf_a</code> and <code>solver</code>. The default is sparse LU. The network starts de-energized and takes <code>round(t_end / dt)</code> steps. With <code>start="pscad"</code> the sample at t = 0 averages two backward Euler half steps, as PSCAD/EMTDC does (<a href="files/docs/pscad.md" download>benchmark</a>). With <code>control</code> or <code>events</code> the circuit changes during the run, and <code>run.events</code> lists every change with its exact time.</p></details>
 <details><summary>qt.HHLSolver and qt.VQLSSolver</summary><p>Both require a real symmetric positive definite matrix. HHL uses an analytic map by default. Set <code>mode="circuit"</code> for ideal Qiskit simulations up to 14 total qubits. VQLS optimizes a real-amplitude state. Set <code>seed</code> for repeatable starts. All final vector readout is ideal.</p></details>
 <details><summary>qt.voltage_gain and qt.VoltageTolerance</summary><p>Call <code>qt.voltage_gain(c, dt, end, node)</code> to compute a finite-horizon gain in ohms. The tolerable current residual is the voltage budget divided by this gain. Pass <code>qt.VoltageTolerance(node, atol_v)</code> as the accuracy argument with solver refinement disabled. Inspect <code>run.accuracy.met</code> and <code>unmet_steps</code>. The bound applies to a single unknown voltage with fixed topology and time step.</p></details>
 <details><summary>qt.compare_histories(circuit, dt, t_end, solver, node)</summary><p>Compare <code>max_isolated_error_v</code> using right-hand sides from the LU trajectory with <code>max_feedback_error_v</code> using the candidate solver’s own history. The two maxima may occur at different times.</p></details>

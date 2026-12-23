@@ -14,10 +14,12 @@ import qtransient as qt
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
+import closed_loop_converter as converter  # noqa: E402
 import first_simulation as first  # noqa: E402
 
 BLOCK = re.compile(r"```python\n(.*?)```\n\n```text\n(.*?)```", re.S)
-PAGES = {name: (ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "PYPI.md")}
+PAGES = {name: (ROOT / name).read_text(encoding="utf-8")
+         for name in ("README.md", "PYPI.md", "docs/control.md")}
 EXAMPLES = [(name, *pair) for name, text in PAGES.items() for pair in BLOCK.findall(text)]
 
 
@@ -57,6 +59,20 @@ def test_first_example_is_the_same_everywhere():
             assert a.r_series == b.r_series
         else:
             assert a.value == pytest.approx(b.value, rel=1e-12)
+
+
+def test_converter_example_is_the_same_everywhere():
+    code = next(c for c, _ in BLOCK.findall(PAGES["README.md"]) if "def controller" in c)
+    page = (ROOT / "website/index.html").read_text(encoding="utf-8")
+    shown = re.search(r'<pre id="control-example"><code>(.*?)</code></pre>', page, re.S).group(1)
+    assert html.unescape(re.sub(r"</?[bi]>", "", shown)).strip() == code.strip()
+
+    # The script behind the figure has the same circuit and gives the same waveforms.
+    namespace = {}
+    exec(code, namespace)
+    ours, theirs = converter.simulate(), namespace["run"]
+    np.testing.assert_allclose(ours.voltages, theirs.voltages, atol=1e-9)
+    assert ours.nodes == theirs.nodes and len(ours.events) == len(theirs.events)
 
 
 def exact_open_end_voltage():

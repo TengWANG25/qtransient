@@ -27,7 +27,12 @@ The last cycle has 3.8468 A RMS in winding AB, including switching ripple.
 Its 50 Hz component is 3.7065 A RMS. The [solver table](../benchmarks/inverter.csv)
 records these values for the LU reference.
 
-**Always pass the gates to `simulate_switched`.** The bare circuit lists
+The same gates run in `qt.simulate(c, dt=20e-6, t_end=.04, events=gates)`,
+which is [second order](control.md#checks) and gives 3.8551 A RMS at this
+step. A [control](control.md) can take the place of the gate list to close a
+loop around the inverter.
+
+**Always pass the gates to the simulator.** The bare circuit lists
 the on-resistance of all six devices. Without the initial gate assignments
 both devices in every leg conduct. Set `t_end=cycles/fundamental_hz` for
 the generated schedule. A longer run holds the last state after the final

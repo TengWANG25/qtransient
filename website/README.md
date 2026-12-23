@@ -11,7 +11,7 @@ Open `site-output/index.html` directly, or run `python -m http.server 8000 --bin
 
 The offline site keeps guides in `files/docs/`, tutorials in `files/notebooks/` and their supporting files at the same relative paths as in the source tree. Extract the whole documentation ZIP before following local links. The builder checks the homepage and the inline file links in the guides and notebook Markdown cells against the current build.
 
-The home page opens with the [first simulation](../examples/first_simulation.py). The builder runs it again and draws every fifth sample. The peaks use all samples.
+The home page opens with the [first simulation](../examples/first_simulation.py). The builder runs it again and draws every fifth sample. The peaks use all samples. The section on closed-loop control shows the saved figure of [its script](../examples/closed_loop_converter.py). A test keeps the code on the page the same as in the README.
 
 The generator checks all 36 configurations in [the CSV](../benchmarks/emt_accuracy.csv), recomputes five line traces and verifies peaks and maximum errors. The chart shows the first 251 samples. The metrics cover all 1,001 samples from 0 through 20 ms. The two controls in the benchmark explorer select existing results. The fault explorer regenerates load voltages at 20, 10 and 5 µs steps during the build, checks them against the [ngspice results](../benchmarks/spice.csv) and displays either voltage or the absolute error relative to the continuous solution. No simulations run in a visitor's browser.
 

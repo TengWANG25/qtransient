@@ -1,5 +1,10 @@
 # Scheduled switching and faults
 
+For new simulations use [`qt.simulate` with `events`](control.md). It takes
+the same events, is second order and also runs controls and diodes. This guide
+covers `simulate_switched`, the first-order loop for studies that exchange the
+linear solver or bound its voltage error.
+
 Use `qtransient.switching.simulate_switched` for passive linear circuits with
 known switching times. It integrates with backward Euler from zero stored
 energy. A switch can remove a resistor from the conducting network or
@@ -10,8 +15,7 @@ input circuit remains unchanged.
 
 The [48 V feeder](../examples/fault_clearing.py) includes a 0.6 Ω shunt
 named `fault`. A resistor starts connected. An opening at time zero
-disconnects the shunt before the first solve. The following is the event
-schedule for the [full example](../README.md#apply-and-clear-a-fault).
+disconnects the shunt before the first solve. This is the event schedule.
 
 ```python
 from qtransient.switching import SwitchEvent
