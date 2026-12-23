@@ -65,7 +65,10 @@ experimental. So do the additions after 1.0.0rc2: `FeedbackSolver`, the
 shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](feedback.md)), the `statistical`, `qae` and `resources` modules
 ([guide](statistical_switching.md)), `powerflow.write_psse_raw`
-([guide](psse.md)) and `simulate(..., start="pscad")` ([guide](pscad.md)). Pin an exact version for experiments that depend on those
+([guide](psse.md)), `simulate(..., start="pscad")` ([guide](pscad.md)) and
+`simulate(..., control=..., events=...)` with `add_switch`, `add_diode`,
+`SwitchEvent`, `ResistanceEvent` and `qtransient.control`
+([guide](control.md)). Pin an exact version for experiments that depend on those
 interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,

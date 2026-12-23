@@ -33,6 +33,8 @@ from qtransient.probe import voltage_probe
 
 ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
+    "docs/control.md",
+    "benchmarks/control.csv",
     "docs/api_compatibility.md",
     "docs/replication.md",
     "benchmarks/hardware.csv",
@@ -87,7 +89,7 @@ SOURCE_PATTERNS = (
     ".gitignore", "CHANGELOG.md", "MANIFEST.in", "README.md", "PYPI.md", "pyproject.toml",
     ".github/ISSUE_TEMPLATE/*.yml", ".github/pull_request_template.md",
     ".github/workflows/*.yml", "benchmarks/emt_accuracy.png", "docs/*.md",
-    "examples/*.py", "examples/first_simulation.png", "examples/line_energization.png", "examples/ieee118_power_flow.png",
+    "examples/*.py", "examples/first_simulation.png", "examples/closed_loop_converter.png", "examples/line_energization.png", "examples/ieee118_power_flow.png",
     "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/linsolve/*.py",
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",
     "tools/build_docs.py", "website/README.md",

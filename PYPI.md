@@ -1,6 +1,6 @@
 # qtransient
 
-qtransient simulates electromagnetic transients (EMT) and power flow in Python. Describe a circuit in a few lines, run it and read every voltage and current as a NumPy array.
+qtransient simulates electromagnetic transients (EMT) and power flow in Python. Describe a circuit in a few lines, run it and read every voltage and current as a NumPy array. Controllers and relays are Python functions that act on the running circuit.
 
 ![Open-end voltages of a 230 kV line after energization](https://raw.githubusercontent.com/TengWANG25/qtransient/main/examples/first_simulation.png)
 
@@ -52,11 +52,11 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 ## What it simulates
 
 - Transients in fixed linear circuits, with [results that match PSCAD/EMTDC](https://github.com/TengWANG25/qtransient/blob/main/docs/pscad.md) on two test circuits
-- [Faults and breakers](https://github.com/TengWANG25/qtransient/blob/main/docs/switching.md) that operate at set times
-- A [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) without feedback control, and a synchronous buck converter
+- [Events, controls and diodes](https://github.com/TengWANG25/qtransient/blob/main/docs/control.md): faults and breakers at set times, relays, converters with digital controllers and diode rectifiers
+- A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
 - AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), also from MATPOWER files, with export to PSS/E
 
-It has no controllers, relays, diodes, machines or travelling-wave lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
+It has no machines, saturating transformers, grid-following inverters or travelling-wave lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
 
 ## Quantum solver research
 

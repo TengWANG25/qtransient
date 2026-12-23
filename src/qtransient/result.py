@@ -39,6 +39,11 @@ class SimulationResult:
         Elapsed simulation time in seconds, including setup and gain analysis.
     solver : dict
         Solver name, settings and per-step statistics.
+    signals : dict
+        Values that a control recorded, one per time point. Each stays until
+        the next one. NaN before the first.
+    events : list
+        Every change of a switch, resistor or diode with its exact time.
     """
 
     t: np.ndarray
@@ -50,6 +55,8 @@ class SimulationResult:
     wall_time: float = 0.0
     residual_inf_a: np.ndarray = field(default_factory=lambda: np.empty(0))
     accuracy: VoltageReport | None = None
+    signals: dict[str, np.ndarray] = field(default_factory=dict)
+    events: list = field(default_factory=list)
 
     def v(self, node: str) -> np.ndarray:
         """Voltage of ``node`` to ground."""

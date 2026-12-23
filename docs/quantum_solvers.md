@@ -361,13 +361,13 @@ The [front page](../README.md#how-it-works) describes the EMT and power flow met
 
 The tests cover signed-clock circuits, Schur reduction, nonsymmetric Newton steps, synthetic nodal balances and analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The original EMT benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
 
-The simulator itself covers linear circuits with scheduled switching. The front page lists [what it cannot do yet](../README.md#what-it-cannot-do-yet). The backward Euler simulator has its own [energy-based voltage bound](switched_accuracy.md). Quantum backends reject unsupported matrices.
+Quantum solvers run on linear circuits, also with scheduled switching. [Controls and diodes](control.md) need the default solver. The front page lists [what it cannot do yet](../README.md#what-it-cannot-do-yet). The backward Euler simulator has its own [energy-based voltage bound](switched_accuracy.md). Quantum backends reject unsupported matrices.
 
 ## Related work and next steps
 
 Zhou, Feng and Zhang used HHL with residual correction in [QEMTP, Eq. (11) and Fig. 8](https://par.nsf.gov/servlets/purl/10267290#page=2). Their [NISQ-QEMTP paper, Section III and Table III](https://par.nsf.gov/servlets/purl/10347664) describes a VQLS formulation and hardware experiments. Quantum power flow [15] and [Feng et al., Section 4.3](https://www.sciopen.com/article/10.23919/IEN.2023.0008) provide related power-flow studies. QuGrid [8] covers other quantum grid applications. ANDES [7] is a reference for classical dynamic simulation.
 
-See the [roadmap](../ROADMAP.md) for proposed studies on network partitions, closed-loop controls, quantum measurements and hardware evaluation. The [accuracy notes](accuracy.md) describe what would need to change for variable topology.
+See the [roadmap](../ROADMAP.md) for proposed studies on network partitions, converter models, quantum measurements and hardware evaluation. The [accuracy notes](accuracy.md) describe what would need to change for variable topology.
 
 ## References
 
