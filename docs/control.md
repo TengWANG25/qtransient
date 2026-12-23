@@ -181,6 +181,17 @@ python -m pip install -e ".[test]"
 python examples/validate_control.py --out benchmark-run
 ```
 
+## Speed
+
+| Run | Steps | Changes | Time |
+| --- | ---: | ---: | ---: |
+| Converter in closed loop, 4 ms at 0.5 µs | 8,000 | 1,600 | 159 ms |
+| PWM inverter, 40 ms at 20 µs | 2,000 | 483 | 37 ms |
+| Three-phase diode rectifier, 100 ms at 20 µs | 5,000 | 64 | 54 ms |
+| Feeder with relay and breaker, 120 ms at 20 µs | 6,000 | 2 | 47 ms |
+
+These are medians of seven runs on one thread, in a virtual machine on a desktop computer with an Intel Core Ultra 7 265K, Python 3.10, NumPy 2.2.6 and SciPy 1.15.3. `simulate_switched` takes 574 ms for the inverter. For a line with 1,926 nodes and no changes, a control that does nothing raises the time for 2,000 steps from 213 ms to 311 ms. Large networks also need new factors after each change between two samples.
+
 ## Limits
 
 - **Solver.** Events, controls and diodes need the default sparse LU solver. [`simulate_switched`](switching.md) accepts the simulated quantum solvers and a voltage tolerance, but no controls.
@@ -188,7 +199,6 @@ python examples/validate_control.py --out benchmark-run
 - **Current chopping.** `now.switch` opens a switch even if it carries current. If this current flows through an inductor and has no other path, it is forced to zero at once. The voltage spike in the samples then depends on the time step. Give the current a path, such as a diode, or use `now.trip`.
 - **Jumps of a source.** A step in a waveform, such as `qt.step`, is not treated as a change. It enters as a ramp over one time step, and so do all sources at t = 0. Connect the source with a switch instead, which can also close at t = 0.
 - **Ideal devices.** Switches and diodes have no switching losses, reverse recovery or dead time. A control can add a dead time by setting the edges of two switches apart.
-- **Speed.** The control is a Python function that runs at every sample. Large networks also need new factors after each change between two samples.
 
 ## References
 
