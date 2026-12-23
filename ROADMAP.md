@@ -22,7 +22,7 @@ The six development milestones through 0.9 are integrated into `main`. The 1.0 c
 | 0.9 | [Device snapshot simulations](docs/hardware.md), [RC ramp error analysis](docs/readout_spice.md) and [26 PYPOWER comparisons](docs/mesh_validation.md) | Repeated physical runs with measured costs, accuracy over time and external replication |
 | 1.0 | [API and migration tests](docs/api_compatibility.md), [replication protocol](docs/replication.md) and [offline rehearsal](docs/hardware.md#rehearse-a-physical-trial-locally) | Review the contract, collect results from external researchers and compare with authorized physical runs |
 
-Since the candidate, `main` also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible.
+Since the candidate, `main` also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible. [Three-phase transformers](docs/transformer.md) come from their nameplate in every vector group. Their cores do not saturate yet.
 
 ## Next studies
 
@@ -38,7 +38,7 @@ Since the candidate, `main` also simulates [events, controls and diodes](docs/co
 
 ## Longer-term directions
 
-**Converters and line models.** Add a three-phase transformer, a grid-following inverter with its phase-locked loop and a battery behind a converter, and compare each with PSCAD. Investigate a travelling-wave line using propagation delay and reflection tests.
+**Converters and line models.** Let the cores of transformers saturate. Add a grid-following inverter with its phase-locked loop and a battery behind a converter. Compare each with PSCAD. Investigate a travelling-wave line using propagation delay and reflection tests.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 

@@ -1,5 +1,8 @@
 # Magnetically coupled inductors
 
+For a three-phase transformer use [`add_transformer`](transformer.md). It sets
+up the coils below from the numbers of the nameplate.
+
 Use `Circuit.add_mutual_inductance(first, second, mutual_h)` to specify
 the **signed mutual inductance in henries** of two existing windings.
 The first terminal of each inductor is the dot reference. A positive
