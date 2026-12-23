@@ -1,0 +1,43 @@
+name: debug crash in old SciPy
+
+on:
+  push:
+    branches: [claude/debug-old-scipy]
+
+permissions:
+  contents: read
+
+jobs:
+  crash:
+    name: ${{ matrix.what }} ${{ matrix.copy }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [branch, main, one-thread, mesh-only]
+        copy: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.what == 'main' && 'main' || 'claude/closed-loop-control' }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      - run: |
+          python -m pip install -q . pytest pypower "numpy==1.24.*" "scipy==1.10.*"
+          sudo apt-get update -qq && sudo apt-get install -y -qq gdb > /dev/null
+          lscpu | head -20; ldd --version | head -1; python -c "import numpy, scipy; print(numpy.__version__, scipy.__version__)"
+      - name: Repeat until it crashes
+        env:
+          OPENBLAS_NUM_THREADS: ${{ matrix.what == 'one-thread' && '1' || '4' }}
+        run: |
+          tests="tests"; count=5
+          if [ "${{ matrix.what }}" = mesh-only ]; then tests="tests/test_synthetic.py"; count=40; fi
+          for i in $(seq 1 $count); do
+            gdb -q -batch -ex "set disable-randomization off" -ex "set pagination off" -ex "handle SIGPIPE nostop noprint pass" \
+              -ex run -ex bt -ex "info registers" -ex "x/8i \$pc-16" -ex "info proc mappings" --args python -X faulthandler -m pytest -q $tests > log.txt 2>&1 || true
+            if grep -q "SIGSEGV" log.txt; then echo "run $i crashed"; grep -n "SIGSEGV" -A 400 log.txt | cut -c1-220 | head -260; exit 1; fi
+            echo "run $i: $(grep -E 'passed|failed' log.txt | tail -1)"
+          done
