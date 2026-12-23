@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional, Sequence
+from typing import Optional, Sequence, Union
 
-from . import transformer
+from . import line, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -22,10 +22,10 @@ class Element:
     """One circuit element.
 
     ``kind`` is one of ``"R"`` (also switches), ``"L"``, ``"C"``, ``"D"``
-    (diode), ``"V"`` (voltage source) and ``"I"`` (current source). For passive
-    elements the positive current direction is from ``n1`` to ``n2``. A diode
-    conducts from ``n1`` (anode) to ``n2`` (cathode). Its ``value`` is the
-    on-state resistance.
+    (diode), ``"W"`` (conductor of a line), ``"V"`` (voltage source) and ``"I"``
+    (current source). For passive elements the positive current direction is
+    from ``n1`` to ``n2``. A diode conducts from ``n1`` (anode) to ``n2``
+    (cathode). Its ``value`` is the on-state resistance.
     """
 
     name: str
@@ -67,6 +67,7 @@ class Circuit:
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
         self._transformers: dict[str, transformer.Transformer] = {}
+        self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
     def _add(self, element: Element) -> "Circuit":
@@ -195,6 +196,33 @@ class Circuit:
                         hv_neutral=hv_neutral, lv_neutral=lv_neutral)
         return self
 
+    def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,
+                 length_km: float, r_ohm_per_km: Union[float, Sequence[float]] = 0.0,
+                 l_h_per_km: Union[float, Sequence[float]],
+                 c_f_per_km: Union[float, Sequence[float]]) -> "Circuit":
+        """Transmission line on which waves travel, for one conductor or three phases.
+
+        Parameters
+        ----------
+        start, end : str or three of them
+            Node at each end, or the nodes of phases a, b and c.
+        length_km : float
+            Length in kilometres.
+        r_ohm_per_km, l_h_per_km, c_f_per_km : float or two of them
+            Resistance in ohms, inductance in henries and capacitance in farads per
+            kilometre. A three-phase line needs two numbers each, the first for the
+            positive and the second for the zero sequence. It is fully transposed.
+
+        A wave needs ``length_km * sqrt(l_h_per_km * c_f_per_km)`` seconds from one
+        end to the other. The time step of a simulation must not be longer.
+        Results give the currents into the line as ``name.start`` and ``name.end``,
+        or ``name.start.a`` to ``name.end.c``. The resistance is concentrated at the
+        ends and in the middle, and the data do not depend on the frequency.
+        """
+        line.add(self, name, start, end, length_km=length_km, r_ohm_per_km=r_ohm_per_km,
+                 l_h_per_km=l_h_per_km, c_f_per_km=c_f_per_km)
+        return self
+
     def add_capacitor(self, name: str, n1: str, n2: str, capacitance: float) -> "Circuit":
         """Capacitor in farads between ``n1`` and ``n2``."""
         val = _check_positive(name, "capacitance", capacitance)
@@ -266,8 +294,9 @@ class Circuit:
 
     def summary(self) -> str:
         inside = set().union(*(model.inside for model in self._transformers.values()))
-        shown = [el for el in self.elements if el.name not in inside]
-        lines = [f"Circuit {self.name!r}: {len(shown) + len(self._transformers)} elements, {len(self.nodes)} nodes"]
+        shown = [el for el in self.elements if el.name not in inside and el.kind != "W"]
+        count = len(shown) + len(self._transformers) + len(self._lines)
+        lines = [f"Circuit {self.name!r}: {count} elements, {len(self.nodes)} nodes"]
         units = {"R": "ohm", "L": "H", "C": "F"}
         for el in shown:
             if el.kind in units:
@@ -283,6 +312,8 @@ class Circuit:
                 lines.append(f"  I {el.name:<8} {el.n1} -> {el.n2}")
         for model in self._transformers.values():
             lines.append(f"  T {model.label}")
+        for model in self._lines.values():
+            lines.append(f"  W {model.label}")
         for (first, second), m in self._mutual.items():
             if first not in inside or second not in inside:
                 lines.append(f"  M {first} <-> {second}  {m:g} H")

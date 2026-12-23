@@ -37,6 +37,7 @@ from scipy.linalg.lapack import dpotrf, dpotrs
 from scipy.sparse.linalg import splu
 
 from .emt import _check_floating, _compile, _start_values, _time_grid
+from .line import Waves
 from .result import SimulationResult
 from .sources import _coincident
 from .switching import ResistanceEvent, SwitchEvent
@@ -57,6 +58,7 @@ STAGE = 1 - math.sqrt(0.5)
 #: is chosen after a change.
 WATCH, CHOOSE = 1e-9, 1e-12
 NONE = np.zeros(0, dtype=int)
+NO_CURRENT = np.zeros(0)
 
 
 class _Driven:
@@ -79,13 +81,14 @@ class _Point:
     """All voltages and currents at one instant.
 
     ``vu`` and ``vk`` are the unknown and the prescribed node voltages, ``vb``
-    and ``ib`` the branch voltages and currents, ``amps`` the current sources.
+    and ``ib`` the branch voltages and currents, ``amps`` the current sources and
+    ``iw`` the currents into the ends of transmission lines.
     """
 
-    __slots__ = ("vu", "vk", "vb", "ib", "amps")
+    __slots__ = ("vu", "vk", "vb", "ib", "amps", "iw")
 
-    def __init__(self, vu, vk, vb, ib, amps):
-        self.vu, self.vk, self.vb, self.ib, self.amps = vu, vk, vb, ib, amps
+    def __init__(self, vu, vk, vb, ib, amps, iw):
+        self.vu, self.vk, self.vb, self.ib, self.amps, self.iw = vu, vk, vb, ib, amps, iw
 
     def towards(self, other, part):
         """Linear interpolation. Only quantities that do not jump are used afterwards."""
@@ -106,9 +109,9 @@ class _Matrix:
 class Stepper:
     """State of one event-driven run. Controls see it through :class:`qtransient.control.Now`."""
 
-    def __init__(self, circuit, dt, events):
+    def __init__(self, circuit, dt, events, steps=math.inf):
         self.dt = dt
-        net = self.net = _compile(circuit, dt, open_resistors=frozenset(), diodes=True)
+        net = self.net = _compile(circuit, dt, open_resistors=frozenset(), diodes=True, lines=True)
         self.branch = {name: j for j, name in enumerate(net.br_names)}
         self.terminals = {name: parts for model in circuit._transformers.values()
                           for name, parts in model.currents.items()}
@@ -171,6 +174,15 @@ class Stepper:
         self.inject, self.drawn = ends[net.unknown], -ends[net.known].T
         self.emf = np.zeros(nb)
 
+        # Transmission lines: resistors to ground at both ends and current sources
+        # that follow from what the waves were one travel time ago.
+        self.lines = net.lines
+        if self.lines is not None:
+            self.waves, at = Waves(self.lines, dt, steps), self.lines.at.tocsc()
+            parts = at[:, net.unknown], at[:, net.known], self.lines.conductance[net.unknown][:, net.unknown]
+            self.w_u, self.w_k, self.g_w = [part.toarray() for part in parts] if self.dense else parts
+            self.jumps: list = []  # of the waves that leave, since the last sample
+
         self.kept: OrderedDict = OrderedDict()
         self.kept_entries = 0
         self.ready: dict = {}  # matrices of the present states, by width
@@ -195,8 +207,9 @@ class Stepper:
     def zero(self):
         """The network at rest."""
         nb = len(self.net.br_names)
+        ends = 0 if self.lines is None else len(self.lines.nodes)
         return _Point(np.zeros(self.net.unknown.size), np.zeros(self.net.known.size),
-                      np.zeros(nb), np.zeros(nb), np.zeros(len(self.currents)))
+                      np.zeros(nb), np.zeros(nb), np.zeros(len(self.currents)), np.zeros(ends))
 
     def _nodal(self, y):
         """Nodal matrix of uncoupled branches with conductances y."""
@@ -232,15 +245,18 @@ class Stepper:
         if open_branches.any():
             pattern = open_branches.tobytes()
             if pattern not in self.anchored:
-                net, joined = self.net, ~open_branches
+                net, joined, n = self.net, ~open_branches, len(self.net.nodes)
+                ends = NONE if self.lines is None else self.lines.nodes
                 try:
-                    _check_floating(net.nodes, net.unknown, net.known, net.br_a[joined],
-                                    net.br_c[joined], len(net.nodes))
+                    _check_floating(net.nodes, net.unknown, net.known, np.r_[net.br_a[joined], ends],
+                                    np.r_[net.br_c[joined], np.full(len(ends), n)], n)
                 except ValueError as error:
                     raise ValueError(f"at t = {self.time:.12g} s {error}") from None
                 self.anchored.add(pattern)
         ratio = width / self.dt
         matrix = ratio * self.g_l + self.g_c / ratio + self._nodal(self.y_r)
+        if self.lines is not None:
+            matrix = matrix + self.g_w
         self.factorizations += 1
         if self.dense:
             lower, info = dpotrf(matrix, lower=1, overwrite_a=1)
@@ -271,13 +287,42 @@ class Stepper:
         b = -(self.at @ drive)
         if amps.size:
             b = b + self.inject @ amps
+        iw = NO_CURRENT
+        if self.lines is not None:
+            iw = self.waves.arriving(t / self.dt) + self.lines.y @ (self.w_k @ vk)
+            b = b - iw @ self.w_u
         vu = matrix.solve(b)
         self.solves += 1
         own = self.a @ vu
         ib = matrix.y * own + drive
         if self.coupled is not None:
             ib = ib + matrix.ratio * (self.coupled @ own)
-        return _Point(vu, vk, own + prescribed, ib, amps)
+        if self.lines is not None:
+            iw = iw + self.lines.y @ (self.w_u @ vu)
+        return _Point(vu, vk, own + prescribed, ib, amps, iw)
+
+    def leaving(self, p):
+        """The waves that leave the ends of the lines at this point."""
+        return self.waves.leaving(self.w_u @ p.vu + self.w_k @ p.vk, p.iw)
+
+    def remember(self, step, p):
+        """Keep the waves of this sample.
+
+        A jump between two samples would travel as a ramp from one to the other,
+        with its middle at the wrong time. A share of the jump moves to the sample
+        before it, or stays out of the sample after it, so that the middle is right.
+        """
+        if self.lines is None:
+            return
+        w = self.leaving(p)
+        for t, jump in self.jumps:
+            early = 0.5 - (t / self.dt - (step - 1))
+            if early > 0:
+                self.waves.correct(step - 1, early * jump)
+            else:
+                w += early * jump
+        self.jumps.clear()
+        self.waves.record(step, w)
 
     def trapezoidal(self, matrix, p, t):
         """Point one step width after p."""
@@ -426,15 +471,19 @@ class Stepper:
                 return float(p.amps[i])
         for i, (label, *_) in enumerate(self.net.ideal_v):
             if label == name:
-                return float(self.delivered(p.ib, p.amps)[i])
-        inside = [label for label in self.terminals if label.startswith(f"{name}.")]
+                return float(self.delivered(p.ib, p.amps, p.iw)[i])
+        ends = [] if self.lines is None else self.lines.currents
+        if name in ends:
+            return float(p.iw[ends.index(name)])
+        inside = [label for label in [*self.terminals, *ends] if label.startswith(f"{name}.")]
         if inside:
             raise KeyError(f"{name!r} has several currents: {', '.join(inside)}")
         raise KeyError(f"no element named {name!r}")
 
-    def delivered(self, ib, amps):
+    def delivered(self, ib, amps, iw):
         """Currents that the ideal sources deliver, at one point or with one point per row."""
-        return ib @ self.k + amps @ self.drawn
+        out = ib @ self.k + amps @ self.drawn
+        return out if self.lines is None else out + iw @ self.w_k
 
     def due(self, t):
         """Whether the next queued change belongs to a time up to t."""
@@ -510,6 +559,8 @@ class Stepper:
         """Go from a change at ta to tb. Yield pairs of points with their times."""
         short = min(SHORT * self.dt, width / 2)
         matrix, q = self.settle(short, p, ta)
+        if self.lines is not None:
+            self.jumps.append((ta, self.leaving(q) - self.leaving(p)))
         yield p, q, ta, ta + short
         r = self.euler(matrix, q, ta + 2 * short)
         yield q, r, ta + short, ta + 2 * short
@@ -560,14 +611,15 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
     controls = [] if control is None else [control] if callable(control) else list(control)
     if not all(callable(call) for call in controls):
         raise TypeError("control must be a function or a sequence of functions")
-    m = Stepper(circuit, dt, events)
+    m = Stepper(circuit, dt, events, steps)
     net = m.net
     t = dt * np.arange(steps + 1)
     if m.queue and (max(m.queue)[0] >= t[-1] or _coincident(max(m.queue)[0], t[-1])):
         raise ValueError("events must occur before t_end")
     p = m.zero() if start == "rest" else _pscad_sample(m)
-    vu, vk, ib, amps = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps))
-    vu[0], vk[0], ib[0], amps[0] = p.vu, p.vk, p.ib, p.amps
+    vu, vk, ib, amps, iw = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps, p.iw))
+    vu[0], vk[0], ib[0], amps[0], iw[0] = p.vu, p.vk, p.ib, p.amps, p.iw
+    m.remember(0, p)
     now = Now(m)
     turned = False
     for k in range(steps + 1):
@@ -587,13 +639,14 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
         p, turned = m.advance(p, fresh, here, there)
         if not math.isfinite(p.vu.dot(p.vu) + p.ib.dot(p.ib)):
             raise ArithmeticError(f"nonfinite voltage or current at t = {there:.12g} s")
-        vu[k + 1], vk[k + 1], ib[k + 1], amps[k + 1] = p.vu, p.vk, p.ib, p.amps
+        vu[k + 1], vk[k + 1], ib[k + 1], amps[k + 1], iw[k + 1] = p.vu, p.vk, p.ib, p.amps, p.iw
+        m.remember(k + 1, p)
 
     volts = np.zeros((steps + 1, len(net.nodes)))
     volts[:, net.unknown], volts[:, net.known] = vu, vk
     series = set(m.series.values())
     currents = {name: ib[:, j] for j, name in enumerate(net.br_names) if j not in series}
-    delivered = m.delivered(ib, amps)
+    delivered = m.delivered(ib, amps, iw)
     for i, (name, *_) in enumerate(net.ideal_v):
         currents[name] = delivered[:, i]
     for name, b in m.series.items():
@@ -603,7 +656,11 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
 
     # Kirchhoff's current law at every free node, from the stored currents.
     imbalance = ib @ m.a - amps @ m.inject.T
-    scale = np.linalg.norm(np.abs(ib) @ abs(m.a) + np.abs(amps) @ np.abs(m.inject.T), axis=1)
+    total = np.abs(ib) @ abs(m.a) + np.abs(amps) @ np.abs(m.inject.T)
+    if m.lines is not None:
+        currents.update((name, iw[:, j]) for j, name in enumerate(m.lines.currents))
+        imbalance, total = imbalance + iw @ m.w_u, total + np.abs(iw) @ m.w_u
+    scale = np.linalg.norm(total, axis=1)
     residual = np.linalg.norm(imbalance, axis=1)
     return SimulationResult(
         t=t, nodes=list(net.nodes), voltages=volts, currents=circuit._reported(currents),

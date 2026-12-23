@@ -32,7 +32,6 @@ from run_pscad_benchmark import (ELECTRICAL, INPUT, RESULTS, SCRATCH, log, move_
                                  ports_of, safe, source_params, two_terminal, value_text)
 
 HERE = Path(__file__).resolve().parent
-base.LOG_FILE = HERE / "transformer_benchmark.log"
 
 DT_US, T_END, HZ = 50.0, 0.03, 60.0
 WYE, DELTA = 0, 1
@@ -201,7 +200,9 @@ def run_case(pscad, case, folder, out_file_cls, projects):
     log.info("  columns %s -> %s (expected %s)", out.columns(), path, signals)
 
 
-def main() -> int:
+def main(cases, run, log_file: Path) -> int:
+    """Run every case with ``run`` in a PSCAD of its own, or in one that already accepts scripts."""
+    base.LOG_FILE = log_file
     base.setup_logging()
     base.use_writable_com_cache()
     import mhi.pscad
@@ -230,9 +231,9 @@ def main() -> int:
     RESULTS.mkdir(exist_ok=True)
     projects, failures, started = [], 0, time.time()
     try:
-        for case in CASES:
+        for case in cases:
             try:
-                run_case(pscad, case, folder, OutFile, projects)
+                run(pscad, case, folder, OutFile, projects)
             except Exception:  # noqa: BLE001 - keep going with the other cases
                 failures += 1
                 log.error("case %s failed:\n%s", case[0], traceback.format_exc())
@@ -241,9 +242,9 @@ def main() -> int:
             safe(prj.unload)
         if launched:
             safe(pscad.quit)
-    log.info("done in %.0f s, %d of %d cases failed", time.time() - started, failures, len(CASES))
+    log.info("done in %.0f s, %d of %d cases failed", time.time() - started, failures, len(cases))
     return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(CASES, run_case, HERE / "transformer_benchmark.log"))
