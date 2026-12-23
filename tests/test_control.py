@@ -157,6 +157,28 @@ def test_no_oscillation_after_an_inductor_is_switched_off():
     assert run.i("S")[after].max() == 0
 
 
+@pytest.mark.parametrize("share", [0.02, 0.5, 0.69, 0.71, 0.9, 0.99, 0.9999])
+def test_no_oscillation_after_a_switch_that_closes_late_in_a_step(share):
+    """A coil with a time constant of 1 ns has no voltage two steps after the change."""
+    net = qt.Circuit().add_voltage_source("V", "s", "0", 100, r_series=10).add_resistor("R0", "s", "0", 1000)
+    net.add_switch("S", "s", "x", closed=False).add_inductor("L", "x", "y", 1e-6).add_resistor("R", "y", "0", 1000)
+    run = qt.simulate(net, 2e-5, 8e-4, events=[qt.SwitchEvent((10 + share) * 2e-5, "S", True)])
+    assert np.abs(run.vdiff("x", "y")[13:]).max() < 1e-4
+
+
+def test_no_oscillation_after_a_diode_that_turns_off_late_in_a_step():
+    """The angle of the source moves the end of the current through the time step."""
+    places = []
+    for degree in np.linspace(0, -360 * 60 * 2e-5, 21):
+        net = qt.Circuit().add_voltage_source("V", "s", "0", qt.sine(100, 60, degree), r_series=0.1)
+        net.add_inductor("L", "s", "x", 10e-3).add_diode("D", "x", "y").add_resistor("R", "y", "0", 10)
+        run = qt.simulate(net, 2e-5, 16e-3)
+        off, = (event.time_s for event in run.events if not event.closed)
+        places.append(off / 2e-5 % 1)
+        assert np.abs(run.vdiff("s", "x")[run.t > off + 4e-5]).max() < 1e-3
+    assert max(places) > 0.99
+
+
 # ---------------------------------------------------------------------------- diodes
 def test_diode_states_match_every_combination():
     """Solve random networks with all 2^n diode states and keep the one that fits."""

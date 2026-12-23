@@ -18,7 +18,9 @@ trapezoidal steps as the fixed loop in :mod:`qtransient.emt`. At a change it
    Here each covers a tenth of the time step instead of half of it, so their
    first-order error is 25 times smaller. The rest of the step uses the
    two-stage diagonally implicit Runge-Kutta method, which is second order and
-   damps strongly too (Alexander, 1977; Noda et al., 2009).
+   damps strongly too (Alexander, 1977; Noda et al., 2009). After a change late
+   in its step too little time is left for all this. Then the next step does the
+   same once more.
 
 Results stay on the uniform grid. docs/control.md has the equations, the
 references and the checks.
@@ -53,6 +55,8 @@ SNAP = 1e-6
 SHORT = 0.1
 #: Share of its step that a stage of the Runge-Kutta method covers.
 STAGE = 1 - math.sqrt(0.5)
+#: If a change leaves less than this share of its step, the next step is damped as well.
+LATE = 0.3
 #: Share of the largest voltage and current, now or right after a change so far,
 #: that counts as zero when a diode is watched during a step, and when its state
 #: is chosen after a change.
@@ -113,7 +117,7 @@ class Stepper:
         self.dt = dt
         net = self.net = _compile(circuit, dt, open_resistors=frozenset(), diodes=True, lines=True)
         self.branch = {name: j for j, name in enumerate(net.br_names)}
-        self.terminals = {name: parts for model in circuit._transformers.values()
+        self.terminals = {name: parts for model in circuit._models.values()
                           for name, parts in model.currents.items()}
         nb, n = len(net.br_names), len(net.nodes)
         elements = {el.name: el for el in circuit.elements}
@@ -192,6 +196,7 @@ class Stepper:
         self.factorizations = self.solves = 0
         self.log: list = []
         self.touched: dict = {}
+        self.new = False  # whether a change happened since the last damped steps
         self.queue: list = []
         self.count = 0
         for event in events:
@@ -219,6 +224,7 @@ class Stepper:
 
     def _apply_diodes(self):
         self.ready.clear()
+        self.new = True
         if self.diodes.size:
             self.y_r[self.diodes] = np.where(self.on, self.g_on, self.g_off)
             self.emf[self.diodes] = np.where(self.on, self.on_emf, 0.0)
@@ -420,6 +426,7 @@ class Stepper:
             if now and self.ohms[name] != ohms:
                 self.log.append(ResistanceEvent(float(t), name, self.ohms[name]))
         self.touched.clear()
+        self.new |= changed
         return changed
 
     def trip(self, name):
@@ -516,10 +523,12 @@ class Stepper:
         return best
 
     def advance(self, p, fresh, ta, tb):
-        """Carry point p from ta to the sample time tb.
+        """Carry point p from ta to the sample time tb. With ``fresh``, begin like after a change.
 
-        Return the point there and whether a diode or a tripped switch turned at
-        tb. Changes in the queue at tb are left for the caller.
+        Return the point there and whether the next step has to begin like this:
+        if a diode or a tripped switch turned at tb, or if the last change left too
+        little time to damp what it excited. Changes in the queue at tb are left for
+        the caller.
         """
         nearly = SNAP * self.dt
         most = 1000 + 10 * self.diodes.size
@@ -543,9 +552,10 @@ class Stepper:
                 if kind:
                     break
             else:
+                again = fresh and width < LATE * self.dt
                 if stop == tb:
-                    return right, False
-                p, ta, fresh = right, stop, self.carry_out_due(stop)
+                    return right, again
+                p, ta, fresh = right, stop, self.carry_out_due(stop) or again
                 continue
             at = t1 + share * (t2 - t1)
             if tb - at <= nearly:
@@ -559,8 +569,9 @@ class Stepper:
         """Go from a change at ta to tb. Yield pairs of points with their times."""
         short = min(SHORT * self.dt, width / 2)
         matrix, q = self.settle(short, p, ta)
-        if self.lines is not None:
+        if self.lines is not None and self.new:
             self.jumps.append((ta, self.leaving(q) - self.leaving(p)))
+        self.new = False
         yield p, q, ta, ta + short
         r = self.euler(matrix, q, ta + 2 * short)
         yield q, r, ta + short, ta + 2 * short
@@ -621,7 +632,7 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
     vu[0], vk[0], ib[0], amps[0], iw[0] = p.vu, p.vk, p.ib, p.amps, p.iw
     m.remember(0, p)
     now = Now(m)
-    turned = False
+    damp = False
     for k in range(steps + 1):
         here = float(t[k])
         while m.due(here):
@@ -630,13 +641,13 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
             now._move(k, here, p)
             for call in controls:
                 call(now)
-        fresh = m.commit(here) or turned
+        fresh = m.commit(here) or damp
         if k == steps:
             break
         there = float(t[k + 1])
         for source in m.sources.values():
             source.advance(here, there - here)
-        p, turned = m.advance(p, fresh, here, there)
+        p, damp = m.advance(p, fresh, here, there)
         if not math.isfinite(p.vu.dot(p.vu) + p.ib.dot(p.ib)):
             raise ArithmeticError(f"nonfinite voltage or current at t = {there:.12g} s")
         vu[k + 1], vk[k + 1], ib[k + 1], amps[k + 1], iw[k + 1] = p.vu, p.vk, p.ib, p.amps, p.iw
