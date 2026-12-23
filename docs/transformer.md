@@ -158,9 +158,47 @@ python -m pip install -e ".[test]"
 python examples/validate_transformer.py --out benchmark-run
 ```
 
+## Against PSCAD
+
+PSCAD/EMTDC 5.0.2 ran eight cases with its [classical transformer model](https://www.pscad.com/webhelp-v502-ol/Master_Library_Models/Transformers/Classical/3p2w_tx.htm). Three sources with resistance and inductance feed the transformer, which has copper loss, core loss and a magnetizing current. The load differs from phase to phase and has a capacitor on phase a. Each run starts from rest and covers 30 ms at a 50 µs step. With `start="pscad"`, which [forms the first sample as PSCAD does](pscad.md#how-pscad-forms-the-first-sample), both programs give the same values up to rounding errors.
+
+| Group | Windings in PSCAD | Largest difference of nine node voltages | Largest difference of six winding currents |
+| --- | --- | --- | --- |
+| `YNyn0` | Y and Y | 2.3 µV of 187 kV | 6.6 nA of 2.23 kA |
+| `Yyn0` | Y with an open neutral and Y | 0.6 µV of 187 kV | 5.7 nA of 1.97 kA |
+| `YNd1` | Y and delta that lags | 1.7 µV of 188 kV | 3.6 nA of 1.15 kA |
+| `YNd11` | Y and delta that leads | 2.2 µV of 188 kV | 3.7 nA of 1.15 kA |
+| `Dyn11` | Delta that lags and Y | 0.6 µV of 188 kV | 6.6 nA of 2.23 kA |
+| `Dyn1` | Delta that leads and Y | 0.6 µV of 188 kV | 6.6 nA of 2.23 kA |
+| `Dd0` | Delta and delta | 0.6 µV of 187 kV | 3.4 nA of 1.15 kA |
+| `Dyn1`, 13.8 kV/480 V | Delta that leads and Y | 8 nV of 11.3 kV | 1.6 nA of 3.26 kA |
+
+PSCAD reports the winding currents without the current of the core loss and one sample late. The comparison takes both into account.
+
+The arguments therefore take over the numbers of a PSCAD case.
+
+| PSCAD | `add_transformer` |
+| --- | --- |
+| Winding types, *Delta Lags or Leads Y* | `group`, as in the table above |
+| 3-Phase Transformer MVA, Line to Line Voltages, Base Operation Frequency | `rated_va`, `hv_v`, `lv_v`, `frequency_hz`, in VA, V and Hz |
+| Positive Sequence Leakage Reactance | `reactance_pu` |
+| Copper Losses | `resistance_pu` |
+| Eddy Current Losses | `core_loss_pu` |
+| Magnetizing Current, in percent | `magnetizing_pu`, in per unit |
+
+If winding #1 of the PSCAD case has the lower voltage, it is the `lv` side here. PSCAD's *Ideal Transformer Model*, which has no magnetizing current, and its saturation have no counterpart.
+
+The [PSCAD output](../examples/pscad/results) is archived with [every difference](../examples/pscad/pscad_transformer_summary.csv), so the comparison runs without PSCAD:
+
+```sh
+python examples/pscad/compare_transformer_with_pscad.py --out benchmark-run
+```
+
+The [script that built the cases](../examples/pscad/run_transformer_benchmark.py) runs on Windows with PSCAD 5 and its Python library `mhi.pscad`. It opens a PSCAD window of its own. Double-click `run_transformer_benchmark.bat` to start it.
+
 ## Limits
 
 - **No saturation.** The magnetizing current stays in proportion to the flux. A run shows no inrush current, no harmonics from the core and no ferroresonance.
-- **Separate cores.** The phases do not couple through the core, as in [PSCAD's classical model](https://www.pscad.com/webhelp/Master_Library_Models/Transformers/Classical/3p2w_tx.htm). A core with three limbs has another zero-sequence impedance.
+- **Separate cores.** The phases do not couple through the core, as in PSCAD's classical model. A core with three limbs has another zero-sequence impedance.
 - **Low frequencies.** Resistance and inductance do not depend on the frequency, and the windings have no capacitance of their own.
 - **Fixed ratio.** For a fixed tap, enter the voltage of that tap. The ratio cannot change during a run.

@@ -1,6 +1,6 @@
 """Three-phase transformers against nameplate tests, sequence networks and hand-built coils."""
 
-import csv
+import importlib
 import itertools
 from pathlib import Path
 
@@ -231,6 +231,23 @@ def test_a_grounded_corner_of_a_delta():
     run = qt.simulate(net, 50e-6, 0.05)
     assert abs(phasors(run, [run.v("la")])) == pytest.approx(33e3, rel=0.02)  # the full voltage between phases
     np.testing.assert_allclose(sum(run.i("T1.lv." + phase) for phase in "abc"), 0, atol=1e-6)
+
+
+@pytest.fixture(scope="module")
+def against_pscad():
+    """The script that compares the package with the archived PSCAD output."""
+    folder = Path(__file__).resolve().parents[1] / "examples" / "pscad"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(folder))
+        yield importlib.import_module("compare_transformer_with_pscad")
+
+
+@pytest.mark.parametrize("case", ["yn_yn", "y_yn", "yn_d_1", "yn_d_2", "d_yn_1", "d_yn_2", "d_d", "distribution"])
+def test_same_samples_as_pscad(against_pscad, case):
+    """A change of a loss by a thousandth of itself would show up at a few parts in ten million."""
+    settings = next(row[1:] for row in against_pscad.CASES if row[0] == case)
+    for quantity, (worst, peak) in against_pscad.compare(case, *settings).items():
+        assert worst < 1e-9 * peak, quantity
 
 
 def test_simulated_quantum_solver_runs_a_transformer():
