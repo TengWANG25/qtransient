@@ -8,36 +8,31 @@ permissions:
   contents: read
 
 jobs:
-  crash:
-    name: ${{ matrix.what }} ${{ matrix.copy }}
+  compare:
+    name: old and new SciPy ${{ matrix.copy }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        what: [branch, main, one-thread, mesh-only]
-        copy: [1, 2, 3]
+        copy: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ matrix.what == 'main' && 'main' || 'claude/closed-loop-control' }}
+          ref: claude/closed-loop-control
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.10"
-      - run: |
-          python -m pip install -q . pytest pypower "numpy==1.24.*" "scipy==1.10.*"
-          sudo apt-get update -qq && sudo apt-get install -y -qq gdb > /dev/null
-          lscpu | head -20; ldd --version | head -1; python -c "import numpy, scipy; print(numpy.__version__, scipy.__version__)"
-      - name: Repeat until it crashes
-        env:
-          OPENBLAS_NUM_THREADS: ${{ matrix.what == 'one-thread' && '1' || '4' }}
+      - name: Compare on a Zen 5 machine, else stop
         run: |
-          tests="tests"; count=5
-          if [ "${{ matrix.what }}" = mesh-only ]; then tests="tests/test_synthetic.py"; count=40; fi
-          for i in $(seq 1 $count); do
-            gdb -q -batch -ex "set disable-randomization off" -ex "set pagination off" -ex "handle SIGPIPE nostop noprint pass" \
-              -ex run -ex bt -ex "info registers" -ex "x/8i \$pc-16" -ex "info proc mappings" --args python -X faulthandler -m pytest -q $tests > log.txt 2>&1 || true
-            if grep -q "SIGSEGV" log.txt; then echo "run $i crashed"; grep -n "SIGSEGV" -A 400 log.txt | cut -c1-220 | head -260; exit 1; fi
-            echo "run $i: $(grep -E 'passed|failed' log.txt | tail -1)"
+          lscpu | grep -E "Model name|CPU family"
+          family=$(lscpu | awk -F: '/CPU family/{print $2+0}')
+          if [ "$family" != 26 ]; then echo "RESULT other processor"; exit 0; fi
+          python -m pip install -q . pytest pypower "numpy==1.24.*" "scipy==1.11.*"
+          for v in 1.11 1.10 1.11 1.10; do
+            python -m pip install -q --no-deps "scipy==$v.*"
+            python -c "import scipy; print('SciPy', scipy.__version__)"
+            code=0; python -m pytest -q > log.txt 2>&1 || code=$?
+            echo "RESULT SciPy $v exit $code: $(grep -E 'passed|failed|Segmentation' log.txt | tail -1)"
           done
