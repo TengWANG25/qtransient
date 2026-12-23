@@ -68,8 +68,9 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](psse.md)), `simulate(..., start="pscad")` ([guide](pscad.md)),
 `simulate(..., control=..., events=...)` with `add_switch`, `add_diode`,
 `SwitchEvent`, `ResistanceEvent` and `qtransient.control`
-([guide](control.md)) and `add_transformer` ([guide](transformer.md)). Pin an
-exact version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
+([guide](control.md)), `add_transformer` ([guide](transformer.md)) and
+`add_line` ([guide](line.md)). Pin an exact version for experiments that
+depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
 solver configuration, inputs and seeds alongside the results.

@@ -77,7 +77,7 @@ def compare_histories(
     Check isolated_solver and feedback.solver for inner convergence.
     """
     dt, _ = _time_grid(dt, t_end)
-    index = _output_index(_compile(circuit, dt), node)
+    index = _output_index(_compile(circuit, dt, lines=True), node)
     candidate = get_solver(solver)
     replay = _ReplayLU(candidate, index)
     sampled = _shared_sources(circuit)
