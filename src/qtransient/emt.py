@@ -240,7 +240,8 @@ def _check_floating(nodes, unknown, known, br_a, br_c, n) -> None:
     if floating:
         raise ValueError(
             f"node(s) {floating} have no conductive path to ground or to a voltage-source node, "
-            "so the nodal matrix is singular"
+            "so the nodal matrix is singular. Give them one, for example a large resistor or a "
+            "small capacitor to ground"
         )
 
 
@@ -572,7 +573,7 @@ def simulate(
         t=t,
         nodes=list(net.nodes),
         voltages=volts,
-        currents=currents,
+        currents=circuit._reported(currents),
         residual=residual,
         residual_inf_a=residual_inf,
         accuracy=report,
