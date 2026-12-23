@@ -63,7 +63,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Energization and other transients in fixed circuits | `qt.simulate` | [First simulation](#first-simulation), [tutorial 1](notebooks/01_line.ipynb) |
 | Faults, breakers and load changes at set times | `qt.simulate` with `events` | [Example](#apply-and-clear-a-fault), [guide](docs/control.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
 | Controllers, relays and converters in closed loop | `qt.simulate` with `control` | [Example](#close-a-control-loop), [guide](docs/control.md) |
-| Diode rectifiers | `add_diode` | [Guide](docs/control.md#diodes) |
+| Diode rectifiers for one or three phases | `add_rectifier` | [Example](#add-a-rectifier), [guide](docs/rectifier.md) |
 | Transmission lines with travelling waves | `add_line` | [Example](#add-a-transmission-line), [guide](docs/line.md) |
 | Three-phase transformers from their nameplate | `add_transformer` | [Example](#add-a-transformer), [guide](docs/transformer.md) |
 | Three-phase PWM inverter with a delta or wye load | `three_phase_inverter` | [Example](#run-a-three-phase-inverter), [guide](docs/inverter.md), [tutorial 6](notebooks/06_inverter.ipynb) |
@@ -75,7 +75,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 
 ## What it cannot do yet
 
-- **Ready-made converters and controls.** You write the control yourself. A PI controller is included, but no phase-locked loop, grid-following inverter or battery model.
+- **Ready-made converters and controls.** You write the control yourself. A PI controller is included, but no phase-locked loop, thyristor bridge, grid-following inverter or battery model.
 - **Machines and nonlinear devices.** There are no generators, motors or surge arresters. The core of a transformer does not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
 - **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
 - **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow.
@@ -87,9 +87,9 @@ The [roadmap](ROADMAP.md) lists planned work.
 
 | Compared with | Result |
 | --- | --- |
-| PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)) |
+| PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)). In 24 runs with diode rectifiers both programs approach the exact solution as the step shrinks. At 20 µs their line currents are at most 0.38 A apart, with peaks of up to 1.54 kA ([study](docs/rectifier.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and a rectifier during a voltage sag within 0.13 A of 2.40 kA ([study](docs/rectifier.md#choose-the-time-step)) |
 | PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
@@ -182,6 +182,35 @@ for phase in "abc":
 
 The delta winding turns the fault to ground into a fault between phases a and c, so the 13.8 kV side sees no ground current. The [guide](docs/transformer.md) adds a ground-fault relay and explains the vector groups.
 
+## Add a rectifier
+
+A 480 V supply feeds a smoothing capacitor and a load of 1.6 Ω through six diodes.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("rectifier")
+for phase, angle in zip("abc", (0, -120, 120)):
+    net.add_voltage_source(f"V{phase}", f"grid {phase}", "0", qt.sine(480 * (2 / 3)**0.5, 60, angle))
+    net.add_inductor(f"L{phase}", f"grid {phase}", phase, 100e-6)
+net.add_rectifier("R1", ["a", "b", "c"], "plus", "minus", forward_v=1)
+net.add_capacitor("C", "plus", "minus", 5e-3)
+net.add_resistor("load", "plus", "minus", 1.6)
+
+run = qt.simulate(net, dt=20e-6, t_end=0.1)
+cycle = run.t > 0.1 - 1 / 60
+volts, amps = run.vdiff("plus", "minus")[cycle], run.i("R1.a")[cycle]
+print(round(volts.mean(), 1), "V on the DC side, ripple", round(volts.max() - volts.min(), 1), "V")
+print(round((amps**2).mean()**0.5), "A RMS in phase a, peak", round(abs(amps).max()), "A")
+```
+
+```text
+628.9 V on the DC side, ripple 28.5 V
+333 A RMS in phase a, peak 542 A
+```
+
+The [guide](docs/rectifier.md) runs a motor drive through a voltage sag and builds a twelve-pulse rectifier.
+
 ## Close a control loop
 
 A switch and a diode convert 48 V to 12 V. Every 10 µs a digital controller reads the output voltage and the inductor current and sets the next pulse. A second load connects at 2 ms.
@@ -225,7 +254,7 @@ print(round(volts[-20:].mean(), 2), "V at the end")
 
 ![Output voltage, currents and three switching periods of the converter](examples/closed_loop_converter.png)
 
-The switch turns between the samples, and the simulation finds the instants at which the diode follows. The output voltage stays within 0.13 mV of an independent solution with matrix exponentials ([study](docs/control.md#checks)). The [guide](docs/control.md) lists what a control can read and change. It also trips a breaker at a current zero and builds a three-phase diode rectifier.
+The switch turns between the samples, and the simulation finds the instants at which the diode follows. The output voltage stays within 0.17 mV of an independent solution with matrix exponentials ([study](docs/control.md#checks)). The [guide](docs/control.md) lists what a control can read and change. It also trips a breaker at a current zero.
 
 ## Run a three-phase inverter
 

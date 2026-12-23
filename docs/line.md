@@ -81,7 +81,7 @@ Other data convert as follows.
 | --- | --- | --- | --- |
 | 50 µs | 6.8 and 9.2 | 97 A | 706.5 kV |
 | 25 µs | 13.6 and 18.4 | 48 A | 720.7 kV |
-| 20 µs | 17 and 23 | 8.0 A | 723.9 kV |
+| 20 µs | 17 and 23 | 7.9 A | 723.9 kV |
 | 10 µs | 34 and 46 | 3.2 A | 728.8 kV |
 | 5 µs | 68 and 92 | 1.3 A | 728.4 kV |
 | Exact solution | | of 1.94 kA | 728.9 kV |
