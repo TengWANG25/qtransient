@@ -473,7 +473,10 @@ class Stepper:
         if name in self.branch:
             return float(p.ib[self.branch[name]])
         if name in self.terminals:
-            return sum(sign * self.current(part, p) for part, sign in self.terminals[name])
+            total = 0.0  # added like the arrays of the result, which sum() would not do for numbers
+            for part, sign in self.terminals[name]:
+                total += sign * self.current(part, p)
+            return total
         for i, (label, *_) in enumerate(self.net.isrc):
             if label == name:
                 return float(p.amps[i])
