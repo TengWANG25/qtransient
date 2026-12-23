@@ -23,7 +23,7 @@ prediction and sparse LU solution are both −2/3 V. The example uses
 one measured bit, one system qubit, two clock qubits, one rotation
 ancilla and one branch label. Five qubits are sufficient.
 
-For an actual transient, use the [RC example in the README](../README.md#measure-one-signed-voltage).
+For an actual transient, use the [RC example](quantum_solvers.md#measure-one-signed-voltage).
 The [probe](../src/qtransient/probe.py) uses the existing fixed-step
 trapezoidal solver from time zero through the selected positive step.
 It retains the matrix, reduced injection vector including history, node

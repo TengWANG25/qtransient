@@ -6,6 +6,37 @@ const cases = (name, clock) => DATA.rows.filter(row =>
 const fmt = n => n.toLocaleString("en-US");
 const mV = v => (v * 1000).toLocaleString("en-US", {maximumSignificantDigits: 4});
 
+function plotEnergize() {
+  const run = DATA.energize;
+  const svg = id("energize");
+  function draw(tag, attrs, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    if (text !== undefined) node.textContent = text;
+    svg.append(node);
+  }
+  const x = t => 42 + 9.3 * t;
+  const y = v => 98 - 0.195 * v;
+  const label = {fill:"#bcd3dc"};
+  for (const v of [-400, -200, 0, 200, 400]) {
+    draw("line", {x1:x(0), x2:x(50), y1:y(v), y2:y(v), stroke:v ? "#385770" : "#69869b"});
+    draw("text", {...label, x:35, y:y(v)+4, "text-anchor":"end"}, v);
+  }
+  for (const v of [-run.sourcePeak, run.sourcePeak]) {
+    draw("line", {x1:x(0), x2:x(50), y1:y(v), y2:y(v), stroke:"#9fb9c6", "stroke-dasharray":"3 4"});
+  }
+  for (let t = 0; t <= 50; t += 10) {
+    draw("text", {...label, x:x(t), y:206, "text-anchor":t === 50 ? "end" : "middle"}, t === 50 ? "50 ms" : t);
+  }
+  ["A", "B", "C"].forEach((phase, j) => {
+    const points = run.kv[j].map((v, i) => x(i * run.stepMs).toFixed(2) + "," + y(v).toFixed(2));
+    draw("polyline", {points:points.join(" "), fill:"none", stroke:["#64e9d1", "#ffc570", "#ccafff"][j],
+      "stroke-width":1.7, "stroke-linejoin":"round", "stroke-dasharray":["none", "7 3", "2 2"][j]});
+    id("peak" + phase).textContent = run.peaks[j].toFixed(2) + " pu";
+  });
+}
+plotEnergize();
+
 function plot(clock) {
   controls.forEach(button => button.setAttribute("aria-pressed", String(button.textContent === clock)));
   const row = cases("line20", clock).find(r => r.method === "unrefined");
