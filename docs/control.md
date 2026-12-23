@@ -104,7 +104,7 @@ for event in run.events:
 `add_diode(name, anode, cathode, on_ohm=1e-3, off_ohm=1e6, forward_v=0.0)` has the current
 
 $$
-i = \frac{v}{R_\text{off}} + \frac{\max(v - V_f,\,0)}{R_\text{on}}
+i = \frac{v}{R_\text{off}} + \frac{\max(v - V_f, 0)}{R_\text{on}}
 $$
 
 at the voltage $v$ from anode to cathode. A three-phase rectifier with a smoothing capacitor takes six of them.
@@ -140,7 +140,7 @@ Between changes the loop takes the trapezoidal steps of the fixed simulation. A 
 
 **Which diodes.** Inductor currents and capacitor voltages carry over. After a change the state of every diode has to agree with its voltage. This is a linear complementarity problem. The diode current above rises steadily with the voltage, so the problem has one solution. The loop finds it with the block pivoting of Júdice and Pires (1994), which turns all diodes with a wrong state at once and falls back to one at a time. It does this in a short backward Euler step right after the change. Such a step should ideally be small (Lei, 2022).
 
-**After the change.** The trapezoidal rule answers a jump with a voltage that alternates in sign from sample to sample. Martí and Lin (1989) stop this with two backward Euler steps, each half a time step wide. Backward Euler is first order, so these steps cost accuracy (Tant and Driesen, 2018). The loop therefore makes them short, a tenth of the time step $\Delta t$ each. A backward Euler step of width $w$ is off by about $w^2 x''/2$, where $x''$ is the second derivative of the current or voltage. Two short steps leave $0.01\,\Delta t^2 x''$, two half steps $0.25\,\Delta t^2 x''$.
+**After the change.** The trapezoidal rule answers a jump with a voltage that alternates in sign from sample to sample. Martí and Lin (1989) stop this with two backward Euler steps, each half a time step wide. Backward Euler is first order, so these steps cost accuracy (Tant and Driesen, 2018). The loop therefore makes them short, a tenth of the time step $\Delta t$ each. A backward Euler step of width $w$ is off by about $w^2 x''/2$, where $x''$ is the second derivative of the current or voltage. Two short steps leave $0.01 \Delta t^2 x''$, two half steps $0.25 \Delta t^2 x''$.
 
 The time $r$ that remains until the next sample or known change is covered by one step of the two-stage diagonally implicit Runge-Kutta method (Alexander, 1977), which Noda et al. (2009) proposed for transient simulation. For $\dot x = f(x)$ it reads
 
@@ -150,9 +150,9 @@ x_2 = x_0 + (1-\gamma) r f(x_1) + \gamma r f(x_2),\qquad
 \gamma = 1 - \tfrac{1}{\sqrt 2}.
 $$
 
-It is second order and damps fast modes. Both parts are needed. If a switch cuts off an inductor current $i_0$, the Runge-Kutta step alone ends with the voltage $\sqrt 2\,L i_0/(\gamma r)$ instead of zero, and the trapezoidal rule would carry it on as an oscillation. The short steps come first and remove the jump.
+It is second order and damps fast modes. Both parts are needed. If a switch cuts off an inductor current $i_0$, the Runge-Kutta step alone ends with the voltage $\sqrt 2 L i_0/(\gamma r)$ instead of zero, and the trapezoidal rule would carry it on as an oscillation. The short steps come first and remove the jump.
 
-If a change leaves less than $0.3\,\Delta t$ of its step, all three parts are too short to damp a fast mode. The next step then begins with the short steps as well. In one of the [tests](../tests/test_control.py) a diode turns off just before a sample. The coil in front of it should have no voltage from then on. Without this rule its voltage would alternate between 2.6 V and −2.6 V in a 100 V circuit.
+If a change leaves less than $0.3 \Delta t$ of its step, all three parts are too short to damp a fast mode. The next step then begins with the short steps as well. In one of the [tests](../tests/test_control.py) a diode turns off just before a sample. The coil in front of it should have no voltage from then on. Without this rule its voltage would alternate between 2.6 V and −2.6 V in a 100 V circuit.
 
 **Matrices.** A backward Euler step of width $w$ has the conductances $w/L$ and $C/w$. These are the trapezoidal values $h/(2L)$ and $2C/h$ for $h = 2w$, so all parts share one assembly. The loop keeps the factors for up to 256 combinations of switch state and width. A change that falls between two samples needs new factors for the shortened steps around it. Networks with up to 100 unknown nodes use dense Cholesky factors, larger ones sparse LU.
 

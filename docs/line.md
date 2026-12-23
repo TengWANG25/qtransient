@@ -115,8 +115,8 @@ The currents count into the line at both ends. With power flowing from `start` t
 Each end of the line is a resistor to ground in parallel with a current source. The source follows from what left both ends one travel time $\tau$ earlier ([Dommel, 1969](https://doi.org/10.1109/TPAS.1969.292459)). A quarter of the line's resistance $R$ sits at each end and half of it in the middle. For the voltage $v$ and the current $i$ into the line at one end, and $v'$ and $i'$ at the other end, this gives
 
 $$
-i(t) = \frac{v(t)}{Z} - \frac{1+h}{2}\,w'(t-\tau) - \frac{1-h}{2}\,w(t-\tau),\qquad
-w = \frac{v}{Z} + h\,i,\qquad w' = \frac{v'}{Z} + h\,i',
+i(t) = \frac{v(t)}{Z} - \frac{1+h}{2} w'(t-\tau) - \frac{1-h}{2} w(t-\tau),\qquad
+w = \frac{v}{Z} + h i,\qquad w' = \frac{v'}{Z} + h i',
 $$
 
 $$

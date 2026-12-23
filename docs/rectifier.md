@@ -119,7 +119,7 @@ Each AC terminal has two diodes, one to `plus` and one from `minus`. Each diode 
 Take a constant DC current $I$, an inductance $L$ per phase and the peak $\hat V$ of the voltage from phase to neutral. While the current commutates from one phase to the next, the diodes of both conduct, and the voltage between the two phases drives the commutation through both inductances. It takes the overlap angle $\mu$ and lowers the mean DC voltage $V_d$ ([lecture slides](https://ocw.tudelft.nl/wp-content/uploads/4._Diode_Rectifiers.pdf), 21 to 24):
 
 $$
-\cos\mu = 1 - \frac{2\omega L I}{\sqrt 3\,\hat V},\qquad
+\cos\mu = 1 - \frac{2\omega L I}{\sqrt 3 \hat V},\qquad
 V_d = \frac{3\sqrt 3}{\pi}\hat V - \frac{3}{\pi}\omega L I .
 $$
 
