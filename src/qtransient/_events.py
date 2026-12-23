@@ -110,6 +110,8 @@ class Stepper:
         self.dt = dt
         net = self.net = _compile(circuit, dt, open_resistors=frozenset(), diodes=True)
         self.branch = {name: j for j, name in enumerate(net.br_names)}
+        self.terminals = {name: parts for model in circuit._transformers.values()
+                          for name, parts in model.currents.items()}
         nb, n = len(net.br_names), len(net.nodes)
         elements = {el.name: el for el in circuit.elements}
 
@@ -417,12 +419,17 @@ class Stepper:
             return -float(p.ib[self.series[name]])
         if name in self.branch:
             return float(p.ib[self.branch[name]])
+        if name in self.terminals:
+            return float(sum(sign * p.ib[self.branch[part]] for part, sign in self.terminals[name]))
         for i, (label, *_) in enumerate(self.net.isrc):
             if label == name:
                 return float(p.amps[i])
         for i, (label, *_) in enumerate(self.net.ideal_v):
             if label == name:
                 return float(self.delivered(p.ib, p.amps)[i])
+        inside = [label for label in self.terminals if label.startswith(f"{name}.")]
+        if inside:
+            raise KeyError(f"{name!r} has several currents: {', '.join(inside)}")
         raise KeyError(f"no element named {name!r}")
 
     def delivered(self, ib, amps):
@@ -599,7 +606,7 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
     scale = np.linalg.norm(np.abs(ib) @ abs(m.a) + np.abs(amps) @ np.abs(m.inject.T), axis=1)
     residual = np.linalg.norm(imbalance, axis=1)
     return SimulationResult(
-        t=t, nodes=list(net.nodes), voltages=volts, currents=currents,
+        t=t, nodes=list(net.nodes), voltages=volts, currents=circuit._reported(currents),
         residual=np.divide(residual, scale, out=np.zeros(steps + 1), where=scale > 0),
         residual_inf_a=np.abs(imbalance).max(axis=1),
         solver=dict(name="lu", method="trapezoidal, damped after each change",

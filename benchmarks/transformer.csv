@@ -1,0 +1,25 @@
+case,quantity,unit,dt_s,max_error,peak
+"wye to delta, 230/33 kV",fault current,A,8e-05,1.13418,4152.22
+"wye to delta, 230/33 kV","line current, high side",A,8e-05,0.900275,572.329
+"wye to delta, 230/33 kV","phase voltage, low side",V,8e-05,143.047,46054.1
+"wye to delta, 230/33 kV",fault current,A,4e-05,0.283978,4152.32
+"wye to delta, 230/33 kV","line current, high side",A,4e-05,0.261901,572.329
+"wye to delta, 230/33 kV","phase voltage, low side",V,4e-05,41.8976,46055.7
+"wye to delta, 230/33 kV",fault current,A,2e-05,0.0778816,4152.34
+"wye to delta, 230/33 kV","line current, high side",A,2e-05,0.0714958,572.329
+"wye to delta, 230/33 kV","phase voltage, low side",V,2e-05,11.4295,46056
+"wye to delta, 230/33 kV",fault current,A,1e-05,0.0184491,4152.34
+"wye to delta, 230/33 kV","line current, high side",A,1e-05,0.0186606,572.329
+"wye to delta, 230/33 kV","phase voltage, low side",V,1e-05,2.98855,46056
+"delta to wye, 13.8 kV/480 V",fault current,A,8e-05,6.74171,89602.1
+"delta to wye, 13.8 kV/480 V","line current, high side",A,8e-05,0.136304,1863.85
+"delta to wye, 13.8 kV/480 V","phase voltage, low side",V,8e-05,0.474355,402.454
+"delta to wye, 13.8 kV/480 V",fault current,A,4e-05,1.6857,89602.1
+"delta to wye, 13.8 kV/480 V","line current, high side",A,4e-05,0.0340816,1863.86
+"delta to wye, 13.8 kV/480 V","phase voltage, low side",V,4e-05,0.112696,402.455
+"delta to wye, 13.8 kV/480 V",fault current,A,2e-05,0.421093,89602.8
+"delta to wye, 13.8 kV/480 V","line current, high side",A,2e-05,0.00851367,1863.89
+"delta to wye, 13.8 kV/480 V","phase voltage, low side",V,2e-05,0.0282706,402.465
+"delta to wye, 13.8 kV/480 V",fault current,A,1e-05,0.105276,89602.9
+"delta to wye, 13.8 kV/480 V","line current, high side",A,1e-05,0.00212848,1863.89
+"delta to wye, 13.8 kV/480 V","phase voltage, low side",V,1e-05,0.0070451,402.465

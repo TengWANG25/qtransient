@@ -53,10 +53,11 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 
 - Transients in fixed linear circuits, with [results that match PSCAD/EMTDC](https://github.com/TengWANG25/qtransient/blob/main/docs/pscad.md) on two test circuits
 - [Events, controls and diodes](https://github.com/TengWANG25/qtransient/blob/main/docs/control.md): faults and breakers at set times, relays, converters with digital controllers and diode rectifiers
+- [Three-phase transformers](https://github.com/TengWANG25/qtransient/blob/main/docs/transformer.md) from their nameplate, in every vector group of wye and delta windings, with the same results as PSCAD's classical model in seven of them
 - A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
 - AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), also from MATPOWER files, with export to PSS/E
 
-It has no machines, saturating transformers, grid-following inverters or travelling-wave lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
+It has no machines, saturating cores, grid-following inverters or travelling-wave lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
 
 ## Quantum solver research
 
