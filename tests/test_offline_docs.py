@@ -8,12 +8,15 @@ import sys
 from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
+from conftest import needs_qiskit
+
 import qtransient as qt
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@needs_qiskit
 def test_downloads_preserve_the_source_layout(tmp_path):
     site = tmp_path / "site"
     subprocess.run([sys.executable, str(ROOT / "tools/build_docs.py"), "--out", str(site)],

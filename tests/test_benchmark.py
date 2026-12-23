@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 import pytest
+from conftest import needs_qiskit
 from scipy import sparse
 
 import qtransient as qt
@@ -103,6 +104,7 @@ def test_benchmark_source_replay_current_and_exports(tmp_path):
     assert data["rows"][2]["original_kappa"] == pytest.approx(1.0)
 
 
+@needs_qiskit
 def test_benchmark_circuit_cost_and_feedback():
     c = rc()
     report = qt.benchmark(c, 1e-5, 5e-5, "out",
@@ -134,6 +136,7 @@ def test_wrong_monitor():
                      accuracy=qt.VoltageTolerance("a", 1e-3))
 
 
+@needs_qiskit
 def test_schur_metadata_reports_inner_resources_without_losing_the_reduction():
     tree = qt.SchurSolver(qt.LUSolver(), size=1)
     signed = qt.SchurSolver(qt.SignedHHLSolver(3), size=1)

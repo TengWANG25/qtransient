@@ -9,6 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
+from ._optional import require_qiskit
+
+require_qiskit("qtransient.hardware")
 from qiskit.transpiler import generate_preset_pass_manager
 
 from .measurement import HHLReadout, SignedEstimate, _integer, _check_register

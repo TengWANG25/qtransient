@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "examples")]
 
 import qtransient as qt
+import first_simulation as first
 from line_energization import build_circuit
 from fault_clearing import CLEAR, END, ON, continuous, feeder
 from qtransient.switching import simulate_switched
@@ -86,7 +87,7 @@ SOURCE_PATTERNS = (
     ".gitignore", "CHANGELOG.md", "MANIFEST.in", "README.md", "PYPI.md", "pyproject.toml",
     ".github/ISSUE_TEMPLATE/*.yml", ".github/pull_request_template.md",
     ".github/workflows/*.yml", "benchmarks/emt_accuracy.png", "docs/*.md",
-    "examples/*.py", "examples/line_energization.png", "examples/ieee118_power_flow.png",
+    "examples/*.py", "examples/first_simulation.png", "examples/line_energization.png", "examples/ieee118_power_flow.png",
     "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/linsolve/*.py",
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",
     "tools/build_docs.py", "website/README.md",
@@ -126,6 +127,14 @@ def benchmark_rows():
     if keys != expected or len(rows) != len(expected):
         raise ValueError("Expected all 36 distinct benchmark configurations")
     return rows
+
+
+def energize_traces():
+    """Three phases of the first simulation in kV, every fifth sample. Peaks use all samples."""
+    run = qt.simulate(first.build_circuit(), first.DT, first.END)
+    volts = [run.v(f"{phase}{first.SECTIONS}") for phase in "abc"]
+    return dict(kv=[np.round(v[::5] / 1e3, 2).tolist() for v in volts], stepMs=5e3 * first.DT,
+                sourcePeak=first.PEAK / 1e3, peaks=[float(np.abs(v).max() / first.PEAK) for v in volts])
 
 
 def line_traces(rows):
@@ -408,7 +417,7 @@ def build(out):
     if out == ROOT or out in ROOT.parents or any(out in (ROOT / name).parents for name in sources):
         raise ValueError("Choose a separate site output directory")
     rows = benchmark_rows()
-    data = json.dumps({"rows": rows, "traces": line_traces(rows),
+    data = json.dumps({"rows": rows, "energize": energize_traces(), "traces": line_traces(rows),
                        "scaling": scaling_rows(rows), "fault": fault_traces(),
                        "inverter": inverter_traces(), "readout": readout_rows(),
                        "hardware": hardware_rows(), "meshMaxMW": mesh_max_mw(),

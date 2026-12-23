@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Compare simulated quantum solvers with sparse LU. Explore hybrid AC and DC power flow on synthetic networks through 16,384 buses in the qtransient 1.0.0rc2 release candidate.">
+<meta name="description" content="Simulate electromagnetic transients and power flow in Python with qtransient. Energize lines, apply faults, run a PWM inverter and solve AC power flow. Open source, MIT license.">
 <title>qtransient · Power system simulation in Python</title>
 <link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
 <script defer src="data.js"></script><script defer src="app.js"></script>
@@ -11,31 +11,158 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
-<nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#tutorials">Tutorials</a><a href="#benchmarks">Benchmarks</a><a href="#api">API</a><a href="#project">Project</a></nav>
+<nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#models">Models</a><a href="#tutorials">Tutorials</a><a href="#api">API</a><a href="#quantum">Quantum research</a></nav>
 <a class="download" href="files/qtransient-1.0.0rc2.zip" download>Get 1.0.0rc2</a></div></header>
 <main id="main">
 <section class="intro"><div class="wrap split">
 <div><div class="label">Python library &nbsp; / &nbsp; Release candidate</div>
-<h1>Quantum solvers<br>for power systems</h1>
-<p class="lead">Compare simulated quantum linear solvers with sparse LU. See how a small error in one time step changes the voltage waveform that follows.</p>
-<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#hardware">Explore simulated hardware</a></div>
-<p class="meta">Python 3.10+ &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; Runs on a CPU</p></div>
-<div class="scope"><div class="chart-top"><h2>Line energization</h2><div class="switch" aria-label="HHL clock qubits" role="group">
+<h1>Power system<br>simulation in Python</h1>
+<p class="lead">Simulate electromagnetic transients and power flow. Describe a circuit in a few lines, run it and read every voltage and current as a NumPy array.</p>
+<div class="actions"><a class="primary" href="#start">Run a simulation</a><a href="#models">See what it can model</a></div>
+<p class="meta">Python 3.10+ &nbsp; · &nbsp; NumPy and SciPy &nbsp; · &nbsp; MIT license</p></div>
+<div class="scope"><div class="chart-top"><h2>Energizing a 230 kV line</h2></div>
+<div class="legend"><span>Open-end voltage (kV)</span><span class="lu">a</span><span class="hhl">b</span><span class="coil-c">c</span></div>
+<svg id="energize" viewBox="0 0 520 216" role="img" aria-label="Open-end voltages of the three phases during 50 milliseconds after closing"></svg>
+<div class="chart-bottom"><div><small>Peak, phase a</small><strong id="peakA"></strong></div><div><small>Peak, phase b</small><strong id="peakB"></strong></div><div><small>Peak, phase c</small><strong id="peakC"></strong></div></div>
+<p class="note">100 km line with an open end, closed at the voltage peak of phase a. The dashed lines mark the source peak, 1 pu. Sparse LU with 10 µs steps.</p></div>
+</div></section>
+<div class="wrap body">
+<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#models">What it simulates</a><a href="#fault">Fault clearing</a><a href="#inverter">PWM inverter</a><a href="#tutorials">Notebook tutorials</a><a href="#api">Python API</a><a href="#quantum">Quantum research</a><a href="#replicate">Replication guide</a><a href="#hardware">Simulated hardware</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#benchmarks">Benchmark explorer</a><a href="#project">Cite and contribute</a></div></aside>
+<div class="article">
+<section id="start">
+<div class="label">Getting started</div><h2>Energize a line</h2>
+<p>Install the release candidate in a fresh Python environment. It needs only NumPy and SciPy.</p>
+<pre><code>python -m pip install https://github.com/TengWANG25/qtransient/archive/refs/heads/main.zip</code></pre>
+<p>Then close a 230 kV source onto a 100 km line whose far end is open. The three breaker poles close together at the voltage peak of phase a.</p>
+<pre id="first-example"><code><b>import</b> qtransient <b>as</b> qt
+
+<b>def</b> pi_section(net, start, end, r, l, c):
+    net.add_resistor(f"R{start}", start, f"{start}m", r)
+    net.add_inductor(f"L{start}", f"{start}m", end, l)
+    net.add_capacitor(f"C{start}s", start, "0", c / 2)
+    net.add_capacitor(f"C{start}r", end, "0", c / 2)
+
+peak = 230e3 * (2 / 3) ** 0.5  # V, phase to ground
+net = qt.Circuit("line energization")
+<b>for</b> phase, angle <b>in</b> zip("abc", (90, -30, 210)):
+    source = qt.sine(peak, 60, angle)
+    net.add_voltage_source(f"V{phase}", f"s{phase}", "0", source, r_series=3.8)
+    net.add_inductor(f"Ls{phase}", f"s{phase}", f"{phase}0", 0.1)
+    <b>for</b> k <b>in</b> range(10):  # ten sections of 10 km
+        pi_section(net, f"{phase}{k}", f"{phase}{k + 1}", 0.5, 12.945e-3, 89e-9)
+
+run = qt.simulate(net, dt=10e-6, t_end=50e-3)
+<b>for</b> phase <b>in</b> "abc":
+    print(phase, round(abs(run.v(f"{phase}10")).max() / peak, 2), "pu")</code></pre>
+<p class="result"><strong>Expected output</strong> &nbsp; <code>a 2.31 pu</code>, <code>b 1.55 pu</code>, <code>c 1.59 pu</code>. A quarter of the time step and four times as many sections give 2.27 pu in phase a. The <a href="files/examples/first_simulation.py" download>script behind the plot</a> names the source of the line data.</p>
+<p>To run the tests, notebooks and studies, extract the <a href="files/qtransient-1.0.0rc2.zip" download>candidate ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. This also installs the test and plotting tools.</p>
+<pre><code>python -m pip install -e ".[dev]"
+python -m pytest -q</code></pre>
+</section>
+<section id="models">
+<div class="label">Scope</div><h2>What can you simulate?</h2>
+<div class="rows">
+<a href="files/docs/validation.md" download><strong>Transients in fixed circuits</strong><span>Resistors, inductors, capacitors, coupled windings and sources, with the trapezoidal method.</span><em>Guide</em></a>
+<a href="files/docs/switching.md" download><strong>Faults and breakers</strong><span>Connect or disconnect a resistor at set times.</span><em>Guide</em></a>
+<a href="files/docs/inverter.md" download><strong>Three-phase PWM inverter</strong><span>Delta or wye load, sinusoidal PWM or your own duty cycles, no feedback control.</span><em>Guide</em></a>
+<a href="files/docs/statistical_switching.md" download><strong>Statistical switching</strong><span>Peak overvoltages over many closing angles and their 2% value.</span><em>Guide</em></a>
+<a href="files/docs/power_flow.md" download><strong>AC and DC power flow</strong><span>Newton and fast decoupled methods. Read MATPOWER files and export to PSS/E.</span><em>Guide</em></a>
+</div>
+<h3>What it cannot do yet</h3>
+<p>Sources and switches follow times set before the run, so there are no controllers, relays or diodes. There are no machines, saturating transformers or travelling-wave lines. Every run starts with all voltages and currents at zero. Circuits with switching events use a first-order method that needs small steps.</p>
+<h3>How it was checked</h3>
+<div class="tablebox"><table aria-label="Validation results"><thead><tr><th>Compared with</th><th>Largest difference</th></tr></thead><tbody>
+<tr><td><a href="files/docs/pscad.md" download>PSCAD/EMTDC 5.0.2</a>, nine runs</td><td>under 1e-12 V</td></tr>
+<tr><td><a href="files/docs/spice.md" download>ngspice</a>, 1 V line at 5 µs steps</td><td>5.4 mV</td></tr>
+<tr><td><a href="files/docs/inverter_spice.md" download>ngspice</a>, inverter at 5 µs steps</td><td>27 mA of 3.85 A</td></tr>
+<tr><td><a href="files/docs/power_flow.md" download>PYPOWER</a>, 14 to 300 buses</td><td>under 1e-9 pu and 1e-7°</td></tr>
+</tbody></table></div>
+<p>The PSCAD runs use <code>start="pscad"</code>, which forms the first sample as PSCAD does.</p>
+</section>
+<section id="fault">
+<div class="label">Switched circuits &nbsp; / &nbsp; 48 V feeder</div>
+<h2>How high does the voltage rise after clearing?</h2>
+<p>A 0.6 Ω shunt closes at 8.01 ms and opens at 12.01 ms. The shaded interval marks the fault. Select a smaller step to see how the numerical waveform approaches the continuous solution.</p>
+<div class="filters">
+<label>Nominal time step<select id="faultStep"><option value="20">20 µs</option><option value="10">10 µs</option><option value="5">5 µs</option></select></label>
+<label>Plot<select id="faultPlot"><option value="wave">Load voltage</option><option value="error">Absolute voltage error</option></select></label>
+</div>
+<div class="scope fault-plot">
+<div class="legend"><span id="faultUnits">Load voltage (V)</span><span class="lu" id="faultLU">Sparse LU</span><span class="hhl" id="faultExact">Continuous</span></div>
+<svg id="faultTrace" role="img" aria-label="Load voltage during a shunt fault" viewBox="0 0 570 215"></svg>
+<div class="chart-bottom" aria-live="polite">
+<div><small>LU peak after clearing</small><strong id="faultPeak"></strong></div>
+<div><small>LU vs ngspice</small><strong id="spiceDelta"></strong></div>
+<div><small>HHL vs LU</small><strong id="solverDelta"></strong></div>
+</div></div>
+<p class="result" id="faultNote" aria-live="polite"></p>
+<p>The plot compares backward Euler with the continuous state equations. The two differences below the plot are maximum absolute errors over 20 ms. The ngspice comparison uses a separate circuit deck. The simulated HHL run uses six clock qubits, ideal readout and a 1 mV solver target.</p>
+<p><a href="files/benchmarks/fault_clearing.csv" download>Five solver runs</a> &nbsp; · &nbsp; <a href="files/docs/switched_accuracy.md" download>Voltage bound</a> &nbsp; · &nbsp; <a href="files/benchmarks/spice.csv" download>ngspice data</a> &nbsp; · &nbsp; <a href="files/docs/spice.md" download>Validation guide</a></p>
+</section>
+<section id="inverter">
+<div class="label">Three-phase PWM &nbsp; / &nbsp; Delta load</div>
+<h2>What changes when one winding draws more current?</h2>
+<p>A 48 V bridge drives three magnetically coupled windings. Change the resistance of AB from 6 Ω to 3 Ω, then compare the winding currents with the currents in the supply lines. BC and CA stay at 6 Ω.</p>
+<div class="filters">
+<label>AB resistance<select id="invLoad"><option value="6">6 Ω · Balanced</option><option value="3">3 Ω · Unbalanced</option></select></label>
+<label>Current traces<select id="invView"><option value="0">Windings</option><option value="3">Supply lines</option></select></label>
+</div>
+<div class="scope inverter-plot">
+<div class="legend"><span>Current (A)</span><span id="legA" class="lu"></span><span id="legB" class="hhl"></span><span id="legC" class="coil-c"></span></div>
+<svg id="inverterTrace" role="img" aria-label="Three currents during the last cycle" viewBox="0 0 570 237"></svg>
+<div class="chart-bottom" id="invRms" aria-live="polite"></div>
+</div>
+<p id="invSummary" class="result" aria-live="polite"></p>
+<p>These sparse LU runs use a 50 Hz reference, a 1 kHz carrier and a 20 µs nominal step. The plot shows the second cycle. RMS values weight each interval by its duration, including the extra samples at gate changes.</p>
+<p><a href="files/notebooks/06_inverter.ipynb" download>Notebook 6</a> &nbsp; · &nbsp; <a href="files/docs/inverter.md" download>Model and controls</a> &nbsp; · &nbsp; <a href="files/benchmarks/inverter.csv" download>Eight HHL runs</a> &nbsp; · &nbsp; <a href="files/docs/inverter_spice.md" download>ngspice protocol</a> &nbsp; · &nbsp; <a href="files/benchmarks/inverter_spice.csv" download>Current errors</a></p>
+</section>
+<section id="tutorials">
+<div class="label">JupyterLab</div><h2>Nine notebooks to work through</h2>
+<p>All nine notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
+<pre><code>python -m pip install -e ".[tutorial]"
+python -m jupyterlab notebooks</code></pre>
+<div class="rows">
+<a href="files/notebooks/01_line.ipynb" download><strong>Line energization</strong><span>Compare the classical and HHL voltage traces on a two-section line.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/02_accuracy.ipynb" download><strong>Adaptive refinement</strong><span>Change the error budget and examine the corrections each step needs.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/03_power_flow.ipynb" download><strong>Power flow</strong><span>Inspect the bus angles and the power mismatch behind a convergence flag.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/04_solver_study.ipynb" download><strong>Scaling and validation</strong><span>Compare HHL call counts and the continuous-time voltage reference.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/05_fault_clearing.ipynb" download><strong>Fault clearing</strong><span>Check a feeder transient against a piecewise continuous solution.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/06_inverter.ipynb" download><strong>Three-phase PWM</strong><span>Trace an unbalanced delta load through three coupled windings.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/07_readout.ipynb" download><strong>Signed voltage readout</strong><span>Reverse the current and compare shot uncertainty with measurement bias.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/08_scaling.ipynb" download><strong>Scaling to 16,384 buses</strong><span>Measure the work behind an eight-variable quantum subproblem.</span><em>Download .ipynb</em></a>
+<a href="files/notebooks/09_hardware.ipynb" download><strong>Device noise and voltage error</strong><span>Decode archived counts in the source ZIP and separate three sources of error.</span><em>Download .ipynb</em></a>
+</div></section>
+<section id="api">
+<div class="label">Python reference</div><h2>Core functions</h2>
+<p>Import the package as <code>qt</code>. Voltages are in volts, currents in amperes and time in seconds unless shown otherwise.</p>
+<details open><summary>qt.Circuit(name)</summary><p>Build a fixed linear network with <code>add_resistor</code>, <code>add_inductor</code>, <code>add_capacitor</code>, <code>add_voltage_source</code> and <code>add_current_source</code>. Each takes a name, two nodes and a value or waveform. Use <code>"0"</code> for ground. Ideal voltage sources require a grounded negative terminal.</p></details>
+<details><summary>qtransient.probe.voltage_probe</summary><p>Choose a positive step and a free node in a fixed circuit. The result contains the reduced nodal matrix, injection vector, component index and reference voltage from LU history.</p></details>
+<details><summary>qtransient.measurement.prepare_hhl_readout</summary><p>Pass the matrix, right-hand side and component. Call <code>plan.run(shots=4096, seed=7)</code> for an estimate in the original units and an individual 95% interval. See the <a href="files/docs/readout.md" download>readout guide</a> for optional Aer noise and backend compilation.</p></details>
+<details><summary>qt.inverter.three_phase_inverter</summary><p>Returns the bridge circuit and its complementary gate events. Use <code>connection="delta"</code> or <code>connection="wye"</code>. Pass the gates to <code>simulate_switched</code> with <code>align_events=True</code>. Supply a custom duty table with <code>qt.inverter.pwm_events</code>.</p></details>
+<details><summary>qt.Circuit.add_mutual_inductance</summary><p>Provide two inductor names and their signed mutual inductance in henries. The first terminal of each winding is its dot reference. The group must have a positive-definite inductance matrix. See the <a href="files/docs/mutual.md" download>coupled-coil derivation</a>.</p></details>
+<details><summary>qtransient.switching.simulate_switched</summary><p>Pass a circuit, nominal step, end time and list of events. A <code>SwitchEvent(time_s, resistor, closed)</code> disconnects or restores a resistor after the boundary sample. Set <code>align_events=True</code> to split intervals at those times and <code>accuracy=goal</code> to track a voltage tolerance across events. See the <a href="files/docs/switching.md" download>switching guide</a>.</p></details>
+<details><summary>qt.simulate(circuit, dt, t_end, solver="lu", *, accuracy=None, start="rest")</summary><p>Returns a <code>SimulationResult</code>. Read <code>t</code>, <code>v(node)</code>, <code>i(element)</code>, <code>residual_inf_a</code> and <code>solver</code>. The default is sparse LU. The network starts de-energized and takes <code>round(t_end / dt)</code> steps. With <code>start="pscad"</code> the sample at t = 0 averages two backward Euler half steps, as PSCAD/EMTDC does (<a href="files/docs/pscad.md" download>benchmark</a>).</p></details>
+<details><summary>qt.HHLSolver and qt.VQLSSolver</summary><p>Both require a real symmetric positive definite matrix. HHL uses an analytic map by default. Set <code>mode="circuit"</code> for ideal Qiskit simulations up to 14 total qubits. VQLS optimizes a real-amplitude state. Set <code>seed</code> for repeatable starts. All final vector readout is ideal.</p></details>
+<details><summary>qt.voltage_gain and qt.VoltageTolerance</summary><p>Call <code>qt.voltage_gain(c, dt, end, node)</code> to compute a finite-horizon gain in ohms. The tolerable current residual is the voltage budget divided by this gain. Pass <code>qt.VoltageTolerance(node, atol_v)</code> as the accuracy argument with solver refinement disabled. Inspect <code>run.accuracy.met</code> and <code>unmet_steps</code>. The bound applies to a single unknown voltage with fixed topology and time step.</p></details>
+<details><summary>qt.compare_histories(circuit, dt, t_end, solver, node)</summary><p>Compare <code>max_isolated_error_v</code> using right-hand sides from the LU trajectory with <code>max_feedback_error_v</code> using the candidate solver’s own history. The two maxima may occur at different times.</p></details>
+<details><summary>qt.SignedHHLSolver and qt.DilationSolver</summary><p>The signed clock handles both signs of eigenvalue on a real symmetric nonsingular system. Wrap it in a dilation solver to handle a real nonsymmetric Newton matrix at twice the dimension.</p></details>
+<details><summary>qt.SchurSolver and qt.powerflow.newton_power_flow</summary><p>For a large Jacobian use <code>qt.SchurSolver(qt.DilationSolver(qt.SignedHHLSolver(12, refine_iters=4)), size=8)</code> as the Newton solver. Check the original mismatch and the cost of classical elimination.</p></details>
+<details><summary>qt.powerflow.dc_power_flow and ac_power_flow</summary><p>Use <code>qt.powerflow.from_ppc</code> for a PYPOWER case. Check <code>converged</code> and <code>mismatch[-1]</code>. DC checks the largest absolute non-reference active power imbalance in per unit. Fast decoupled AC checks voltage-scaled P and Q mismatches. Angles are in degrees and magnitudes in per unit.</p></details>
+<details><summary>qt.FeedbackSolver and the shot controllers</summary><p>Wrap <code>HHLSolver</code> or <code>VQLSSolver</code> to read the solution out from a finite number of copies and refine it until <code>tol</code>. <code>IntegralShots</code>, <code>KalmanShots</code>, <code>SeekingShots</code> and <code>DeadlineShots</code> set the copies or HHL runs of each step; <code>TimeModel</code> adds a cost per step. Read <code>copies</code>, <code>hhl_runs</code> and <code>seconds</code> from <code>result.solver</code> (<a href="files/docs/feedback.md" download>guide</a>).</p></details>
+<details><summary>qt.closing_angle_peaks and qtransient.qae</summary><p>Sweep the closing angle of a switched sine and take <code>qt.two_percent_value</code> of the peaks. <code>qt.qae_probabilities</code> gives the outcome distribution of ideal canonical amplitude estimation, and <code>qtransient.resources</code> estimates a reversible EMT oracle (<a href="files/docs/statistical_switching.md" download>guide</a>).</p></details>
+<details><summary>qt.powerflow.write_psse_raw(case, path, q_limits=True)</summary><p>Writes a PSS/E RAW revision 33 file. Pass <code>q_limits=False</code> to widen generator reactive limits so that PSS/E solves the same equations (<a href="files/docs/psse.md" download>guide</a>).</p></details>
+</section>
+<section id="quantum">
+<div class="label">Quantum solver research</div>
+<h2>How far does a small solver error travel?</h2>
+<p>The linear solver can be exchanged. Compare simulated quantum linear solvers with sparse LU and see how a small error in one time step changes the voltage waveform that follows. Every quantum run here is simulated on a classical computer, and no study shows a speedup.</p>
+<div class="scope readout-plot"><div class="chart-top"><h3>Line energization</h3><div class="switch" aria-label="HHL clock qubits" role="group">
 <span>Clock qubits</span><button aria-pressed="true">5</button><button aria-pressed="false">6</button><button aria-pressed="false">7</button><button aria-pressed="false">8</button></div></div>
 <div class="legend"><span>Load voltage (V)</span><span class="lu">Sparse LU</span><span class="hhl">HHL</span></div>
 <svg id="trace" viewBox="0 0 520 216" role="img" aria-label="Load voltage over the first five milliseconds"></svg>
 <div class="chart-bottom" aria-live="polite"><div><small>LU peak</small><strong id="luPeak"></strong></div><div><small>HHL peak</small><strong id="hPeak"></strong></div><div><small>Max. error</small><strong id="hErr"></strong></div></div>
 <p class="note">First 5 ms shown. Peaks and error cover 20 ms with 20 µs steps, ideal HHL and no refinement.</p></div>
-</div></section>
-<div class="wrap body">
-<aside><div><div class="label">On this page</div><a href="#start">Quick start</a><a href="#replicate">Replication guide</a><a href="#tutorials">Notebook tutorials</a><a href="#hardware">Simulated hardware</a><a href="#networks">Large networks</a><a href="#readout">Signed voltages</a><a href="#inverter">PWM inverter</a><a href="#fault">Fault clearing</a><a href="#benchmarks">Benchmark explorer</a><a href="#api">Python API</a><a href="#project">Cite and contribute</a></div></aside>
-<div class="article">
-<section id="start">
-<div class="label">Getting started</div><h2>Run a series RLC circuit</h2>
-<p>Extract the <a href="files/qtransient-1.0.0rc2.zip" download>candidate ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. In a fresh Python environment, install the package with the test and plotting tools.</p>
-<pre><code>python -m pip install -e ".[dev]"
-python -m pytest -q</code></pre>
-<h3>Compare the capacitor voltage</h3>
+<h3>Set a voltage tolerance</h3>
 <p>Apply a 1 V step. Run a classical reference and set a 1 mV solver-error target at the capacitor. The adaptive run stops if it cannot establish that target.</p>
 <pre><code><b>import</b> qtransient <b>as</b> qt
 
@@ -53,6 +180,7 @@ run = qt.simulate(c, dt=1e-5, t_end=5e-3,
 print(run.accuracy.met)
 print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 <p class="result"><strong>Expected output</strong> &nbsp; <code>True</code> and <code>0.115</code> mV. The comparison uses identical time grids. The bound assumes exact arithmetic and excludes time-discretization and component-model errors.</p>
+<p>Building circuits needs Qiskit. The <code>quantum</code> and <code>dev</code> extras install it. The <a href="files/docs/quantum_solvers.md" download>research guide</a> lists every study.</p>
 </section>
 <section id="replicate">
 <div class="label">Research verification</div>
@@ -63,22 +191,6 @@ print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 <div class="rows">
 <a href="files/docs/replication.md" download><strong>Replication protocol</strong><span>Review the equations, pass criteria and reporting instructions.</span><em>Guide</em></a>
 <a href="files/docs/api_compatibility.md" download><strong>Migration to 1.0</strong><span>Check existing scripts and identify experimental interfaces.</span><em>Guide</em></a>
-</div></section>
-<section id="tutorials">
-<div class="label">JupyterLab</div><h2>Experiment with the solvers</h2>
-<p>All nine notebooks are included in the source ZIP. Install the tutorial tools in the same environment, then open a notebook and run all cells.</p>
-<pre><code>python -m pip install -e ".[tutorial]"
-python -m jupyterlab notebooks</code></pre>
-<div class="rows">
-<a href="files/notebooks/01_line.ipynb" download><strong>Line energization</strong><span>Compare the classical and HHL voltage traces on a two-section line.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/02_accuracy.ipynb" download><strong>Adaptive refinement</strong><span>Change the error budget and examine the corrections each step needs.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/03_power_flow.ipynb" download><strong>Power flow</strong><span>Inspect the bus angles and the power mismatch behind a convergence flag.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/04_solver_study.ipynb" download><strong>Scaling and validation</strong><span>Compare HHL call counts and the continuous-time voltage reference.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/05_fault_clearing.ipynb" download><strong>Fault clearing</strong><span>Check a feeder transient against a piecewise continuous solution.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/06_inverter.ipynb" download><strong>Three-phase PWM</strong><span>Trace an unbalanced delta load through three coupled windings.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/07_readout.ipynb" download><strong>Signed voltage readout</strong><span>Reverse the current and compare shot uncertainty with measurement bias.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/08_scaling.ipynb" download><strong>Scaling to 16,384 buses</strong><span>Measure the work behind an eight-variable quantum subproblem.</span><em>Download .ipynb</em></a>
-<a href="files/notebooks/09_hardware.ipynb" download><strong>Device noise and voltage error</strong><span>Decode archived counts in the source ZIP and separate three sources of error.</span><em>Download .ipynb</em></a>
 </div></section>
 <section id="hardware">
 <div class="label">Simulated hardware &nbsp; / &nbsp; Five qubits</div>
@@ -158,43 +270,6 @@ python -m jupyterlab notebooks</code></pre>
 <p>Clock bias compares ideal HHL with LU. Added noise bias compares the gate and readout model with ideal HHL. Intervals describe sampling uncertainty for a single voltage. All 36 cases ran locally with simulated measurements.</p>
 <p><a href="files/benchmarks/readout.csv" download>36 estimates</a> &nbsp; · &nbsp; <a href="files/docs/readout.md" download>Method and noise settings</a> &nbsp; · &nbsp; <a href="files/notebooks/07_readout.ipynb" download>Tutorial 7</a></p>
 </section>
-<section id="inverter">
-<div class="label">Three-phase PWM &nbsp; / &nbsp; Delta load</div>
-<h2>What changes when one winding draws more current?</h2>
-<p>A 48 V bridge drives three magnetically coupled windings. Change the resistance of AB from 6 Ω to 3 Ω, then compare the winding currents with the currents in the supply lines. BC and CA stay at 6 Ω.</p>
-<div class="filters">
-<label>AB resistance<select id="invLoad"><option value="6">6 Ω · Balanced</option><option value="3">3 Ω · Unbalanced</option></select></label>
-<label>Current traces<select id="invView"><option value="0">Windings</option><option value="3">Supply lines</option></select></label>
-</div>
-<div class="scope inverter-plot">
-<div class="legend"><span>Current (A)</span><span id="legA" class="lu"></span><span id="legB" class="hhl"></span><span id="legC" class="coil-c"></span></div>
-<svg id="inverterTrace" role="img" aria-label="Three currents during the last cycle" viewBox="0 0 570 237"></svg>
-<div class="chart-bottom" id="invRms" aria-live="polite"></div>
-</div>
-<p id="invSummary" class="result" aria-live="polite"></p>
-<p>These sparse LU runs use a 50 Hz reference, a 1 kHz carrier and a 20 µs nominal step. The plot shows the second cycle. RMS values weight each interval by its duration, including the extra samples at gate changes.</p>
-<p><a href="files/notebooks/06_inverter.ipynb" download>Notebook 6</a> &nbsp; · &nbsp; <a href="files/docs/inverter.md" download>Model and controls</a> &nbsp; · &nbsp; <a href="files/benchmarks/inverter.csv" download>Eight HHL runs</a> &nbsp; · &nbsp; <a href="files/docs/inverter_spice.md" download>ngspice protocol</a> &nbsp; · &nbsp; <a href="files/benchmarks/inverter_spice.csv" download>Current errors</a></p>
-</section>
-<section id="fault">
-<div class="label">Switched circuits &nbsp; / &nbsp; 48 V feeder</div>
-<h2>How high does the voltage rise after clearing?</h2>
-<p>A 0.6 Ω shunt closes at 8.01 ms and opens at 12.01 ms. The shaded interval marks the fault. Select a smaller step to see how the numerical waveform approaches the continuous solution.</p>
-<div class="filters">
-<label>Nominal time step<select id="faultStep"><option value="20">20 µs</option><option value="10">10 µs</option><option value="5">5 µs</option></select></label>
-<label>Plot<select id="faultPlot"><option value="wave">Load voltage</option><option value="error">Absolute voltage error</option></select></label>
-</div>
-<div class="scope fault-plot">
-<div class="legend"><span id="faultUnits">Load voltage (V)</span><span class="lu" id="faultLU">Sparse LU</span><span class="hhl" id="faultExact">Continuous</span></div>
-<svg id="faultTrace" role="img" aria-label="Load voltage during a shunt fault" viewBox="0 0 570 215"></svg>
-<div class="chart-bottom" aria-live="polite">
-<div><small>LU peak after clearing</small><strong id="faultPeak"></strong></div>
-<div><small>LU vs ngspice</small><strong id="spiceDelta"></strong></div>
-<div><small>HHL vs LU</small><strong id="solverDelta"></strong></div>
-</div></div>
-<p class="result" id="faultNote" aria-live="polite"></p>
-<p>The plot compares backward Euler with the continuous state equations. The two differences below the plot are maximum absolute errors over 20 ms. The ngspice comparison uses a separate circuit deck. The simulated HHL run uses six clock qubits, ideal readout and a 1 mV solver target.</p>
-<p><a href="files/benchmarks/fault_clearing.csv" download>Five solver runs</a> &nbsp; · &nbsp; <a href="files/docs/switched_accuracy.md" download>Voltage bound</a> &nbsp; · &nbsp; <a href="files/benchmarks/spice.csv" download>ngspice data</a> &nbsp; · &nbsp; <a href="files/docs/spice.md" download>Validation guide</a></p>
-</section>
 <section id="benchmarks">
 <div class="label">Experimental results</div><h2>What does one millivolt cost?</h2>
 <p>Choose a circuit and clock size to update both tables. The first compares correction strategies without scaling. The adaptive method targets a 1 mV error bound with up to six additional solves per step.</p>
@@ -226,28 +301,8 @@ python examples/line_energization.py
 python examples/ieee118_power_flow.py</code></pre>
 <p>The first command checks the unrefined line results at 20 µs against small Qiskit circuits. The IEEE 118-bus example evaluates HHL analytically. Add <code>--vqls</code> to include the slower hybrid AC case.</p>
 </section>
-<section id="api">
-<div class="label">Python reference</div><h2>Core functions</h2>
-<p>Import the package as <code>qt</code>. Voltages are in volts, currents in amperes and time in seconds unless shown otherwise.</p>
-<details open><summary>qt.Circuit(name)</summary><p>Build a fixed linear network with <code>add_resistor</code>, <code>add_inductor</code>, <code>add_capacitor</code>, <code>add_voltage_source</code> and <code>add_current_source</code>. Each takes a name, two nodes and a value or waveform. Use <code>"0"</code> for ground. Ideal voltage sources require a grounded negative terminal.</p></details>
-<details><summary>qtransient.probe.voltage_probe</summary><p>Choose a positive step and a free node in a fixed circuit. The result contains the reduced nodal matrix, injection vector, component index and reference voltage from LU history.</p></details>
-<details><summary>qtransient.measurement.prepare_hhl_readout</summary><p>Pass the matrix, right-hand side and component. Call <code>plan.run(shots=4096, seed=7)</code> for an estimate in the original units and an individual 95% interval. See the <a href="files/docs/readout.md" download>readout guide</a> for optional Aer noise and backend compilation.</p></details>
-<details><summary>qt.inverter.three_phase_inverter</summary><p>Returns the bridge circuit and its complementary gate events. Use <code>connection="delta"</code> or <code>connection="wye"</code>. Pass the gates to <code>simulate_switched</code> with <code>align_events=True</code>. Supply a custom duty table with <code>qt.inverter.pwm_events</code>.</p></details>
-<details><summary>qt.Circuit.add_mutual_inductance</summary><p>Provide two inductor names and their signed mutual inductance in henries. The first terminal of each winding is its dot reference. The group must have a positive-definite inductance matrix. See the <a href="files/docs/mutual.md" download>coupled-coil derivation</a>.</p></details>
-<details><summary>qtransient.switching.simulate_switched</summary><p>Pass a circuit, nominal step, end time and list of events. A <code>SwitchEvent(time_s, resistor, closed)</code> disconnects or restores a resistor after the boundary sample. Set <code>align_events=True</code> to split intervals at those times and <code>accuracy=goal</code> to track a voltage tolerance across events. See the <a href="files/docs/switching.md" download>switching guide</a>.</p></details>
-<details><summary>qt.simulate(circuit, dt, t_end, solver="lu", *, accuracy=None, start="rest")</summary><p>Returns a <code>SimulationResult</code>. Read <code>t</code>, <code>v(node)</code>, <code>i(element)</code>, <code>residual_inf_a</code> and <code>solver</code>. The default is sparse LU. The network starts de-energized and takes <code>round(t_end / dt)</code> steps. With <code>start="pscad"</code> the sample at t = 0 averages two backward Euler half steps, as PSCAD/EMTDC does (<a href="files/docs/pscad.md" download>benchmark</a>).</p></details>
-<details><summary>qt.HHLSolver and qt.VQLSSolver</summary><p>Both require a real symmetric positive definite matrix. HHL uses an analytic map by default. Set <code>mode="circuit"</code> for ideal Qiskit simulations up to 14 total qubits. VQLS optimizes a real-amplitude state. Set <code>seed</code> for repeatable starts. All final vector readout is ideal.</p></details>
-<details><summary>qt.voltage_gain and qt.VoltageTolerance</summary><p>Call <code>qt.voltage_gain(c, dt, end, node)</code> to compute a finite-horizon gain in ohms. The tolerable current residual is the voltage budget divided by this gain. Pass <code>qt.VoltageTolerance(node, atol_v)</code> as the accuracy argument with solver refinement disabled. Inspect <code>run.accuracy.met</code> and <code>unmet_steps</code>. The bound applies to a single unknown voltage with fixed topology and time step.</p></details>
-<details><summary>qt.compare_histories(circuit, dt, t_end, solver, node)</summary><p>Compare <code>max_isolated_error_v</code> using right-hand sides from the LU trajectory with <code>max_feedback_error_v</code> using the candidate solver’s own history. The two maxima may occur at different times.</p></details>
-<details><summary>qt.SignedHHLSolver and qt.DilationSolver</summary><p>The signed clock handles both signs of eigenvalue on a real symmetric nonsingular system. Wrap it in a dilation solver to handle a real nonsymmetric Newton matrix at twice the dimension.</p></details>
-<details><summary>qt.SchurSolver and qt.powerflow.newton_power_flow</summary><p>For a large Jacobian use <code>qt.SchurSolver(qt.DilationSolver(qt.SignedHHLSolver(12, refine_iters=4)), size=8)</code> as the Newton solver. Check the original mismatch and the cost of classical elimination.</p></details>
-<details><summary>qt.powerflow.dc_power_flow and ac_power_flow</summary><p>Use <code>qt.powerflow.from_ppc</code> for a PYPOWER case. Check <code>converged</code> and <code>mismatch[-1]</code>. DC checks the largest absolute non-reference active power imbalance in per unit. Fast decoupled AC checks voltage-scaled P and Q mismatches. Angles are in degrees and magnitudes in per unit.</p></details>
-<details><summary>qt.FeedbackSolver and the shot controllers</summary><p>Wrap <code>HHLSolver</code> or <code>VQLSSolver</code> to read the solution out from a finite number of copies and refine it until <code>tol</code>. <code>IntegralShots</code>, <code>KalmanShots</code>, <code>SeekingShots</code> and <code>DeadlineShots</code> set the copies or HHL runs of each step; <code>TimeModel</code> adds a cost per step. Read <code>copies</code>, <code>hhl_runs</code> and <code>seconds</code> from <code>result.solver</code> (<a href="files/docs/feedback.md" download>guide</a>).</p></details>
-<details><summary>qt.closing_angle_peaks and qtransient.qae</summary><p>Sweep the closing angle of a switched sine and take <code>qt.two_percent_value</code> of the peaks. <code>qt.qae_probabilities</code> gives the outcome distribution of ideal canonical amplitude estimation, and <code>qtransient.resources</code> estimates a reversible EMT oracle (<a href="files/docs/statistical_switching.md" download>guide</a>).</p></details>
-<details><summary>qt.powerflow.write_psse_raw(case, path, q_limits=True)</summary><p>Writes a PSS/E RAW revision 33 file. Pass <code>q_limits=False</code> to widen generator reactive limits so that PSS/E solves the same equations (<a href="files/docs/psse.md" download>guide</a>).</p></details>
-</section>
 <section id="studies"><div class="label">Solver benchmarks</div><h2>Compare solvers in Python</h2>
-<p>After running the RLC example, compare two variants on the same inputs. Both use ideal readout.</p>
+<p>After running the <a href="#quantum">RLC example</a>, compare two variants on the same inputs. Both use ideal readout.</p>
 <pre><code>report = qt.benchmark(c, 1e-5, 5e-3, "out", {
     "plain": qt.HHLSolver(6),
     "scaled": qt.DiagonalScaling(qt.HHLSolver(6))

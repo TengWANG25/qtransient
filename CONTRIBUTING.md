@@ -37,6 +37,7 @@ python examples/emt_accuracy.py --check-circuits --out benchmark-run
 
 - **Circuit models.** Specify terminal directions, units and initial conditions. Add a small analytical or independently validated example. Compare numerical methods on the same time grid before studying the effect of step size.
 - **Solver backends.** Implement `prepare(A)`, `solve(b)` and `info()` using the [solver interface](src/qtransient/linsolve/base.py). Test repeated right-hand sides, a zero input, reinitialization and failure handling. State the matrix assumptions.
+- **Dependencies.** Simulation runs with NumPy and SciPy alone. Import Qiskit inside the function that builds a circuit, and mark its tests with `needs_qiskit`.
 - **Accuracy claims.** Distinguish the measured error from a bound. Identify the monitored node and reference. A missed residual target leaves the corresponding voltage bound unconfirmed.
 - **Performance claims.** Identify analytic simulation, circuit simulation or device execution. Report setup and loop costs, readout assumptions, seeds and failure cases. Give the software versions needed to rerun the comparison.
 

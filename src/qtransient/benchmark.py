@@ -5,7 +5,7 @@ import csv
 import json
 import platform
 from dataclasses import asdict, dataclass
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Mapping
 
@@ -43,6 +43,14 @@ def _numpy_scalar(value):
     if isinstance(value, np.generic):
         return value.item()
     raise TypeError(f"cannot serialize {type(value).__name__}")
+
+
+def _installed(name: str) -> str | None:
+    """Version of a dependency, or None if it is missing. Qiskit is optional."""
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
 
 
 def benchmark(
@@ -129,7 +137,7 @@ def benchmark(
             solve_s=info["solve_time_s"], wall_s=run.wall_time,
         ))
     meta = {"schema": 1, "qtransient": __version__, "python": platform.python_version(),
-            "platform": platform.system(), "dependencies": {k: version(k) for k in ("numpy", "scipy", "qiskit")},
+            "platform": platform.system(), "dependencies": {k: _installed(k) for k in ("numpy", "scipy", "qiskit")},
             "accuracy": asdict(accuracy) if accuracy else None, "count_gates": bool(count_gates),
             "reference": "sparse LU on the same grid", "readout": "ideal for built-in quantum solvers"}
     return BenchmarkReport(rows, meta)

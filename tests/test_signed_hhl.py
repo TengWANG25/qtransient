@@ -3,6 +3,8 @@
 import numpy as np
 import pytest
 import scipy.sparse as sp
+
+pytest.importorskip("qiskit", reason="needs the quantum extra")
 from qiskit.quantum_info import Statevector
 
 import qtransient as qt

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "qtransient"
 version = "1.0.0rc2"
-description = "EMT simulation of electric power circuits with classical and quantum (HHL, VQLS) linear solvers"
+description = "Electromagnetic transient (EMT) and power flow simulation in Python, with optional quantum linear solvers"
 readme = "PYPI.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -15,6 +15,8 @@ keywords = [
     "power systems",
     "electromagnetic transients",
     "EMT",
+    "power flow",
+    "simulation",
     "quantum computing",
     "HHL",
     "VQLS",
@@ -30,16 +32,16 @@ classifiers = [
 dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
-    "qiskit>=2.0",
 ]
 
 [project.optional-dependencies]
-hardware = ["qiskit-aer>=0.18.4", "qiskit-ibm-runtime>=0.53,<0.54"]
-noise = ["qiskit-aer>=0.17.2"]
+quantum = ["qiskit>=2.0"]
+hardware = ["qiskit>=2.0", "qiskit-aer>=0.18.4", "qiskit-ibm-runtime>=0.53,<0.54"]
+noise = ["qiskit>=2.0", "qiskit-aer>=0.17.2"]
 plot = ["matplotlib>=3.7"]
-test = ["pytest>=7", "pypower>=5.1"]
-dev = ["pytest>=7", "pypower>=5.1", "matplotlib>=3.7"]
-tutorial = ["matplotlib>=3.7", "pypower>=5.1", "jupyterlab>=4", "ipywidgets>=8", "ipykernel>=6"]
+test = ["pytest>=7", "pypower>=5.1", "qiskit>=2.0"]
+dev = ["pytest>=7", "pypower>=5.1", "qiskit>=2.0", "matplotlib>=3.7"]
+tutorial = ["matplotlib>=3.7", "pypower>=5.1", "qiskit>=2.0", "jupyterlab>=4", "ipywidgets>=8", "ipykernel>=6"]
 
 [project.urls]
 Homepage = "https://github.com/TengWANG25/qtransient"

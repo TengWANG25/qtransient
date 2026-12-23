@@ -1,12 +1,13 @@
 cff-version: 1.2.0
-message: "If you use qtransient in your research, please cite it as below, and also cite the algorithm papers listed in the README."
+message: "If you use qtransient in your research, please cite it as below, and also cite the papers behind the methods you use. The README lists them for the simulator and docs/quantum_solvers.md for the quantum solvers."
 title: "qtransient: Electromagnetic transients and power flow with classical and simulated quantum linear solvers"
 type: software
 abstract: >-
-  Python research software for comparing sparse LU, simulated HHL and
-  variational quantum linear solvers in electromagnetic transient and
-  power flow studies. The software includes finite-horizon voltage error
-  analysis, adaptive refinement, examples and reproducible benchmarks.
+  Python software for simulating electromagnetic transients and power flow.
+  Sparse LU is the default linear solver. Simulated HHL and variational
+  quantum linear solvers can replace it for research. The software includes
+  finite-horizon voltage error analysis, adaptive refinement, examples and
+  reproducible benchmarks.
 keywords:
   - electromagnetic transients
   - power systems
