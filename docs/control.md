@@ -170,7 +170,9 @@ Half the step makes each difference about three to four times smaller. `simulate
 
 The feeder and the inverter are the circuits of the [switching guide](switching.md) and the [inverter guide](inverter.md). For the converter, matrix exponentials carry the state from one switching instant to the next, and a root search finds where the diode turns off. The same control law runs on both sides. At light load the inductor current is zero during part of each period until the second load connects.
 
-ngspice runs the rectifier as a separate deck with Gear integration and a largest step of 0.5 µs. Behavioural current sources stand for the diodes. The sources rise within 5 ms, so nothing jumps at the start. In our trials ngspice stopped before the end with the trapezoidal method and with tighter tolerances, because its time step became too small.
+The archived ngspice 42 comparison used a separate deck with Gear integration and a 0.5 µs maximum step. The [driver](../examples/validate_control.py) now uses 0.25 µs. On Windows with ngspice 47, at the finest qtransient step (5 µs), the maximum line current difference was 6.42 mA with a 0.5 µs reference step, 0.783 mA at 0.25 µs and 0.785 mA at 0.125 µs. The convergence checks are unchanged.
+
+Behavioural current sources stand for the diodes. The sources rise within 5 ms, so nothing jumps at the start. In our trials ngspice stopped before the end with the trapezoidal method and with tighter tolerances, because its time step became too small.
 
 The [tests](../tests/test_control.py) also solve random diode networks for every combination of diode states and compare a control that does nothing with the fixed loop on four circuits.
 
