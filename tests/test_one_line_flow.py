@@ -14,6 +14,7 @@ from qtransient import powerflow as pf
 from qtransient import qae
 
 ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / "benchmarks" / "one_line_flow"
 CASE = """function mpc = small
 mpc.version = '2';
 mpc.baseMVA = 100.0;
@@ -208,8 +209,44 @@ def test_one_network_from_file_to_row(line, tmp_path):
     assert 100.0 < gain < 1000.0  # 100 times fewer uses and a smaller logarithm
 
 
+def test_the_time_over_that_of_sparse_lu(line):
+    rows = [{"system": name, "source": source, "sparse_lu_s": 1e-4, "known_queries": queries, "flow_uses": uses,
+             "known_query_any_number_s": 1e-9}
+            for name, source, queries, uses in (("a", "Poland", 4e6, 200.0), ("b", "synthetic", 2e5, 500.0))]
+    gap = {(r["count"], r["reference"], r["grids"]): r for r in line.gaps(rows, {"a": 2e-4, "b": 1e-3})}
+    assert len(gap) == 24 and len(line.gaps(rows, {})) == 12 and len(line.gaps(rows[:1], {})) == 8
+    known = gap["known", "LU counted", "all"]  # 4 s and 0.2 s against 0.1 ms
+    assert np.allclose([known["least"], known["most"]], [2_000.0, 40_000.0]) and known["closest"] == "b"
+    for count, a, b in (("known", 40_000.0, 2_000.0),
+                        ("known, Heisenberg limit", 40_000.0 / (4.0 * math.pi), 2_000.0 / (4.0 * math.pi)),
+                        ("known, largest amplitude", 1_000.0, 1_000.0),
+                        ("known, one use alone", 200.0 / (4.0 * math.pi), 4.0 / (4.0 * math.pi))):
+        for reference, faster_a, faster_b in (("LU counted", 1.0, 1.0), ("KLU measured", 2.0, 10.0)):
+            real, synthetic = (gap[count, reference, grids] for grids in ("real", "synthetic"))
+            assert math.isclose(real["least"], a / faster_a) and math.isclose(synthetic["least"], b / faster_b)
+            assert (real["closest"], real["networks"], synthetic["closest"]) == ("a", 1, "b")
+    longer = [gap["known, one use alone", "LU counted", grids]["longer"] for grids in ("all", "real", "synthetic")]
+    assert longer == [1, 1, 0]
+
+
+def test_the_size_at_which_a_trend_reaches_one_cycle(line):
+    keys = ("sparse_lu_s", "worst_steps", "walk_steps", "flow_uses",
+            *(f"{key}_{what}" for key in line.COUNTS for what in ("queries", "query_s")))
+    rows = [dict.fromkeys(keys, 1.0) | {
+        "source": source, "buses": n, "known_query_s": 1e-10 * (n / 1000) ** 2,
+        "scaling_query_s": (1e-8, 3e-8)[k % 2], "limit_query_s": 4e-6 * math.sqrt(n / 1000)}
+        for source in ("Poland", "synthetic") for k, n in enumerate((1000, 2000, 4000, 8000, 16_000))]
+    found = {(r["quantity"], r["points"]): (r["one_cycle_buses"], r["one_cycle_buses_least"]) for r in line.fits(rows)}
+    for points in ("real", "synthetic"):
+        assert np.allclose(found["known_query_s", points], 1e5)  # 1e-10 s grows to 1 us with the square of the size
+        assert np.allclose(found["limit_query_s", points], 1000 / 16)
+        assert found["scaling_query_s", points] == (None, None)  # its interval includes zero
+    assert all(sizes == (None, None) for (quantity, points), sizes in found.items()
+               if points == "all" or not quantity.endswith("_query_s"))
+
+
 def test_the_archive_follows_from_its_counts(line):
-    archive = ROOT / "benchmarks" / "one_line_flow"
+    archive = ARCHIVE
     rows = line.study.read(archive / "networks.csv")
     hybrid = {r["system"]: r for r in line.study.read(ROOT / "benchmarks" / "krylov" / "pglib_networks.csv")}
     assert len(rows) == 44
@@ -224,9 +261,68 @@ def test_the_archive_follows_from_its_counts(line):
             assert math.isclose(r[f"{key}_query_again_s"], r["stored_row_s"] / r[f"{key}_queries"], rel_tol=1e-5)
     measured = {r["system"]: r["klu_s"] for r in line.study.read(archive / "lu_times.csv")}
     assert line.study.short(line.verdicts(rows, measured)) == line.study.read(archive / "verdicts.csv")
+    assert line.study.short(line.gaps(rows, measured)) == line.study.read(archive / "gap.csv")
     for new, old in zip(line.fits(rows), line.study.read(archive / "fit.csv"), strict=True):
         assert new["quantity"] == old["quantity"] and new["points"] == old["points"]
-        assert np.allclose([new[k] for k in ("slope", "low", "high")], [old[k] for k in ("slope", "low", "high")], atol=1e-5)
+        interval = "slope", "low", "high"
+        assert np.allclose([new[k] for k in interval], [old[k] for k in interval], atol=1e-5)
+        assert (new["one_cycle_buses"] is None) == (old["one_cycle_buses"] == "")
+        if new["one_cycle_buses"]:
+            for size, slopes in (("one_cycle_buses", ["slope"]), ("one_cycle_buses_least", ["low", "high"])):
+                assert math.isclose(new[size], old[size], rel_tol=1e-4)
+                reached = [old["mean"] * (old[size] / old["mean_buses"]) ** old[k] for k in slopes]
+                assert any(math.isclose(t, line.CYCLE_S, rel_tol=1e-3) for t in reached)
+            assert old["one_cycle_buses_least"] <= old["one_cycle_buses"]
     answer = {(r["question"], r["count"]): r["at_least_one_cycle"] for r in line.study.read(archive / "verdicts.csv")}
     new_network = [answer["one line, new network", key] for key in line.COUNTS]
     assert new_network == [0, 0, 24] and answer["same line, new injections", "limit"] == 0
+
+
+def test_the_guide_quotes_the_archive(line):
+    """The factors in docs/one_line_flow.md are the least ones of the archive, rounded down."""
+    guide = " ".join((ROOT / "docs" / "one_line_flow.md").read_text(encoding="utf-8").split())
+    gap = {(r["count"], r["reference"], r["grids"]): r for r in line.study.read(ARCHIVE / "gap.csv")}
+    for row, count, grids, *factors in (
+            ("Known method, all 44 networks", "known", "all", 378, 308),
+            ("Known method, 21 models of real grids", "known", "real", 13_000, 2300),
+            ("The same solver with the fewest uses possible", "known, Heisenberg limit", "all", 30, 24),
+            ("Known method for a number with an amplitude of 0.71", "known, largest amplitude", "all", 59, 36)):
+        counted, measured = (f"{f:,}" if f > 9999 else f"{f}" for f in factors)
+        assert f"| {row} | At least {counted} times | At least {measured} times |" in guide
+        for reference, factor in zip(("LU counted", "KLU measured"), factors):
+            assert factor <= gap[count, reference, grids]["least"] < 1.04 * factor
+    for text in ("at least 378 times as long as sparse LU on every network",
+                 "at least 13,000 times as long on the 21 models of real grids",
+                 "fewest uses possible still takes at least 30 times",
+                 "at least 378 of them to match one processor core",
+                 "one use alone takes longer than sparse LU on 29 networks, among them all 21 models of real grids",
+                 "| On 29 networks, 21 of them real | On 20 networks, 17 of them real |"):
+        assert text in guide
+    longer = [gap["known, one use alone", reference, grids]["longer"]
+              for reference in ("LU counted", "KLU measured") for grids in ("all", "real")]
+    assert longer == [29, 21, 20, 17]
+
+    left = {(r["question"], r["count"]): r for r in line.study.read(ARCHIVE / "verdicts.csv")}
+    alone, klu = left["one line, new network", "limit"], left["one line, new network, KLU measured", "limit"]
+    assert "24 of the networks would leave 1 \u00b5s or more. The largest network leaves time for 80 queries" in guide
+    assert alone["at_least_one_cycle"] == 24 and int(alone["most_s"] / line.CYCLE_S) == 80
+    assert "leaves 1 \u00b5s on all 44 and a look-up on 11, and time for at most 129 queries per use" in guide
+    assert (klu["at_least_one_cycle"], klu["at_least_one_lookup"], int(klu["most_s"] / line.CYCLE_S)) == (44, 11, 129)
+
+    rows = line.study.read(ARCHIVE / "networks.csv")
+    uses = [line.CANONICAL * r["flow_uses"] for r in rows]
+    each = [r["known_queries"] / n for r, n in zip(rows, uses)]
+    assert "1714 to 5955 uses, and each one is a new quantum solve with 445 to 7657 queries" in guide
+    assert [round(f(some)) for some in (uses, each) for f in (min, max)] == [1714, 5955, 445, 7657]
+    total = [line.CYCLE_S * r["known_queries"] for r in rows]
+    assert "1.4 to 41 s. That is" in guide and (round(min(total), 1), round(max(total))) == (1.4, 41)
+    for r, n in zip(rows, each):  # the uses and the queries are those of the same line
+        wanted = line.ERROR * r["flow_amplitude"]
+        assert math.isclose(n, r["worst_steps"] * math.log(2.0 * math.sqrt(2.0) / wanted), rel_tol=1e-4)
+
+    size = {r["quantity"]: r for r in line.study.read(ARCHIVE / "fit.csv") if r["points"] == "synthetic"}
+    assert "about 10\u2078 buses, or at 2.5 million with the steepest slope" in guide
+    assert 0.9e8 < size["known_query_s"]["one_cycle_buses"] < 1.1e8
+    assert round(size["known_query_s"]["one_cycle_buses_least"], -5) == 2.5e6
+    assert "about 240,000 buses, which is enough for one cycle" in guide
+    assert round(size["scaling_query_s"]["one_cycle_buses"], -4) == 240_000

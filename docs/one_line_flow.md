@@ -8,23 +8,28 @@ networks of that study, 1354 to 78,484 buses from
 ([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). The rules
 were [committed before the run](https://github.com/TengWANG25/qtransient/commit/f955a52).
 
-**No. With error-correction cycles of 1 µs the known method is too slow on all 44
-networks, by a factor of 378 or more.** In small steps, with ranges over the networks from
-[networks.csv](../benchmarks/one_line_flow/networks.csv) and
-[verdicts.csv](../benchmarks/one_line_flow/verdicts.csv):
+**No. With error-correction cycles of 1 µs the known method takes at least 378 times as
+long as sparse LU on every network, and at least 13,000 times as long on the 21 models of
+real grids.** In small steps, with ranges over the networks from
+[networks.csv](../benchmarks/one_line_flow/networks.csv),
+[verdicts.csv](../benchmarks/one_line_flow/verdicts.csv) and
+[gap.csv](../benchmarks/one_line_flow/gap.csv):
 
 | Question | Answer |
 | --- | --- |
 | What is wanted? | The flow on one line with an error of 1 %. We take the line that is easiest for the quantum computer |
 | Why is one number cheaper than the whole solution? | With T uses of the solution state, the error of [amplitude estimation](https://doi.org/10.1090/conm/305/05215) falls as 1/T, that of sampling as 1/√T |
 | How many uses does it take at least? | 124 to 474, because the flow is an amplitude of only 0.10 to 0.34 in the state |
-| How many queries to the network data does the known method take? | 1.4 to 41 million, because every use needs a new quantum solve |
+| How many queries to the network data does the known method take? | 1.4 to 41 million. It needs 1714 to 5955 uses, and each one is a new quantum solve with 445 to 7657 queries |
 | How long does sparse LU take? | 38 µs to 27 ms, and it gives all flows |
 | So how fast must a query be? | 9 ps to 2.6 ns |
 | How fast can a query be? | It takes at least one cycle of quantum error correction. [Google Quantum AI (2024)](https://arxiv.org/abs/2408.13687) measured 1.1 µs, and we count 1 µs |
+| How long does the quantum computer take then? | 1.4 to 41 s. That is [at least 378 times as long](#how-much-longer-than-sparse-lu) as sparse LU, and at least 13,000 times as long on the models of real grids |
 | Does a larger error help? | No. Even an error of 100 % leaves at most 0.72 µs |
-| Would better constants help? | No. The best scaling known, with every constant set to one, leaves 5 ns to 0.86 µs |
-| Is it ruled out for every algorithm? | No. If every use took a single query, 24 of the networks would leave 1 µs or more |
+| Would better constants help? | No. The best scaling known, with every constant set to one, leaves 5 ns to 0.86 µs. The known solver with the fewest uses possible still takes at least 30 times as long as sparse LU |
+| Is it ruled out for every algorithm? | No. If every use took a single query, 24 of the networks would leave 1 µs or more. The largest network leaves time for 80 queries of 1 µs per use |
+| Can several quantum computers share the work? | They can share the uses ([Labib et al., 2024](https://arxiv.org/abs/2405.14697)). If the number of queries stays the same, it takes at least 378 of them to match one processor core. But one use alone takes longer than sparse LU on 29 networks, among them all 21 models of real grids |
+| At what size would the known method win? | At about 10⁸ buses, if the trend of the synthetic networks goes on that far, or at 2.5 million at the best end of its interval. The models of real grids [show no trend](#networks) |
 | What if the same line is wanted again, for new injections? | Then every count is too slow. The stored PTDF row gives the flow in 2n operations for n buses, and even a single query per use leaves at most 0.47 µs |
 | What if cycles become 1000 times faster? | At 1 ns, the optimistic case of [Miyashita and Shimada (2026)](https://arxiv.org/abs/2602.09696), the known method would allow one cycle per query on 6 networks. The look-up in a query needs 11 to 17 cycles, and it allows those on none |
 
@@ -66,6 +71,21 @@ superposition. For an error e of the amplitude:
   eliminated first, which is exact. Three networks keep 2 to 4 negative eigenvalues, which
   enter with their absolute values.
 
+## How much longer than sparse LU
+
+The time of the quantum computer over that of sparse LU, at one cycle of 1 µs per query, from
+[gap.csv](../benchmarks/one_line_flow/gap.csv). LU is counted at one operation per nanosecond.
+KLU, timed on one core of an Intel Core Ultra 7 265K with its ordering, took 1.1 to 10 times
+as long ([lu_times.csv](../benchmarks/one_line_flow/lu_times.csv)).
+
+| What | LU counted | KLU measured |
+| --- | --- | --- |
+| Known method, all 44 networks | At least 378 times | At least 308 times |
+| Known method, 21 models of real grids | At least 13,000 times | At least 2300 times |
+| The same solver with the fewest uses possible | At least 30 times | At least 24 times |
+| Known method for a number with an amplitude of 0.71 | At least 59 times | At least 36 times |
+| One use alone takes longer than LU | On 29 networks, 21 of them real | On 20 networks, 17 of them real |
+
 ## Why the square root is enough
 
 [Wang (2017)](https://arxiv.org/abs/1311.1851) states in Section 3.2 that the system of the
@@ -98,17 +118,18 @@ here, because the lines of the network already give a factor $M$ of the Laplacia
 | Question | Answer |
 | --- | --- |
 | On how many networks does it hold? | 41 of 44 |
-| What if a reactance is negative? | Then the root of its weight is not real. On 12 of the 15 networks with such lines, they all touch buses with a negative diagonal entry, and a group of these buses with all its lines has no negative eigenvalue. The group then takes the place of its lines, and every use of M takes a second query |
-| Which networks are left? | case2853_sdet, case9241_pegase and case13659_pegase, which keep negative eigenvalues. There √κ is an assumption |
+| What if a reactance is negative? | Then the root of its weight is not real. On 12 of the 15 networks with such lines, they all touch buses with a negative diagonal entry, and a group of these buses with all its lines has no negative eigenvalue. The group then takes the place of its lines, every use of M takes a second query, and √2 in step 4 becomes at most 1.601 |
+| Which networks are left? | case2853_sdet, case9241_pegase and case13659_pegase, which keep negative eigenvalues. There √κ is an assumption. With it they take more than 46,000 times as long as sparse LU, so the answer does not depend on them |
 | Does the solver get as close as promised? | Yes, on all 41. The trace distance is 0.00062 to 0.00075 after 464 to 6620 uses of M |
 | Are all these uses needed? | Nearly, 93 to 96 % of them |
 | Is √κ in the known count high enough? | Almost. It is at most 0.4 % below step 4 on the 29 networks without negative reactances, and at most 12 % on the other 12, before their second query |
-| What if only the proven steps count, with the line read out directly? | One line flow then takes at least 588 times as long as sparse LU, instead of 378 times |
+| What if only the proven steps count, with the line read out directly? | One line flow then takes at least 587 times as long as sparse LU, instead of 378 times |
 
 ## Networks
 
 Thirteen of the 44, from [networks.csv](../benchmarks/one_line_flow/networks.csv). The
-last three columns give the time per query that would match sparse LU.
+last three columns give the time per query that would match sparse LU. A cycle of 1 µs divided
+by that time gives the factor by which the quantum computer takes longer.
 
 | Case | Grid | Buses | Sparse LU | Uses | Queries, known method | Known method | Best scaling | One query per use |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -129,12 +150,17 @@ last three columns give the time per query that would match sparse LU.
 **Does size help?** A little, on the synthetic networks. For n buses, with 95 % intervals
 from [fit.csv](../benchmarks/one_line_flow/fit.csv):
 
-| Quantity | All networks | Real grids alone |
-| --- | --- | --- |
-| Uses of the state of the flows | n^0.09 (−0.04 to 0.22) | n^0.26 (−0.13 to 0.65) |
-| Queries, known method | n^0.75 (0.50 to 1.00) | n^1.30 (0.74 to 1.85) |
-| Work of sparse LU | n^1.39 (1.16 to 1.63) | n^1.31 (1.08 to 1.55) |
-| Time per query to match LU, known method | n^0.64 (0.22 to 1.06) | n^0.02 (−0.67 to 0.71) |
+| Quantity | All networks | Real grids alone | Synthetic networks alone |
+| --- | --- | --- | --- |
+| Uses of the state of the flows | n^0.09 (−0.04 to 0.22) | n^0.26 (−0.13 to 0.65) | n^0.04 (−0.08 to 0.17) |
+| Queries, known method | n^0.75 (0.50 to 1.00) | n^1.30 (0.74 to 1.85) | n^0.59 (0.33 to 0.85) |
+| Work of sparse LU | n^1.39 (1.16 to 1.63) | n^1.31 (1.08 to 1.55) | n^1.42 (1.09 to 1.74) |
+| Time per query to match LU, known method | n^0.64 (0.22 to 1.06) | n^0.02 (−0.67 to 0.71) | n^0.82 (0.30 to 1.35) |
+
+On the synthetic networks this time would reach 1 µs at about 10⁸ buses, or at 2.5 million
+with the steepest slope of the interval. The largest network here has 78,478 buses, so
+this is a rough extrapolation. With every constant set to one, the trend reaches 1 µs at about
+240,000 buses, which is enough for one cycle but not for a look-up.
 
 ## Checks
 
@@ -144,11 +170,10 @@ from [fit.csv](../benchmarks/one_line_flow/fit.csv):
   estimation puts the error below 1.01 % with a probability of 0.81 to 1.
 - The first run had counted √ET 1.4 to 2.9 times too large. It was corrected and repeated,
   and no answer changed.
-- LU is counted at one operation per nanosecond. KLU, timed on one core with its ordering,
-  took 1.1 to 10 times as long
-  ([lu_times.csv](../benchmarks/one_line_flow/lu_times.csv)). With these times the known
-  method leaves at most 3.2 ns per query. The best scaling leaves 1.0 to 1.2 µs on three
-  networks and less than 1 µs on the others.
+- With the [measured times of KLU](#how-much-longer-than-sparse-lu) the known method leaves at
+  most 3.2 ns per query. The best scaling leaves 1.0 to 1.2 µs on three networks and less than
+  1 µs on the others. One query per use leaves 1 µs on all 44 and a look-up on 11, and time for
+  at most 129 queries per use.
 
 ## Related work
 
@@ -193,6 +218,8 @@ python examples/one_line_flow.py pglib-opf --out benchmark-run/one_line_flow --p
 ```
 
 Without `--out`, the scripts write to
-[benchmarks/one_line_flow](../benchmarks/one_line_flow), where the archived results are.
+[benchmarks/one_line_flow](../benchmarks/one_line_flow), where the archived results are. With
+`--parts` and nothing behind it, `one_line_flow.py` makes the tables and the figure again from
+the archived counts in a few seconds.
 They were made with Python 3.10, NumPy 2.2.6, SciPy 1.15.3 and kvxopt 1.3.3.1. Python 3.13
 with NumPy 2.5.3 and SciPy 1.18.1 gave identical files.
