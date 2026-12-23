@@ -158,6 +158,15 @@ file headers 21 of them model the real grids of France, Poland and Europe, with 
 to 13,659 buses. The other 23 are synthetic, with up to 78,484 buses. The rules were
 [committed before the run](https://github.com/TengWANG25/qtransient/commit/3269e1e).
 
+Some headers also ask to cite an original source. These sources are
+[Josz et al. (2016)](https://arxiv.org/abs/1603.01533) for France and Europe,
+[Fliscounakis et al. (2013)](https://doi.org/10.1109/TPWRS.2013.2251015),
+[Villella et al. (2012)](https://doi.org/10.1109/ISGTEurope.2012.6465783) and
+[Capitanescu and Wehenkel (2013)](https://doi.org/10.1016/j.epsr.2012.10.001) for Europe, and
+[Birchfield et al. (2017)](https://doi.org/10.1109/TPWRS.2016.2616385) and
+[Snodgrass (2021)](https://asset.library.wisc.edu/1711.dl/C52H52OIGM6TF8U/R/file-f4176.pdf)
+for synthetic networks. A [table](one_line_flow.md#networks) shows which file asks for which.
+
 **With the read-out used so far, the constant count does not hold. With a read-out
 that learns from earlier cycles, it does.** In small steps, with 95 % intervals from
 [pglib_fit.csv](../benchmarks/krylov/pglib_fit.csv) for n unknowns:

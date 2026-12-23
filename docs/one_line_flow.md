@@ -5,8 +5,9 @@ A quantum solver loses against sparse LU when the
 wanted? We counted what the flow on one line of a DC power flow takes on the 44
 networks of that study, 1354 to 78,484 buses from
 [PGLib-OPF v23.07](https://github.com/power-grid-lib/pglib-opf)
-([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). The rules
-were [committed before the run](https://github.com/TengWANG25/qtransient/commit/f955a52).
+([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). Their original
+sources are listed [below](#networks). The rules were
+[committed before the run](https://github.com/TengWANG25/qtransient/commit/f955a52).
 
 **No. With error-correction cycles of 1 µs the known method takes at least 378 times as
 long as sparse LU on every network, and at least 13,000 times as long on the 21 models of
@@ -161,6 +162,27 @@ On the synthetic networks this time would reach 1 µs at about 10⁸ buses, or a
 with the steepest slope of the interval. The largest network here has 78,478 buses, so
 this is a rough extrapolation. With every constant set to one, the trend reaches 1 µs at about
 240,000 buses, which is enough for one cycle but not for a look-up.
+
+**Where do the networks come from?** All 44 are files of PGLib-OPF v23.07. The library
+[encourages its users](https://github.com/power-grid-lib/pglib-opf#citation-guidelines) to
+cite the sources in the file headers as well. These files ask for a citation:
+
+| Networks | Source |
+| --- | --- |
+| The 8 French networks (rte) | [Josz et al. (2016)](https://arxiv.org/abs/1603.01533) |
+| 1354_pegase, 2869_pegase, 9241_pegase | [Fliscounakis et al. (2013)](https://doi.org/10.1109/TPWRS.2013.2251015) |
+| 13659_pegase | [Josz et al. (2016)](https://arxiv.org/abs/1603.01533) and [Fliscounakis et al. (2013)](https://doi.org/10.1109/TPWRS.2013.2251015) |
+| 8387_pegase | [Villella et al. (2012)](https://doi.org/10.1109/ISGTEurope.2012.6465783) and [Capitanescu and Wehenkel (2013)](https://doi.org/10.1016/j.epsr.2012.10.001) |
+| 2000_goc, 10000_goc, 30000_goc | [Birchfield et al. (2017)](https://doi.org/10.1109/TPWRS.2016.2616385) |
+| The 5 epigrids networks | [Snodgrass (2021)](https://asset.library.wisc.edu/1711.dl/C52H52OIGM6TF8U/R/file-f4176.pdf) |
+
+The other 23 ask for none. Their headers credit Roman Korab (the 8 Polish networks), the
+University of Wisconsin-Madison (9 synthetic ones) and the Pacific Northwest National
+Laboratory (6 synthetic ones).
+
+We have read Josz et al. in full. Their counts of negative reactances equal those in
+[networks.csv](../benchmarks/one_line_flow/networks.csv) on all 12 networks that both have.
+The other five are credited only as the sources of the data.
 
 ## Checks
 
