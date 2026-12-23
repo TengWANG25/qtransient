@@ -257,6 +257,21 @@ print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 <p>One trapezoidal step and the ideal HHL circuit give the same discrete voltage. The gap to the continuous solution comes from the step size. Each interval covers sampling uncertainty under a fixed noise model. Changing the seed can change the compiled gates and the sampled counts.</p>
 <p><a href="files/benchmarks/hardware.csv" download>12 simulated runs</a> &nbsp; · &nbsp; <a href="files/docs/hardware.md" download>Experiment guide</a> &nbsp; · &nbsp; <a href="files/notebooks/09_hardware.ipynb" download>Tutorial 9</a></p>
 <p><a href="files/docs/readout_spice.md" download>RC derivation and ngspice check</a> &nbsp; · &nbsp; <a href="files/benchmarks/readout_spice.csv" download>16 endpoint comparisons</a></p>
+<h3 id="mitigation">Is calibration worth half the shots?</h3>
+<p>In a separate study, each strategy gets 4,096 shots per voltage. The raw estimate uses all of them on the signal. The corrected estimate uses 2,048 on the signal and 1,024 on each reference state. The strategies share 2,048 signal shots.</p>
+<div class="filters">
+<label>Device snapshot<select id="mitBackend"><option value="both">Both snapshots</option><option value="fake_lima">Lima · 2021</option><option value="fake_manila">Manila · 2024</option></select></label>
+<label>Simulated noise<select id="mitNoise"><option value="full">Full model</option><option value="assignment">Readout only</option></select></label>
+</div>
+<div class="scope mitigation" aria-live="polite">
+<div>Mean absolute error from the ±2/3 V target</div>
+<div class="mae-row"><span>Raw</span><div><i id="maeRaw"></i></div><strong id="maeRawText"></strong></div>
+<div class="mae-row"><span>Corrected</span><div><i id="maeCorrected"></i></div><strong id="maeCorrectedText"></strong></div>
+<small id="mitChange"></small>
+</div>
+<p id="mitOutcome" class="result" aria-live="polite"></p>
+<p>Each snapshot uses three compiler seeds, two current directions and 20 repetitions. Intervals account for finite calibration samples. Gate noise and drift can still shift the voltage.</p>
+<p><a href="files/docs/mitigation.md" download>Study and replication guide</a> &nbsp; · &nbsp; <a href="files/benchmarks/mitigation.csv" download>480 paired observations</a> &nbsp; · &nbsp; <a href="files/examples/audit_mitigation.py" download>Check the counts in Python</a></p>
 </section>
 <section id="networks">
 <div class="label">Power flow &nbsp; / &nbsp; 72 simulations</div>

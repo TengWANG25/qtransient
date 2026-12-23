@@ -5,6 +5,8 @@ from circuit parameters and a PYPOWER test case. It reads no archived
 results. You can use the same protocol to document a successful repeat
 or a discrepancy on another machine.
 
+For the separate [readout calibration study](mitigation.md#replication), you can check the archived counts with Python alone or repeat the noisy simulations locally.
+
 ## Run on a clean installation
 
 Use a new Python 3.10 or later virtual environment and the source checkout

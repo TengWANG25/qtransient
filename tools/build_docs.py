@@ -21,6 +21,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "examples")]
 
 import qtransient as qt
 import first_simulation as first
+from audit_mitigation import audit as audit_mitigation
 from line_energization import build_circuit
 from fault_clearing import CLEAR, END, ON, continuous, feeder
 from qtransient.switching import simulate_switched
@@ -38,6 +39,7 @@ DOWNLOADS = (
     "docs/api_compatibility.md",
     "docs/replication.md",
     "benchmarks/hardware.csv",
+    "benchmarks/mitigation.csv",
     "benchmarks/readout_spice.csv",
     "benchmarks/mesh_validation.csv",
     "notebooks/09_hardware.ipynb",
@@ -422,6 +424,7 @@ def build(out):
     data = json.dumps({"rows": rows, "energize": energize_traces(), "traces": line_traces(rows),
                        "scaling": scaling_rows(rows), "fault": fault_traces(),
                        "inverter": inverter_traces(), "readout": readout_rows(),
+                       "mitigation": audit_mitigation(ROOT / "benchmarks/mitigation.csv"),
                        "hardware": hardware_rows(), "meshMaxMW": mesh_max_mw(),
                        "networks": network_rows()}, allow_nan=False)
     files = out / "files"
@@ -454,7 +457,7 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads, 36 readout cases, 72 power flows, 12 device simulations, 16 RC endpoints and 26 mesh comparisons")
+    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads, 36 readout cases, 72 power flows, 12 device simulations, 480 paired estimates, 16 RC endpoints and 26 mesh comparisons")
 
 
 if __name__ == "__main__":

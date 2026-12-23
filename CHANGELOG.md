@@ -1,5 +1,7 @@
 # Unreleased
 
+- Add [finite-shot readout calibration](docs/mitigation.md), an offline pilot planner and an independent count check. At 4,096 shots per estimate, mean absolute voltage error fell from 115.4 to 84.5 mV across 240 full-noise simulations. Calibration increased error in 12 of them.
+
 - Close control loops. `simulate(..., control=f)` calls the function `f` after every sample. It reads voltages and currents and acts on switches, resistors and sources, also at instants between two samples. `simulate(..., events=[...])` makes changes at known times, `add_diode` adds diodes and `add_switch` a switch that can start open. `qtransient.control` has a PI controller with output limits and a decorator for digital sampling. A step is cut at every change, and the method stays second order. In [seven checks](docs/control.md#checks) against exact solutions and ngspice a fault clearing at a 20 µs step is off by 33 mV of 79 V, where `simulate_switched` is off by 1.56 V. The front page now runs its fault and inverter examples with `qt.simulate`.
 - Require SciPy 1.11. SciPy 1.10 can crash Python in a sparse LU factorization on AMD Zen 5 processors, such as the Ryzen 9000 series. Its OpenBLAS 0.3.18 does not know them and falls back to an old kernel.
 - Make Qiskit optional. Simulation and power flow need only NumPy and SciPy. The simulated HHL and VQLS solvers calculate with NumPy too. Building circuits, gate counts, finite shots, noise and device studies need the new `quantum` extra and say so if Qiskit is missing.
