@@ -24,7 +24,8 @@ from .linsolve import (
 )
 from .result import SimulationResult
 from .sources import constant, sine, step
-from . import qae, resources, statistical
+from .switching import ResistanceEvent, SwitchEvent
+from . import control, qae, resources, statistical
 from .qae import qae_cost, qae_error_bound, qae_estimates, qae_probabilities, qae_run
 from .statistical import closing_angle_peaks, exceedance_probability, peak_voltage, two_percent_value
 from .linsolve import (
@@ -39,6 +40,9 @@ __all__ = [
     "Element",
     "simulate",
     "SimulationResult",
+    "SwitchEvent",
+    "ResistanceEvent",
+    "control",
     "VoltageGain",
     "BenchmarkReport",
     "benchmark",

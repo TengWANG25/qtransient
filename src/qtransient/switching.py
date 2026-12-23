@@ -136,7 +136,7 @@ def _schedule(circuit, events, dt, t_end, align_events):
 
 def _segments(circuit, t, plan):
     active = copy.copy(circuit)
-    opened = set()
+    opened = set(circuit._open)
     for first, last, h, changes in plan:
         values = {n: float(e.ohms) for n, e in changes.items() if isinstance(e, ResistanceEvent)}
         switches = {n: e.closed for n, e in changes.items() if isinstance(e, SwitchEvent)}

@@ -20,9 +20,11 @@ def is_ground(node: str) -> bool:
 class Element:
     """One circuit element.
 
-    ``kind`` is one of ``"R"``, ``"L"``, ``"C"``, ``"V"`` (voltage source)
-    and ``"I"`` (current source). For passive elements the positive current
-    direction is from ``n1`` to ``n2``.
+    ``kind`` is one of ``"R"`` (also switches), ``"L"``, ``"C"``, ``"D"``
+    (diode), ``"V"`` (voltage source) and ``"I"`` (current source). For passive
+    elements the positive current direction is from ``n1`` to ``n2``. A diode
+    conducts from ``n1`` (anode) to ``n2`` (cathode). Its ``value`` is the
+    on-state resistance.
     """
 
     name: str
@@ -32,6 +34,8 @@ class Element:
     value: Optional[float] = None
     waveform: Optional[Waveform] = None
     r_series: Optional[float] = None
+    off_ohm: Optional[float] = None
+    forward_v: Optional[float] = None
 
 
 def _check_positive(name: str, label: str, value: float) -> float:
@@ -60,6 +64,7 @@ class Circuit:
         self.elements: list[Element] = []
         self._names: set[str] = set()
         self._mutual: dict[tuple[str, str], float] = {}
+        self._open: set[str] = set()  # switches that are open at the start
 
     # ------------------------------------------------------------------ helpers
     def _add(self, element: Element) -> "Circuit":
@@ -81,6 +86,39 @@ class Circuit:
         """Resistor in ohms between ``n1`` and ``n2``."""
         r = _check_positive(name, "resistance", resistance)
         return self._add(Element(name, "R", n1, n2, value=r))
+
+    def add_switch(self, name: str, n1: str, n2: str, on_ohm: float = 1e-3,
+                   closed: bool = True) -> "Circuit":
+        """Switch between ``n1`` and ``n2``: ``on_ohm`` if closed, no connection if open.
+
+        ``closed`` is the state at the start. An event or a control changes it,
+        see :func:`qtransient.simulate`. A closed switch conducts both ways.
+        """
+        r = _check_positive(name, "on_ohm", on_ohm)
+        if not isinstance(closed, bool):
+            raise TypeError(f"{name}: closed must be True or False")
+        self._add(Element(name, "R", n1, n2, value=r))
+        if not closed:
+            self._open.add(name)
+        return self
+
+    def add_diode(self, name: str, anode: str, cathode: str, on_ohm: float = 1e-3,
+                  off_ohm: float = 1e6, forward_v: float = 0.0) -> "Circuit":
+        """Diode that conducts from ``anode`` to ``cathode``.
+
+        Above the forward voltage ``forward_v`` it is ``on_ohm`` in series with
+        that voltage. Below it blocks. The leakage resistance ``off_ohm`` is
+        always in parallel. :func:`qtransient.simulate` finds the instants at
+        which it turns on and off.
+        """
+        on = _check_positive(name, "on_ohm", on_ohm)
+        off = _check_positive(name, "off_ohm", off_ohm)
+        drop = float(forward_v)
+        if not on < off:
+            raise ValueError(f"{name}: off_ohm must be larger than on_ohm")
+        if not math.isfinite(drop) or drop < 0:
+            raise ValueError(f"{name}: forward_v must be a finite number, zero or larger")
+        return self._add(Element(name, "D", anode, cathode, value=on, off_ohm=off, forward_v=drop))
 
     def add_inductor(self, name: str, n1: str, n2: str, inductance: float) -> "Circuit":
         """Inductor in henries between ``n1`` and ``n2``."""
@@ -173,7 +211,11 @@ class Circuit:
         units = {"R": "ohm", "L": "H", "C": "F"}
         for el in self.elements:
             if el.kind in units:
-                lines.append(f"  {el.kind} {el.name:<8} {el.n1} -> {el.n2}  {el.value:g} {units[el.kind]}")
+                state = "  (open at the start)" if el.name in self._open else ""
+                lines.append(f"  {el.kind} {el.name:<8} {el.n1} -> {el.n2}  {el.value:g} {units[el.kind]}{state}")
+            elif el.kind == "D":
+                lines.append(f"  D {el.name:<8} {el.n1} -> {el.n2}  on {el.value:g} ohm and {el.forward_v:g} V, "
+                             f"off {el.off_ohm:g} ohm")
             elif el.kind == "V":
                 extra = f"  r_series={el.r_series:g} ohm" if el.r_series is not None else "  (ideal)"
                 lines.append(f"  V {el.name:<8} {el.n1} -> {el.n2}{extra}")

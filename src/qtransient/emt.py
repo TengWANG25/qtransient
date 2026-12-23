@@ -109,10 +109,15 @@ def _coupled_branches(circuit, dt, br_names, kinds, br_g):
     return matrix.tocsr()
 
 
-def _compile(circuit: Circuit, dt: float, *,
-             open_resistors: frozenset[str] = frozenset()) -> _Network:
+def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | None = None,
+             diodes: bool = False) -> _Network:
+    """Build the nodal system. Without open_resistors, switches have their state at the start."""
     if not circuit.elements:
         raise ValueError("circuit has no elements")
+    if open_resistors is None:
+        open_resistors = circuit._open
+    if not diodes and any(el.kind == "D" for el in circuit.elements):
+        raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
     nodes = circuit.nodes
     n = len(nodes)
     index = {name: i for i, name in enumerate(nodes)}
@@ -124,8 +129,8 @@ def _compile(circuit: Circuit, dt: float, *,
     br_names, br_a, br_c, br_g, kinds = [], [], [], [], []
     for el in circuit.elements:
         a, c = idx(el.n1), idx(el.n2)
-        if el.kind in ("R", "L", "C"):
-            if el.kind == "R":
+        if el.kind in ("R", "L", "C", "D"):
+            if el.kind in ("R", "D"):
                 g = 0.0 if el.name in open_resistors else 1.0 / el.value
             elif el.kind == "L":
                 g = dt / (2.0 * el.value)
@@ -311,6 +316,8 @@ def simulate(
     *,
     accuracy: VoltageTolerance | None = None,
     start: str = "rest",
+    control=None,
+    events=(),
 ) -> SimulationResult:
     """Run an EMT simulation.
 
@@ -349,14 +356,30 @@ def simulate(
         conductances (h/L, C/h) equal the trapezoidal ones (dt/(2L), 2C/dt),
         so both half steps reuse the same matrix and solver; a quantum solver
         therefore runs two extra solves.
+    control : callable or sequence of callables, optional
+        Called after every sample with a :class:`qtransient.control.Now`. It
+        reads voltages and currents and changes switches, resistors and
+        sources from then on.
+    events : iterable of SwitchEvent and ResistanceEvent, optional
+        Changes at times known before the run. They need not be on the grid.
 
     Notes
     -----
-    After t = 0 every step uses the trapezoidal companion models above.
+    After t = 0 every step uses the trapezoidal companion models above. With
+    ``control``, ``events`` or a diode in the circuit, a step in which
+    something changes is split at that instant, see :mod:`qtransient._events`.
+    Such a run needs the default solver and has no ``accuracy`` bound.
     """
     t_start = time.perf_counter()
     if start not in ("rest", "pscad"):
         raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
+    events = tuple(events)
+    if control is not None or events or any(el.kind == "D" for el in circuit.elements):
+        if not (isinstance(solver, str) and solver.lower() == "lu") or accuracy is not None:
+            raise ValueError("controls, events and diodes need the default solver, without accuracy")
+        from ._events import run_events
+
+        return run_events(circuit, dt, t_end, control, events, start)
     if start == "pscad" and accuracy is not None:
         raise ValueError("the voltage accuracy bound assumes start='rest'")
     dt, n_steps = _time_grid(dt, t_end)
