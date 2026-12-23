@@ -12,14 +12,17 @@ from math import isfinite
 from numbers import Integral, Real
 
 import numpy as np
+from scipy.stats import binomtest
+
+from ._optional import require_qiskit
+from .linsolve._encoding import pad
+from .linsolve.hhl import HHLSolver, MAX_CIRCUIT_QUBITS
+
+require_qiskit("qtransient.measurement")
 from qiskit import ClassicalRegister, QuantumCircuit
 from qiskit.circuit.library import StatePreparation, UCRYGate
 from qiskit.primitives import BaseSamplerV2, StatevectorSampler
 from qiskit.transpiler import PassManager
-from scipy.stats import binomtest
-
-from .linsolve._encoding import pad
-from .linsolve.hhl import HHLSolver, MAX_CIRCUIT_QUBITS
 
 
 @dataclass(frozen=True)

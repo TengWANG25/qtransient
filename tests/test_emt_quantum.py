@@ -3,7 +3,7 @@
 import warnings
 
 import numpy as np
-from conftest import line_ladder, series_rlc
+from conftest import line_ladder, needs_qiskit, series_rlc
 
 import qtransient as qt
 
@@ -16,6 +16,7 @@ def test_hhl_with_refinement_matches_lu():
     assert res.solver["system_qubits"] == 2
 
 
+@needs_qiskit
 def test_hhl_circuit_and_analytic_modes_give_the_same_waveforms():
     ckt = series_rlc()
     with warnings.catch_warnings():

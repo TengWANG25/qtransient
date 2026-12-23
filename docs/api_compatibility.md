@@ -73,6 +73,15 @@ solver configuration, inputs and seeds alongside the results.
 
 ## Migration notes
 
+- **Qiskit is optional.** The package installs with NumPy and SciPy alone.
+  Install the `quantum` extra, for example with
+  `python -m pip install ".[quantum]"` in a source checkout, for scripts that
+  build a circuit, use `mode="circuit"`, count gates, pass an `estimator` to
+  `VQLSSolver`, or import `qtransient.measurement`, `qtransient.noise` or
+  `qtransient.hardware`. Without Qiskit they raise an `ImportError` that says
+  how to install it. The extras for tests, tutorials, noise and devices
+  include it. A benchmark report records `None` as the version of a missing
+  Qiskit.
 - **Circuit conventions.** Times are in seconds. `simulate` returns the
   initial sample and `round(t_end / dt)` steps. Voltage columns follow
   first appearance of non-ground nodes. Passive current flows from `n1`

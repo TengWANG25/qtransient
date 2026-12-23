@@ -2,6 +2,8 @@
 
 import numpy as np
 import pytest
+
+pytest.importorskip("qiskit", reason="needs the quantum extra")
 from qiskit.primitives import StatevectorSampler
 from qiskit.transpiler import generate_preset_pass_manager
 

@@ -4,6 +4,8 @@ import sys
 
 import numpy as np
 import pytest
+
+pytest.importorskip("qiskit", reason="needs the quantum extra")
 from qiskit import QuantumCircuit
 
 from qtransient.measurement import sample_hhl

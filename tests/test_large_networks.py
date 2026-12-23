@@ -6,6 +6,7 @@ import runpy
 
 import numpy as np
 import pytest
+from conftest import needs_qiskit
 from pypower import api as pp
 
 import qtransient as qt
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 driver = runpy.run_path(str(ROOT / "examples" / "large_networks.py"))
 
 
+@needs_qiskit
 @pytest.mark.parametrize("ac", [False, True])
 def test_case14_two_retained_variables_with_actual_qiskit_circuits(ac):
     case = pf.from_ppc(pp.case14(), "case14")
