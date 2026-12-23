@@ -1,0 +1,25 @@
+count,reference,grids,networks,longer,least,most,closest
+known,LU counted,all,44,44,378.458,112705.0,case19402_goc
+known,LU counted,real,21,21,13171.8,112705.0,case3120sp_k
+known,LU counted,synthetic,23,23,378.458,46825.4,case19402_goc
+known,KLU measured,all,44,44,308.515,12301.3,case78484_epigrids
+known,KLU measured,real,21,21,2388.42,12301.3,case3012wp_k
+known,KLU measured,synthetic,23,23,308.515,6837.89,case78484_epigrids
+"known, Heisenberg limit",LU counted,all,44,44,30.1168,8968.77,case19402_goc
+"known, Heisenberg limit",LU counted,real,21,21,1048.18,8968.77,case3120sp_k
+"known, Heisenberg limit",LU counted,synthetic,23,23,30.1168,3726.25,case19402_goc
+"known, Heisenberg limit",KLU measured,all,44,44,24.5508,978.909,case78484_epigrids
+"known, Heisenberg limit",KLU measured,real,21,21,190.065,978.909,case3012wp_k
+"known, Heisenberg limit",KLU measured,synthetic,23,23,24.5508,544.142,case78484_epigrids
+"known, largest amplitude",LU counted,all,44,44,59.2723,9407.96,case78484_epigrids
+"known, largest amplitude",LU counted,real,21,21,1658.81,9407.96,case6468_rte
+"known, largest amplitude",LU counted,synthetic,23,23,59.2723,7485.03,case78484_epigrids
+"known, largest amplitude",KLU measured,all,44,44,36.9967,1181.92,case78484_epigrids
+"known, largest amplitude",KLU measured,real,21,21,256.109,1181.92,case6468_rte
+"known, largest amplitude",KLU measured,synthetic,23,23,36.9967,1093.03,case78484_epigrids
+"known, one use alone",LU counted,all,44,29,0.118816,19.3825,case78484_epigrids
+"known, one use alone",LU counted,real,21,21,3.43946,19.3825,case6470_rte
+"known, one use alone",LU counted,synthetic,23,8,0.118816,14.5137,case78484_epigrids
+"known, one use alone",KLU measured,all,44,20,0.0741632,2.29009,case78484_epigrids
+"known, one use alone",KLU measured,real,21,17,0.534178,2.29009,case6470_rte
+"known, one use alone",KLU measured,synthetic,23,3,0.0741632,2.11943,case78484_epigrids

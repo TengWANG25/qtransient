@@ -89,8 +89,19 @@ first. flow_state.py tests it. Three checks were added after the run:
   (arXiv:2408.13687), and 1 us is the conservative case of arXiv:2602.09696. Its optimistic
   case is 1 ns.
 
-Writes networks.csv (one row per network), lu_times.csv, verdicts.csv, fit.csv and
-one_line_flow.png to benchmarks/one_line_flow, or into the folder given with --out.
+Two results were added later. They follow from the same counts and need no new run:
+
+* gap.csv holds the time of a quantum computer over that of sparse LU, at one cycle of
+  1 us per query, for all networks, the models of real grids and the synthetic ones. The
+  known count is taken as it is, with its uses at the Heisenberg limit, for a number with
+  a = 1 / sqrt(2), and for one use alone. Several quantum computers can share the uses
+  (arXiv:2405.14697), but the queries of one use run one after another.
+* fit.csv also says at how many buses a time per query would reach 1 us if its trend went
+  on: with the fitted slope, and the least within the interval of the slope. Both are left
+  out if that interval includes zero.
+
+Writes networks.csv (one row per network), lu_times.csv, verdicts.csv, gap.csv, fit.csv
+and one_line_flow.png to benchmarks/one_line_flow, or into the folder given with --out.
 """
 
 from __future__ import annotations
@@ -127,6 +138,7 @@ ERROR = 0.01  # of the line's own flow
 CYCLE_S, FAST_CYCLE_S = 1e-6, 1e-9  # one cycle of quantum error correction, today and in an optimistic case
 READOUTS = ("angles", "PTDF row", "flows")
 COUNTS = ("known", "scaling", "limit")
+CANONICAL = 4.0 * math.pi  # uses of canonical amplitude estimation for each one at the Heisenberg limit
 BATCH = 64  # lines solved for at once
 
 
@@ -250,7 +262,7 @@ def counts(r: dict, error: float = ERROR) -> dict:
         wanted = error * np.abs(r["flow"]) / r["length"]  # error of the amplitude
         amplitude = np.minimum(np.abs(r["value"]) / r["length"], 1.0)
         uses = np.sqrt(1.0 - amplitude**2) / (2.0 * wanted)
-        known = 4.0 * math.pi * uses[2] * r["worst"] * np.log(2.0 * math.sqrt(2.0) / wanted[2])
+        known = CANONICAL * uses[2] * r["worst"] * np.log(2.0 * math.sqrt(2.0) / wanted[2])
     return {"amplitude": amplitude, "uses": uses, "known": known, "scaling": uses[2] * r["walk"],
             "limit": uses.min(axis=0), "readout": uses.argmin(axis=0)}
 
@@ -258,7 +270,7 @@ def counts(r: dict, error: float = ERROR) -> dict:
 def any_number(r: dict, error: float = ERROR) -> dict:
     """The same for a number whose amplitude in the flow state is 1 / sqrt(2)."""
     uses = 1.0 / (2.0 * error)
-    return {"known": 4.0 * math.pi * uses * r["worst"] * math.log(4.0 / error), "scaling": uses * r["walk"],
+    return {"known": CANONICAL * uses * r["worst"] * math.log(4.0 / error), "scaling": uses * r["walk"],
             "limit": uses}
 
 
@@ -329,12 +341,51 @@ def verdicts(rows: list[dict], measured: dict[str, float]) -> list[dict]:
     return out
 
 
+def gaps(rows: list[dict], measured: dict[str, float]) -> list[dict]:
+    """The time of the known method over that of sparse LU, if every query takes one cycle of 1 us.
+
+    ``longer`` is the number of networks on which the quantum computer takes longer, and ``closest`` the one with the
+    least factor.
+    """
+    out = []
+    for count, queries in (
+            ("known", lambda r: r["known_queries"]),
+            ("known, Heisenberg limit", lambda r: r["known_queries"] / CANONICAL),
+            ("known, largest amplitude", lambda r: r["sparse_lu_s"] / r["known_query_any_number_s"]),
+            ("known, one use alone", lambda r: r["known_queries"] / (CANONICAL * r["flow_uses"]))):
+        for reference in ("LU counted", "KLU measured") if measured else ("LU counted",):
+            for grids in ("all", "real", "synthetic"):
+                factor = {r["system"]: CYCLE_S * queries(r) / (
+                    r["sparse_lu_s"] if reference == "LU counted" else measured[r["system"]])
+                    for r in rows if grids in ("all", "synthetic" if r["source"] == "synthetic" else "real")}
+                if factor:
+                    closest = min(factor, key=factor.get)
+                    out.append({"count": count, "reference": reference, "grids": grids, "networks": len(factor),
+                                "longer": sum(f > 1.0 for f in factor.values()), "least": factor[closest],
+                                "most": max(factor.values()), "closest": closest})
+    return out
+
+
 def fits(rows: list[dict]) -> list[dict]:
+    """The fits of hhl_krylov_pglib.py over the number of buses, and the size at which a time per query reaches 1 us.
+
+    Each fitted line runs through ``mean`` at ``mean_buses``. Where the slope is above zero in its whole interval,
+    ``one_cycle_buses`` is the size with the fitted slope and ``one_cycle_buses_least`` the least in the interval.
+    """
     keys = ["sparse_lu_s", "worst_steps", "walk_steps", "flow_uses", *(f"{key}_queries" for key in COUNTS),
             *(f"{key}_query_s" for key in COUNTS)]
     rows = [r | {"unknowns": r["buses"]} for r in rows]
-    return [{key: value for key, value in r.items() if key not in ("networks", "verdict")}
-            for r in pglib.fits(rows, "", tuple(keys))]
+    sizes, out = pglib.points(rows, "unknowns"), []
+    for r in pglib.fits(rows, "", tuple(keys)):
+        buses = 10 ** np.mean([size for kind, size, _ in sizes if r["points"] in ("all", kind)])
+        r = {key: value for key, value in r.items() if key not in ("networks", "verdict")} | {
+            "mean_buses": buses, "one_cycle_buses": None, "one_cycle_buses_least": None}
+        if r["quantity"].endswith("_query_s") and r["points"] != "all" and r["low"] > 0.0:
+            best = "high" if r["mean"] < CYCLE_S else "low"
+            for key, slope in (("one_cycle_buses", r["slope"]), ("one_cycle_buses_least", r[best])):
+                r[key] = buses * (CYCLE_S / r["mean"]) ** (1.0 / slope)
+        out.append(r)
+    return out
 
 
 def figure(out: Path, path: Path, close: bool = True):
@@ -433,16 +484,22 @@ def main(argv: list[str] | None = None) -> None:
             {"system": name, "klu_s": measured_lu(path)} for name, _, path, _ in jobs]))
     rows, timed = study.read(args.out / "networks.csv"), args.out / "lu_times.csv"
     measured = {r["system"]: r["klu_s"] for r in study.read(timed)} if timed.exists() else {}
-    table, slopes = verdicts(rows, measured), fits(rows)
+    table, slopes, gap = verdicts(rows, measured), fits(rows), gaps(rows, measured)
     write_csv(args.out / "verdicts.csv", study.short(table))
+    write_csv(args.out / "gap.csv", study.short(gap))
     write_csv(args.out / "fit.csv", study.short(slopes))
     for r in table:
         print(f"{r['question']:37s} {r['count']:8s} at least a cycle per query on {r['at_least_one_cycle']:2d}, a "
               f"look-up on {r['at_least_one_lookup']:2d} of {r['networks']} networks, "
               f"{r['least_s']:.2g} to {r['most_s']:.2g} s")
+    for r in gap:
+        print(f"{r['count']:24s} against {r['reference']:12s} on {r['grids']:9s} networks: {r['least']:.4g} to "
+              f"{r['most']:.4g} times as long, longer on {r['longer']} of {r['networks']}")
     for r in slopes:
         print(f"{r['quantity']:16s} {r['points']:9s} {r['count']:2d} points: slope {r['slope']:.2f} "
-              f"({r['low']:.2f} to {r['high']:.2f}), {r['least']:.3g} to {r['most']:.3g}")
+              f"({r['low']:.2f} to {r['high']:.2f}), {r['least']:.3g} to {r['most']:.3g}"
+              + (f", 1 us at {r['one_cycle_buses']:.2g} buses ({r['one_cycle_buses_least']:.2g} at best)"
+                 if r["one_cycle_buses"] else ""))
     figure(args.out, args.out / "one_line_flow.png")
 
 

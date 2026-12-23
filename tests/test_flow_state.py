@@ -127,7 +127,16 @@ def test_the_archive_supports_the_guide(flow, capsys):
         assert 0.93 < r["fewest_uses"] / r["uses_of_m"] < 0.97
         assert math.isclose(r["line_query_s"], c["sparse_lu_s"] / r["line_queries"], rel_tol=1e-4)
         assert r["line_queries"] > c["known_queries"]
+        # one use of the known count, for its own error, takes fewer queries than the proof gives
+        proven = flow.uses_of_m(r["norm_of_v"] / math.sqrt(r["smallest_eigenvalue"]), 0.01 * c["flow_amplitude"])
+        each = c["known_queries"] / (flow.line_study.CANONICAL * c["flow_uses"])
+        assert each < proven * (2 if r["elements_eliminated"] else 1)
     flow.show(rows)
     printed = capsys.readouterr().out
-    assert "covered: 41 of 44" in printed and "at least 588 times as long as sparse LU" in printed
+    assert "covered: 41 of 44" in printed and "at least 587 times as long as sparse LU" in printed
+    assert "sqrt(2) becomes at most 1.601" in printed
     assert "29 networks without negative reactances: 1.0001 to 1.0040 times" in printed
+    guide = " ".join((ROOT / "docs" / "one_line_flow.md").read_text(encoding="utf-8").split())
+    for text in ("at least 587 times as long as sparse LU", "\u221a2 in step 4 becomes at most 1.601",
+                 "more than 46,000 times as long as sparse LU"):
+        assert text in guide

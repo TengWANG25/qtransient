@@ -234,8 +234,10 @@ def show(rows: list[dict]) -> None:
         more = [r["uses_of_m"] / r["counted_uses"] for r in some] or [math.nan]
         print(f"{len(some)} networks {label} negative reactances: {min(more):.4f} to {max(more):.4f} times the uses "
               "that one_line_flow.py counts")
+    print(f"with negative reactances sqrt(2) becomes at most {max(r['norm_of_v'] for r in good):.3f} in step 4")
     late = [line_study.CYCLE_S / r["line_query_s"] for r in good]
-    print(f"one line with 1 % error: at least {min(late):.0f} times as long as sparse LU, at one cycle per query")
+    print(f"one line with 1 % error: at least {math.floor(min(late))} times as long as sparse LU, at one cycle per "
+          "query")
 
 
 if __name__ == "__main__":
