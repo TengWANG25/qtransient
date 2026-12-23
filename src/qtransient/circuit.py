@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Sequence, Union
 
-from . import line, transformer
+from . import line, rectifier, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -39,6 +39,16 @@ class Element:
     forward_v: Optional[float] = None
 
 
+@dataclass(frozen=True)
+class Assembly:
+    """What a circuit remembers of a model that it builds from several elements."""
+
+    label: str  # its line in Circuit.summary
+    parts: frozenset  # names of its elements
+    inside: frozenset  # those of them whose own current is not reported
+    currents: dict  # name of a reported current -> [(element, sign), ...]
+
+
 def _check_positive(name: str, label: str, value: float) -> float:
     value = float(value)
     if not math.isfinite(value) or value <= 0.0:
@@ -66,7 +76,7 @@ class Circuit:
         self._names: set[str] = set()
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
-        self._transformers: dict[str, transformer.Transformer] = {}
+        self._models: dict[str, Assembly] = {}  # transformers and rectifiers
         self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
@@ -196,6 +206,32 @@ class Circuit:
                         hv_neutral=hv_neutral, lv_neutral=lv_neutral)
         return self
 
+    def add_rectifier(self, name: str, ac: Sequence[str], plus: str, minus: str, *,
+                      on_ohm: float = 1e-3, off_ohm: float = 1e6, forward_v: float = 0.0,
+                      snubber_ohm: Optional[float] = None,
+                      snubber_f: Optional[float] = None) -> "Circuit":
+        """Diode bridge that feeds a DC side from three phases or from two wires.
+
+        Parameters
+        ----------
+        ac : three node names, or two
+            Phases a, b and c, or the two wires of a single phase.
+        plus, minus : str
+            Nodes of the DC side. Either of them may be ground, but not both.
+        on_ohm, off_ohm, forward_v : float
+            Data of each diode, see :meth:`add_diode`.
+        snubber_ohm, snubber_f : float, optional
+            Resistor and capacitor in series across each diode. Give both or none.
+
+        Results give the currents into the AC terminals as ``name.a``, ``name.b``
+        and ``name.c``, the current that leaves at ``plus`` as ``name.dc`` and
+        those of the diodes as ``name.a+`` (from phase a to ``plus``) to
+        ``name.c-`` (from ``minus`` to phase c).
+        """
+        rectifier.add(self, name, ac, plus, minus, on_ohm=on_ohm, off_ohm=off_ohm, forward_v=forward_v,
+                      snubber_ohm=snubber_ohm, snubber_f=snubber_f)
+        return self
+
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,
                  length_km: float, r_ohm_per_km: Union[float, Sequence[float]] = 0.0,
                  l_h_per_km: Union[float, Sequence[float]],
@@ -282,20 +318,20 @@ class Circuit:
         raise KeyError(f"no element named {name!r}")
 
     def _reported(self, currents: dict) -> dict:
-        """Replace the currents of the elements inside transformers by those at the terminals."""
-        if not self._transformers:
+        """Add the currents at the terminals of transformers and rectifiers, leave out what is inside them."""
+        if not self._models:
             return currents
-        inside = set().union(*(model.inside for model in self._transformers.values()))
+        inside = set().union(*(model.inside for model in self._models.values()))
         out = {name: current for name, current in currents.items() if name not in inside}
-        for model in self._transformers.values():
+        for model in self._models.values():
             for name, parts in model.currents.items():
                 out[name] = sum(sign * currents[part] for part, sign in parts)
         return out
 
     def summary(self) -> str:
-        inside = set().union(*(model.inside for model in self._transformers.values()))
-        shown = [el for el in self.elements if el.name not in inside and el.kind != "W"]
-        count = len(shown) + len(self._transformers) + len(self._lines)
+        parts = set().union(*(model.parts for model in self._models.values()))
+        shown = [el for el in self.elements if el.name not in parts and el.kind != "W"]
+        count = len(shown) + len(self._models) + len(self._lines)
         lines = [f"Circuit {self.name!r}: {count} elements, {len(self.nodes)} nodes"]
         units = {"R": "ohm", "L": "H", "C": "F"}
         for el in shown:
@@ -310,12 +346,12 @@ class Circuit:
                 lines.append(f"  V {el.name:<8} {el.n1} -> {el.n2}{extra}")
             else:
                 lines.append(f"  I {el.name:<8} {el.n1} -> {el.n2}")
-        for model in self._transformers.values():
-            lines.append(f"  T {model.label}")
+        for model in self._models.values():
+            lines.append(f"  {model.label}")
         for model in self._lines.values():
             lines.append(f"  W {model.label}")
         for (first, second), m in self._mutual.items():
-            if first not in inside or second not in inside:
+            if first not in parts or second not in parts:
                 lines.append(f"  M {first} <-> {second}  {m:g} H")
         return "\n".join(lines)
 
