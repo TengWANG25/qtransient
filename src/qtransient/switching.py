@@ -336,7 +336,8 @@ def simulate_switched(
                 f"steps exceeded {limit:.6g} A. Check result.accuracy.unmet_steps.",
                 RuntimeWarning, stacklevel=2,
             )
-    return SimulationResult(t=t, accuracy=report, nodes=nodes, voltages=volts, currents=currents,
+    return SimulationResult(t=t, accuracy=report, nodes=nodes, voltages=volts,
+                            currents=circuit._reported(currents),
                             residual=relative, residual_inf_a=imbalance, solver=info,
                             wall_time=time.perf_counter() - started)
 

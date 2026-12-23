@@ -78,7 +78,7 @@ def benchmark(
         if accuracy.node != node:
             raise ValueError("the voltage target must refer to the benchmark node")
     dt, steps = _time_grid(dt, t_end)
-    net = _compile(circuit, dt)
+    net = _compile(circuit, dt, lines=accuracy is None)
     _output_index(net, node)
     matrix = net.g_uu
     # Bound diagnostic memory even for large classical sparse cases.

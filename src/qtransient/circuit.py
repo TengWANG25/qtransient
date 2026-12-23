@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Sequence, Union
 
+from . import line, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -21,10 +22,10 @@ class Element:
     """One circuit element.
 
     ``kind`` is one of ``"R"`` (also switches), ``"L"``, ``"C"``, ``"D"``
-    (diode), ``"V"`` (voltage source) and ``"I"`` (current source). For passive
-    elements the positive current direction is from ``n1`` to ``n2``. A diode
-    conducts from ``n1`` (anode) to ``n2`` (cathode). Its ``value`` is the
-    on-state resistance.
+    (diode), ``"W"`` (conductor of a line), ``"V"`` (voltage source) and ``"I"``
+    (current source). For passive elements the positive current direction is
+    from ``n1`` to ``n2``. A diode conducts from ``n1`` (anode) to ``n2``
+    (cathode). Its ``value`` is the on-state resistance.
     """
 
     name: str
@@ -65,6 +66,8 @@ class Circuit:
         self._names: set[str] = set()
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
+        self._transformers: dict[str, transformer.Transformer] = {}
+        self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
     def _add(self, element: Element) -> "Circuit":
@@ -133,8 +136,8 @@ class Circuit:
         The complete inductance matrix is checked at simulation or gain setup
         so that the order of pair declarations does not matter.
         """
-        if not all(isinstance(n, str) and n in self._names and self.element(n).kind == "L"
-                   for n in (first, second)):
+        coils = {el.name for el in self.elements if el.kind == "L"}
+        if not all(isinstance(n, str) and n in coils for n in (first, second)):
             raise ValueError("both names must refer to existing inductors")
         if first == second:
             raise ValueError("mutual inductance requires two distinct inductors")
@@ -146,6 +149,78 @@ class Circuit:
         if not math.isfinite(m) or abs(m) >= limit:
             raise ValueError("mutual inductance must be finite with |M| < sqrt(L1 L2)")
         self._mutual[pair] = m
+        return self
+
+    def add_transformer(self, name: str, hv: Sequence[str], lv: Sequence[str], group: str, *,
+                        rated_va: float, hv_v: float, lv_v: float, frequency_hz: float,
+                        reactance_pu: float, resistance_pu: float = 0.0, magnetizing_pu: float = 0.005,
+                        core_loss_pu: float = 0.0, hv_neutral: Optional[str] = None,
+                        lv_neutral: Optional[str] = None) -> "Circuit":
+        """Three-phase transformer with two windings per phase, from its nameplate data.
+
+        Parameters
+        ----------
+        hv, lv : three node names each
+            Terminals of phases a, b and c on the high- and the low-voltage side.
+        group : str
+            Vector group, such as ``"Dyn11"`` or ``"YNd1"``. Capitals describe the
+            high-voltage side, small letters the low-voltage side: D for delta, Y
+            for wye, N for a neutral that is brought out. The clock number tells
+            how far the low voltage lags, in steps of 30 degrees.
+        rated_va : float
+            Rated power of all three phases together, in volt-amperes.
+        hv_v, lv_v : float
+            Rated voltages between two phases, RMS, in volts.
+        frequency_hz : float
+            Rated frequency. The reactances belong to it.
+        reactance_pu : float
+            Leakage reactance of both windings together, in per unit.
+        resistance_pu : float
+            Winding resistance of both windings together. It equals the copper
+            loss at rated current in per unit of ``rated_va``.
+        magnetizing_pu : float
+            Magnetizing current at rated voltage, in per unit of the rated current.
+        core_loss_pu : float
+            Core loss at rated voltage, in per unit of ``rated_va``.
+        hv_neutral, lv_neutral : str, optional
+            Node of a neutral that is brought out. It is grounded by default.
+
+        Results give the currents into the terminals as ``name.hv.a`` to
+        ``name.lv.c``, into a neutral that is brought out as ``name.hv.n``, and
+        through the winding of a delta side from phase a to b as ``name.hv.ab``.
+        The core does not saturate.
+        """
+        transformer.add(self, name, hv, lv, group, rated_va=rated_va, hv_v=hv_v, lv_v=lv_v,
+                        frequency_hz=frequency_hz, reactance_pu=reactance_pu, resistance_pu=resistance_pu,
+                        magnetizing_pu=magnetizing_pu, core_loss_pu=core_loss_pu,
+                        hv_neutral=hv_neutral, lv_neutral=lv_neutral)
+        return self
+
+    def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,
+                 length_km: float, r_ohm_per_km: Union[float, Sequence[float]] = 0.0,
+                 l_h_per_km: Union[float, Sequence[float]],
+                 c_f_per_km: Union[float, Sequence[float]]) -> "Circuit":
+        """Transmission line on which waves travel, for one conductor or three phases.
+
+        Parameters
+        ----------
+        start, end : str or three of them
+            Node at each end, or the nodes of phases a, b and c.
+        length_km : float
+            Length in kilometres.
+        r_ohm_per_km, l_h_per_km, c_f_per_km : float or two of them
+            Resistance in ohms, inductance in henries and capacitance in farads per
+            kilometre. A three-phase line needs two numbers each, the first for the
+            positive and the second for the zero sequence. It is fully transposed.
+
+        A wave needs ``length_km * sqrt(l_h_per_km * c_f_per_km)`` seconds from one
+        end to the other. The time step of a simulation must not be longer.
+        Results give the currents into the line as ``name.start`` and ``name.end``,
+        or ``name.start.a`` to ``name.end.c``. The resistance is concentrated at the
+        ends and in the middle, and the data do not depend on the frequency.
+        """
+        line.add(self, name, start, end, length_km=length_km, r_ohm_per_km=r_ohm_per_km,
+                 l_h_per_km=l_h_per_km, c_f_per_km=c_f_per_km)
         return self
 
     def add_capacitor(self, name: str, n1: str, n2: str, capacitance: float) -> "Circuit":
@@ -206,10 +281,24 @@ class Circuit:
                 return el
         raise KeyError(f"no element named {name!r}")
 
+    def _reported(self, currents: dict) -> dict:
+        """Replace the currents of the elements inside transformers by those at the terminals."""
+        if not self._transformers:
+            return currents
+        inside = set().union(*(model.inside for model in self._transformers.values()))
+        out = {name: current for name, current in currents.items() if name not in inside}
+        for model in self._transformers.values():
+            for name, parts in model.currents.items():
+                out[name] = sum(sign * currents[part] for part, sign in parts)
+        return out
+
     def summary(self) -> str:
-        lines = [f"Circuit {self.name!r}: {len(self.elements)} elements, {len(self.nodes)} nodes"]
+        inside = set().union(*(model.inside for model in self._transformers.values()))
+        shown = [el for el in self.elements if el.name not in inside and el.kind != "W"]
+        count = len(shown) + len(self._transformers) + len(self._lines)
+        lines = [f"Circuit {self.name!r}: {count} elements, {len(self.nodes)} nodes"]
         units = {"R": "ohm", "L": "H", "C": "F"}
-        for el in self.elements:
+        for el in shown:
             if el.kind in units:
                 state = "  (open at the start)" if el.name in self._open else ""
                 lines.append(f"  {el.kind} {el.name:<8} {el.n1} -> {el.n2}  {el.value:g} {units[el.kind]}{state}")
@@ -221,8 +310,13 @@ class Circuit:
                 lines.append(f"  V {el.name:<8} {el.n1} -> {el.n2}{extra}")
             else:
                 lines.append(f"  I {el.name:<8} {el.n1} -> {el.n2}")
+        for model in self._transformers.values():
+            lines.append(f"  T {model.label}")
+        for model in self._lines.values():
+            lines.append(f"  W {model.label}")
         for (first, second), m in self._mutual.items():
-            lines.append(f"  M {first} <-> {second}  {m:g} H")
+            if first not in inside or second not in inside:
+                lines.append(f"  M {first} <-> {second}  {m:g} H")
         return "\n".join(lines)
 
     def __repr__(self) -> str:

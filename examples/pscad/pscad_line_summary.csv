@@ -1,0 +1,20 @@
+case,voltage,unit,largest_difference,peak
+single,source,V,5.511e-07,187976
+single,sending end,V,6.034e-07,206184
+single,receiving end,V,6.392e-07,218600
+open,source,V,5.536e-07,188965
+open,sending end,V,8.742e-07,299292
+open,receiving end,V,1.171e-06,401752
+loaded,source,V,5.484e-07,186759
+loaded,sending end,V,5.696e-07,194595
+loaded,receiving end,V,5.817e-07,198100
+onto_fault,source,V,5.536e-07,189542
+onto_fault,sending end,V,8.779e-07,302234
+onto_fault,receiving end,V,1.221e-06,419764
+short,source,V,5.479e-07,186781
+short,sending end,V,5.517e-07,187773
+short,receiving end,V,5.506e-07,187454
+system,source,V,5.496e-07,187280
+system,sending end,V,6.901e-07,242531
+system,receiving end,V,7.795e-07,273682
+system,behind the transformer,V,1.196e-07,41402.9

@@ -6,7 +6,10 @@ t = 0 both programs take the same trapezoidal step
 ([Dommel, 1969](https://doi.org/10.1109/TPAS.1969.292459)). They differ
 only in how the sample at t = 0 is formed. `simulate(..., start="pscad")`
 forms it the way PSCAD did, and then reproduces PSCAD to under 1e-12 V on
-every sample of all nine runs.
+every sample of all nine runs. Eight more runs check the three-phase
+transformer and six the transmission line, see the guides to
+[transformers](transformer.md#against-pscad) and
+[lines](line.md#against-pscad).
 
 ## Reproduce the study
 

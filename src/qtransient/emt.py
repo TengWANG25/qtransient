@@ -8,7 +8,8 @@ branch voltage v = v_a - v_c and current i (a to c):
 * capacitor C: i(t) = G_C v(t) + I_h,  G_C = 2 C / dt,    I_h = -i(t - dt) - G_C v(t - dt)
 
 For coupled windings, G_L is the symmetric block (dt / 2) times
-the inverse of the group's inductance matrix.
+the inverse of the group's inductance matrix. A transmission line is a
+conductance and a history current at each end, see :mod:`qtransient.line`.
 
 With a fixed time step the nodal conductance matrix G is constant. Nodes held
 by ideal voltage sources are known, so each step solves
@@ -34,6 +35,7 @@ from scipy.linalg.blas import dnrm2
 
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
+from .line import Lines, Waves
 from .linsolve import LinearSolver, get_solver
 from .linsolve.base import _solve_real
 from .result import SimulationResult
@@ -56,6 +58,7 @@ class _Network:
     norton: list  # (name, pos index, neg index, waveform, r, branch index)
     g_uu: sp.csr_matrix
     g_uk: sp.csr_matrix
+    lines: Lines | None = None
 
     def conduct(self, drop):
         """Return the linear part of branch current, before history."""
@@ -110,14 +113,19 @@ def _coupled_branches(circuit, dt, br_names, kinds, br_g):
 
 
 def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | None = None,
-             diodes: bool = False) -> _Network:
-    """Build the nodal system. Without open_resistors, switches have their state at the start."""
+             diodes: bool = False, lines: bool = False) -> _Network:
+    """Build the nodal system. Without open_resistors, switches have their state at the start.
+
+    A caller that handles diodes or transmission lines has to say so.
+    """
     if not circuit.elements:
         raise ValueError("circuit has no elements")
     if open_resistors is None:
         open_resistors = circuit._open
     if not diodes and any(el.kind == "D" for el in circuit.elements):
         raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
+    if not lines and circuit._lines:
+        raise ValueError("a circuit with transmission lines needs qtransient.simulate, without accuracy")
     nodes = circuit.nodes
     n = len(nodes)
     index = {name: i for i, name in enumerate(nodes)}
@@ -152,6 +160,8 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
             kinds.append("Vr")
         elif el.kind == "I":
             isrc.append((el.name, a, c, el.waveform))
+        elif el.kind == "W":
+            continue  # all lines follow below
         else:  # pragma: no cover - Circuit only creates the kinds above
             raise ValueError(f"unknown element kind {el.kind!r}")
 
@@ -201,7 +211,12 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
         G = ((G + G.T) * 0.5).tocsr()
 
     conducting = br_g > 0
-    _check_floating(nodes, unknown, known, br_a[conducting], br_c[conducting], n)
+    tied_a, tied_c = br_a[conducting], br_c[conducting]
+    ends = Lines(circuit, idx, n) if circuit._lines else None
+    if ends is not None:
+        G = (G + ends.conductance).tocsr()
+        tied_a, tied_c = np.r_[tied_a, ends.nodes], np.r_[tied_c, np.full(len(ends.nodes), n)]
+    _check_floating(nodes, unknown, known, tied_a, tied_c, n)
     G.eliminate_zeros()
 
     return _Network(
@@ -220,6 +235,7 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
         norton=norton,
         g_uu=G[unknown][:, unknown].tocsr(),
         g_uk=G[unknown][:, known].tocsr(),
+        lines=ends,
     )
 
 
@@ -240,7 +256,8 @@ def _check_floating(nodes, unknown, known, br_a, br_c, n) -> None:
     if floating:
         raise ValueError(
             f"node(s) {floating} have no conductive path to ground or to a voltage-source node, "
-            "so the nodal matrix is singular"
+            "so the nodal matrix is singular. Give them one, for example a large resistor or a "
+            "small capacitor to ground"
         )
 
 
@@ -369,7 +386,9 @@ def simulate(
     After t = 0 every step uses the trapezoidal companion models above. With
     ``control``, ``events`` or a diode in the circuit, a step in which
     something changes is split at that instant, see :mod:`qtransient._events`.
-    Such a run needs the default solver and has no ``accuracy`` bound.
+    Such a run needs the default solver and has no ``accuracy`` bound. Neither
+    has a circuit with transmission lines, whose travel times have to be at
+    least ``dt``.
     """
     t_start = time.perf_counter()
     if start not in ("rest", "pscad"):
@@ -384,7 +403,8 @@ def simulate(
     if start == "pscad" and accuracy is not None:
         raise ValueError("the voltage accuracy bound assumes start='rest'")
     dt, n_steps = _time_grid(dt, t_end)
-    net = _compile(circuit, dt)
+    net = _compile(circuit, dt, lines=accuracy is None)
+    waves = Waves(net.lines, dt, n_steps) if net.lines is not None else None
     lin = get_solver(solver)
     gain_time = 0.0
     limit = None
@@ -411,6 +431,8 @@ def simulate(
     i_ideal = np.zeros((n_steps + 1, len(net.ideal_v)))
     i_norton = np.zeros((n_steps + 1, len(net.norton)))
     i_src = np.zeros((n_steps + 1, len(net.isrc)))
+    if waves is not None:
+        i_line = np.zeros((n_steps + 1, len(net.lines.nodes)))
     residual = np.zeros(n_steps + 1)
     residual_inf = np.zeros(n_steps + 1)
 
@@ -461,6 +483,8 @@ def simulate(
                 leaving = np.zeros(n + 1)
                 np.add.at(leaving, net.br_a, ib)
                 np.add.at(leaving, net.br_c, -ib)
+                if waves is not None:  # nothing has arrived yet
+                    leaving += net.lines.into_nodes(net.lines.y @ v_ext[net.lines.nodes])
                 for j, (name, k, _) in enumerate(net.ideal_v):
                     i_v[j] = _checked_current(leaving[k] - inj[k], name, 0)
             halves.append((v_ext.copy(), vb, ib, src, i_n, i_v,
@@ -468,6 +492,10 @@ def simulate(
             hist = np.where(net.is_l, ib, np.where(net.is_c, -conduct, 0.0))
         v0, vb0, ib0, src0, i_n0, i_v0 = (0.5 * (a + c) for a, c in zip(halves[0][:6], halves[1][:6]))
         volts[0], i_br[0], i_src[0], i_norton[0], i_ideal[0] = v0[:n], ib0, src0, i_n0, i_v0
+        if waves is not None:
+            ends = v0[net.lines.nodes]
+            i_line[0] = net.lines.y @ ends
+            waves.record(0, waves.leaving(ends, i_line[0]))
         residual[0] = max(halves[0][6], halves[1][6])
         residual_inf[0] = max(halves[0][7], halves[1][7])
         # Trapezoidal history from the averaged sample, as at every later step.
@@ -494,6 +522,9 @@ def simulate(
         rhs = inj.copy()
         np.add.at(rhs, net.br_a, -hist)
         np.add.at(rhs, net.br_c, hist)
+        if waves is not None:
+            arriving = waves.arriving(step)
+            rhs -= net.lines.into_nodes(arriving)
 
         v_known = np.array([wf(tk) for _, _, wf in net.ideal_v], dtype=float)
         b = rhs[net.unknown]
@@ -522,6 +553,10 @@ def simulate(
         # overflow even though its history entry is always zero.
         np.add(ib, conduct, out=hist, where=dynamic)
         np.negative(hist, out=hist, where=net.is_c)
+        if waves is not None:
+            ends = v_ext[net.lines.nodes]
+            i_line[step] = net.lines.y @ ends + arriving
+            waves.record(step, waves.leaving(ends, i_line[step]))
 
         volts[step] = v_ext[:n]
         i_br[step] = ib
@@ -531,6 +566,8 @@ def simulate(
             leaving = np.zeros(n + 1)
             np.add.at(leaving, net.br_a, ib)
             np.add.at(leaving, net.br_c, -ib)
+            if waves is not None:
+                leaving += net.lines.into_nodes(i_line[step])
             for j, (name, k, _) in enumerate(net.ideal_v):
                 i_ideal[step, j] = _checked_current(leaving[k] - inj[k], name, step)
 
@@ -545,6 +582,8 @@ def simulate(
         currents[name] = i_norton[:, j]
     for j, (name, *_) in enumerate(net.isrc):
         currents[name] = i_src[:, j]
+    if waves is not None:
+        currents.update((name, i_line[:, j]) for j, name in enumerate(net.lines.currents))
 
     info = lin.info()
     info["solve_time_s"] = solve_time
@@ -572,7 +611,7 @@ def simulate(
         t=t,
         nodes=list(net.nodes),
         voltages=volts,
-        currents=currents,
+        currents=circuit._reported(currents),
         residual=residual,
         residual_inf_a=residual_inf,
         accuracy=report,

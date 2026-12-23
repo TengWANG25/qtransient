@@ -200,6 +200,7 @@ These are medians of seven runs on one thread, in a virtual machine on a desktop
 - **Samples.** A control sees the samples only. It misses an overcurrent that comes and goes between two of them. A diode that would conduct for less than a step can be missed as well.
 - **Current chopping.** `now.switch` opens a switch even if it carries current. If this current flows through an inductor and has no other path, it is forced to zero at once. The voltage spike in the samples then depends on the time step. Give the current a path, such as a diode, or use `now.trip`.
 - **Jumps of a source.** A step in a waveform, such as `qt.step`, is not treated as a change. It enters as a ramp over one time step, and so do all sources at t = 0. Connect the source with a switch instead, which can also close at t = 0.
+- **Wave fronts.** A jump that travels along a [transmission line](line.md) reaches the other end as a ramp of one time step. It is not treated as a change there.
 - **Ideal devices.** Switches and diodes have no switching losses, reverse recovery or dead time. A control can add a dead time by setting the edges of two switches apart.
 
 ## References

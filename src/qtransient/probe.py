@@ -62,7 +62,7 @@ def voltage_probe(circuit: Circuit, dt: float, step: int, node: str) -> VoltageP
     step = int(step)
     end = float(dt) * step
     dt, _ = _time_grid(dt, end)
-    net = _compile(circuit, dt)
+    net = _compile(circuit, dt, lines=True)
     component = _output_index(net, node)
     solver = _ProbeLU()
     run = simulate(circuit, dt, end, solver=solver)

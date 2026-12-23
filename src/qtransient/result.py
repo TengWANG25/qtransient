@@ -76,6 +76,9 @@ class SimulationResult:
         try:
             return self.currents[element]
         except KeyError:
+            inside = [name for name in self.currents if name.startswith(f"{element}.")]
+            if inside:
+                raise KeyError(f"{element!r} has several currents: {', '.join(inside)}") from None
             raise KeyError(f"no element named {element!r}") from None
 
     def max_error(self, reference: "SimulationResult", nodes: Optional[Iterable[str]] = None) -> float:

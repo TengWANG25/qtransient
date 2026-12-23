@@ -19,7 +19,7 @@ import first_simulation as first  # noqa: E402
 
 BLOCK = re.compile(r"```python\n(.*?)```\n\n```text\n(.*?)```", re.S)
 PAGES = {name: (ROOT / name).read_text(encoding="utf-8")
-         for name in ("README.md", "PYPI.md", "docs/control.md")}
+         for name in ("README.md", "PYPI.md", "docs/control.md", "docs/transformer.md", "docs/line.md")}
 EXAMPLES = [(name, *pair) for name, text in PAGES.items() for pair in BLOCK.findall(text)]
 
 
