@@ -40,7 +40,7 @@ A 2.5 MVA solar inverter feeds a 13.8 kV grid through a transformer. A three-pha
 
 ![Voltage, power and currents of the inverter before, during and after the fault](../examples/solar_plant_fault.png)
 
-In both runs the inverter reaches 1.1 times its rated current. Without support this gives 1.23 MW at 246 V. With support the voltage is 12 % higher, 276 V. The price is active power: 0.98 MW and 1.00 Mvar. After the fault the power returns to its set-point within 6 ms. The short peak at the beginning is the discharge of the filter capacitors into the fault. The limit applies to the bridge behind them.
+In both runs the inverter reaches 1.1 times its rated current. Without support this gives 1.23 MW at 246 V. With support the voltage is 12 % higher, 276 V. The price is active power: 0.98 MW and 1.00 Mvar. Within 6 ms after the fault the power is back at its set-point. The short peak of 5.5 kA at the beginning is the discharge of the filter capacitors into the fault. The limit applies to the bridge behind them.
 
 The [script behind the figure](../examples/solar_plant_fault.py) contains the network, the control and the sources of its data.
 
@@ -82,7 +82,7 @@ The resistance and the voltage filter are our choice.
 | `PV.id`, `PV.iq` | Current of the bridge along the voltage and across it, as peak values. A negative `iq` delivers reactive power |
 | `PV.e` | Voltage between phases that the bridge has to give (RMS) |
 
-The model does not limit `PV.e`, so compare it with the DC voltage of your inverter. Space vector modulation gives [at most](https://arxiv.org/pdf/2612.03129) the DC voltage divided by √2.
+The model does not limit `PV.e`, so compare it with the DC voltage of your inverter. Space vector modulation gives [at most](https://arxiv.org/pdf/2612.03129) the DC voltage divided by √2. In the run with support above, `PV.e` peaks at 867 V when the fault ends, which takes a DC voltage of 1.23 kV.
 
 ## Change the set-points during a run
 
@@ -149,7 +149,25 @@ With the fast loop an oscillation of 207 Hz grows. The eigenvalues of the linear
 
 ## Choose the time step
 
-TABLES
+The [validation script](../examples/validate_grid_following.py) solves the same inverter as differential equations, without a fixed time step. These are the largest errors of the simulation in two runs. In one the grid falls to half of its voltage and jumps by 20°. In the other one phase falls to 40 %.
+
+| Time step | Current, sag with a jump | Voltage, sag with a jump | Current, sag of one phase | Voltage, sag of one phase |
+| --- | --- | --- | --- | --- |
+| 50 µs | 1.3 A | 0.60 V | 0.36 A | 0.093 V |
+| 20 µs | 0.21 A | 0.096 V | 0.030 A | 0.014 V |
+| 10 µs | 0.052 A | 0.024 V | 0.0075 A | 0.0036 V |
+| 5 µs | 0.013 A | 0.0060 V | 0.0053 A | 0.0013 V |
+| Largest value | 1.90 kA | 446 V | 1.73 kA | 417 V |
+
+The time step also changes how fast an oscillation grows or dies out. For the weak grid with a loop of 50 Hz the eigenvalues of the linearized equations give the exact rate. The first row is the grid from above.
+
+| Short-circuit ratio | Oscillation | Eigenvalue | Run at 50 µs | Run at 20 µs | Run at 10 µs |
+| --- | --- | --- | --- | --- | --- |
+| 1.7 | 207 Hz | 16.1 1/s | 17.4 1/s | 16.3 1/s | 16.2 1/s |
+| 1.8 | 220 Hz | -11.3 1/s | -9.8 1/s | -11.1 1/s | -11.2 1/s |
+| 2.0 | 246 Hz | -57.1 1/s | -55.4 1/s | -56.8 1/s | -57.0 1/s |
+
+A positive rate means that the oscillation grows. At a ratio of 1.7 it does, at 1.8 it dies out, and a step of 50 µs already tells which.
 
 ## The model
 
@@ -196,7 +214,23 @@ So the inverter acts on the network like three current sources beside the filter
 
 ## Checks
 
-CHECKS
+The reference writes the grid, the filter with its inductor, the phase-locked loop and both parts of every PI controller as eleven differential equations. SciPy solves them with a tolerance of 1e-11. It shares no code with the model. The [recorded results](../benchmarks/grid_following.csv) hold every time step, also for the frequency of the loop and the voltage of the bridge. For the weak grid the script linearizes the same equations and fits the oscillation of each run ([growth rates](../benchmarks/grid_following_stability.csv)).
+
+The [tests](../tests/test_grid_following.py) also run
+
+- the steady state, whose voltage, current and bridge voltage agree with phasors,
+- a step of the set-point on an ideal grid, where the current has a closed form,
+- the current limit with both priorities,
+- a grid at 59 Hz, a complete loss of the voltage and a breaker that connects the inverter later,
+- two inverters of half the size, which act like one, and
+- set-points that a control moves.
+
+To repeat the comparison, run
+
+```sh
+python -m pip install -e ".[test]"
+python examples/validate_grid_following.py --out benchmark-run
+```
 
 ## Against PSCAD
 
