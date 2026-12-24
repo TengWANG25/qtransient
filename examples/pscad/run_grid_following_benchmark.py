@@ -25,8 +25,8 @@ import sys
 from pathlib import Path
 
 import run_transformer_benchmark as tx
-from run_pscad_benchmark import (ELECTRICAL, INPUT, RESULTS, SCRATCH, log, move_port_to, oriented_source, port_named,
-                                 ports_of, safe, source_params, two_terminal, value_text, wait_until_idle)
+from run_pscad_benchmark import (ELECTRICAL, INPUT, RESULTS, SCRATCH, describe, log, move_port_to, port_named, ports_of,
+                                 safe, source_params, two_terminal, value_text, wait_until_idle)
 from run_transformer_benchmark import ROWS, voltmeter, wire
 
 HERE = Path(__file__).resolve().parent
@@ -113,6 +113,10 @@ class Blocks:
         self.add(out + "S", **{out + "G": 1, out + "C": 1})
         self.limit(out + "S", 0, 1, out)
 
+    def integral(self, x, out):
+        self("integral", {"Extrn": "0", "Reset": "0", "Mthd": "0", "INTR": "0", "INTCLR": "0", "T": "1.0 [s]",
+                          "Yo": "0.0", "YRst": "0.0", "YHi": "1.0E6", "YLo": "-1.0E6"}, [x], [out])
+
     def pi(self, x, gain, per_second, out):
         self("pi_ctlr", {"GP": repr(gain), "TI": f"{1 / per_second!r} [s]", "YHI": "1.0E6", "YLO": "-1.0E6",
                          "YINIT": "0.0", "Mthd": "0", "INTR": "0"}, [x], [out])
@@ -156,13 +160,14 @@ def controls(canvas, data, c):
     b.to_abc("VP", "NIL", "GT", ["UA", "UB", "UC"])
     for phase in "ABC":
         b.mult("U" + phase, "MS" if phase in data["phases"] else "RS", "VG" + phase)
-    # Phase-locked loop
+    # Phase-locked loop: a proportional and an integral part, then the angle
     b.to_dq(["V_TA", "V_TB", "V_TC"], "TH", "VD", "VQ")
-    b.pi("VQ", c["pll_gain"], c["pll_integral"], "DW")
+    b.gain("VQ", c["pll_gain"], "WP")
+    b.gain("VQ", c["pll_integral"], "WG")
+    b.integral("WG", "WI")
     b.const(c["w"], "WN")
-    b.add("W", DW=1, WN=1)
-    b("integral", {"Extrn": "0", "Reset": "0", "Mthd": "0", "INTR": "0", "INTCLR": "0", "T": "1.0 [s]", "Yo": "0.0",
-                   "YRst": "0.0", "YHi": "1.0E6", "YLo": "-1.0E6"}, ["W"], ["TH"])
+    b.add("W", WP=1, WN=1, WI=1)
+    b.integral("W", "TH")
     # Current references from the set-points and the filtered voltage, with the current of the capacitor
     b("realpole", {"Limit": "0", "COM": "Real_Pole", "Reset": "0", "YO": "0.0", "G": "1.0",
                    "T": f"{INVERTER['filter_s']!r} [s]", "Max": "10.0", "Min": "-10.0", "Dim": "1"}, ["VD"], ["LF"])
@@ -199,14 +204,19 @@ def controls(canvas, data, c):
     return b
 
 
-def driven_source(canvas, blocks, ohm, name, signal, at, orient):
-    """A source that follows a signal in kV. Its terminal NA is at ``at``. Returns the other one."""
-    part = oriented_source(canvas, {**source_params(dict(ac=False, vpk=1.0, phase_deg=0.0, freq=HZ, rs=ohm)),
-                                    "Name": name, "Cntrl": "1", "CUR": ""})
-    if orient == "left":  # NA faces left
-        part.rotate_right()
-        part.rotate_right()
-    move_port_to(part, port_named(part, "NA"), at)
+def driven_source(canvas, blocks, ohm, name, signal, at, grid):
+    """A source that follows a signal in kV. Its terminal NA is at ``at``. Returns the other one.
+
+    A source of the grid looks to the right and has a grounded neutral, one of the
+    bridge looks to the left and has none.
+    """
+    part = canvas.create_component("master:source_1", *SCRATCH, 2 if grid else 0)
+    part.parameters(parameters={**source_params(dict(ac=False, vpk=1.0, phase_deg=0.0, freq=HZ, rs=ohm)),
+                                "Name": name, "Cntrl": "1", "Grnd": "1" if grid else "0", "CUR": ""})
+    na, nb = port_named(part, "NA"), port_named(part, "NB")
+    if na is None or nb is None or na.y != nb.y or (na.x > nb.x) != grid:
+        raise RuntimeError(f"unexpected ports of the source: {describe(part)}")
+    move_port_to(part, na, at)
     (pin,) = [p for p in part.ports().values() if int(p.type) == INPUT]
     blocks.label(pin, signal, tuple(part.location))
     return port_named(part, "NB")
@@ -237,7 +247,7 @@ def build_case(canvas, data):
     blocks = controls(canvas, data, c)
     stars = []
     for phase, y in ROWS.items():
-        nb = driven_source(canvas, blocks, c["grid_r"], "G" + phase, "VG" + phase, (24, y), "right")
+        nb = driven_source(canvas, blocks, c["grid_r"], "G" + phase, "VG" + phase, (24, y), True)
         wire(canvas, (nb.x, nb.y), (nb.x, nb.y + 4))
         tx.ground(canvas, (nb.x, nb.y + 4))
         wire(canvas, (24, y), (30, y))
@@ -261,7 +271,7 @@ def build_case(canvas, data):
         wire(canvas, (end.x, end.y), (78, y))
         end = in_line(canvas, "master:inductor", {"L": value_text("L", c["henry"])}, (78, y))
         wire(canvas, (end.x, end.y), (86, y))
-        nb = driven_source(canvas, blocks, c["r"], "E" + phase, "VB" + phase, (86, y), "left")
+        nb = driven_source(canvas, blocks, c["r"], "E" + phase, "VB" + phase, (86, y), False)
         blocks.gain("J_" + phase, -1, "I_" + phase)
         stars.append(((66, low), (nb.x, nb.y)))
     for one, two in zip(stars, stars[1:]):

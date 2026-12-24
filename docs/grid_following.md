@@ -40,7 +40,7 @@ A 2.5 MVA solar inverter feeds a 13.8 kV grid through a transformer. A three-pha
 
 ![Voltage, power and currents of the inverter before, during and after the fault](../examples/solar_plant_fault.png)
 
-In both runs the inverter reaches 1.1 times its rated current. Without support this gives 1.23 MW at 246 V. With support the voltage is 12 % higher, 276 V. The price is active power: 0.98 MW and 1.00 Mvar. Within 6 ms after the fault the power is back at its set-point. The short peak of 5.5 kA at the beginning is the discharge of the filter capacitors into the fault. The limit applies to the bridge behind them.
+In both runs the inverter reaches 1.1 times its rated current. Without support this gives 1.23 MW at 246 V. With support the voltage is 12 % higher, 276 V. The price is active power: 0.98 MW and 1.00 Mvar. After the fault the power is back within 5 % of its set-point in 6 ms. The short peak of 5.5 kA at the beginning is the discharge of the filter capacitors into the fault. The limit applies to the bridge behind them.
 
 The [script behind the figure](../examples/solar_plant_fault.py) contains the network, the control and the sources of its data.
 
@@ -64,9 +64,9 @@ Per-unit values refer to `rated_va` and `rated_v`.
 Replace the default values by data of your inverter. They are typical values where we found a source:
 
 - A [model of a 310 MVA plant](https://arxiv.org/abs/2611.03279) has a reactance of 0.158 per unit and controls with time constants of 1 ms.
-- The capacitors should [take at most 5 % of the rated power](https://open.metu.edu.tr/bitstream/handle/11511/32892/joe.2018.9321.pdf). For the resistor a [common choice](https://link.springer.com/article/10.1007/s40565-017-0298-8) is a third of the capacitor's impedance at the resonance of the filter. With 0.05 per unit this gives 0.5 per unit at 800 Hz.
+- The capacitors should [take at most 5 % of the rated power](https://open.metu.edu.tr/bitstream/handle/11511/32892/joe.2018.9321.pdf). For the resistor [one rule](https://doi.org/10.1007/s40565-017-0298-8) takes a third of the capacitor's impedance at the resonance of the filter. With 0.05 per unit this gives 0.5 per unit at 800 Hz.
 - A maker of controllers calls [30 Hz typical for the loop on real grids](https://imperix.com/doc/implementation/synchronous-reference-frame-pll).
-- A [study of low-inertia grids](https://www.nrel.gov/docs/fy21osti/78402.pdf) limits the current of its inverters to 1.1 per unit during faults.
+- The [open-source inverter models of NREL for PSCAD](https://www.nrel.gov/docs/fy21osti/78402.pdf) limit the current to 1.1 per unit.
 
 The resistance and the voltage filter are our choice.
 
