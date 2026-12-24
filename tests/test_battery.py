@@ -203,6 +203,7 @@ def test_results_and_summary_show_the_models_and_not_their_parts():
     (dict(soc=1.1), "soc must be between 0 and 1"),
     (dict(rise_s=-1), "rise_s must be finite and not negative"),
     (dict(rc=[(1e-3, 0)]), "the capacitance of an RC pair must be finite and positive"),
+    (dict(rc=(1e-3, 5.0)), "rc needs pairs of a resistance and a capacitance"),
     (dict(open_circuit_v=0.0), "open_circuit_v must be finite and positive"),
     (dict(open_circuit_v=[(0, 700)]), "needs pairs of a state of charge and a voltage"),
     (dict(open_circuit_v=[(0, 700), (0, 710)]), "must rise from pair to pair"),

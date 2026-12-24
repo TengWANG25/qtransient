@@ -284,9 +284,11 @@ class Circuit:
         ``run.signals`` has ``name.p`` and ``name.q``, the voltage between phases
         ``name.v`` (RMS), the frequency of the phase-locked loop ``name.hz``, the
         bridge current in its frame, ``name.id`` and ``name.iq`` (peak values), and the
-        voltage between phases that the bridge has to give, ``name.e`` (RMS). With
-        ``dc`` they also have the current into the DC side at plus, ``name.dc``, and
-        ``name.m``, the share that ``name.e`` has of the largest possible voltage.
+        voltage between phases that the bridge has to give, ``name.e`` (RMS).
+
+        With ``dc`` there is also the current that the inverter takes at plus,
+        ``name.dc``. The signal ``name.m`` is the share that ``name.e`` has of the
+        largest voltage that the DC side allows.
         """
         grid_following.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz,
                            p_w=p_w, q_var=q_var, dc=dc, filter_x_pu=filter_x_pu, filter_r_pu=filter_r_pu,

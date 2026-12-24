@@ -172,7 +172,7 @@ So the losses are those of the filter. Switching losses are left out.
 **Largest voltage.** The peak value of a phase is at most $\hat e = v_{dc}/\sqrt 3$. If the current controllers ask for more, the bridge gives $\hat e$ in the same direction. The difference between both voltages goes back to the integral parts of the controllers, so they do not wind up. This is known as [back-calculation](https://web.mit.edu/kirtley/binlustuff/literature/other%20people's%20thesis/CTH_Pettersson_doublyfed_PhD.pdf) (section 4.1.6). With the inductance $L$ and the time constant $\tau$ of the current control the inductor then obeys
 
 $$
-\tau \frac{di}{dt} = i^* + \frac{\tau}{L}(e_{given} - e_{wanted}) - i ,
+\tau \frac{di}{dt} = i^* + \frac{\tau}{L}(e_\mathrm{given} - e_\mathrm{wanted}) - i ,
 $$
 
 where $i^*$ is the current reference. The current still follows like a first-order lag, only behind a reference that the bridge can reach.

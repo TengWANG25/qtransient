@@ -16,6 +16,9 @@ from typing import Callable
 
 import numpy as np
 
+#: How far the state of charge may pass its ends, so that a small swing at the start does not stop a run.
+SLACK = 1e-4
+
 
 @dataclass(frozen=True)
 class Battery:
@@ -56,7 +59,7 @@ class Running:
             self.slope = amps - self.amps
         self.amps = amps
         self.samples[now.step, 0] = self.soc
-        if not data.low <= self.soc <= data.high:
+        if not data.low - SLACK <= self.soc <= data.high + SLACK:
             state = "empty" if self.soc < data.low else "full"
             raise ValueError(
                 f"the battery {data.name!r} is {state} at t = {now.t:.12g} s: its state of charge passes "
@@ -90,7 +93,11 @@ def add(circuit, name, plus, minus, *, open_circuit_v, capacity_ah, soc, r_ohm, 
         return value
 
     ohm, hours, rise = number("r_ohm", r_ohm), number("capacity_ah", capacity_ah), number("rise_s", rise_s, False)
-    pairs = [(number("the resistance of an RC pair", r), number("the capacitance of an RC pair", c)) for r, c in rc]
+    try:
+        pairs = [(r, c) for r, c in rc]
+    except TypeError:
+        raise ValueError(f"{name}: rc needs pairs of a resistance and a capacitance") from None
+    pairs = [(number("the resistance of an RC pair", r), number("the capacitance of an RC pair", c)) for r, c in pairs]
     low, high = 0.0, 1.0
     if callable(open_circuit_v):
         volts = open_circuit_v
