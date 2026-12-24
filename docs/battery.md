@@ -202,6 +202,32 @@ python -m pip install -e ".[test]"
 python examples/validate_battery.py --out benchmark-run
 ```
 
+## Against PSCAD
+
+PSCAD/EMTDC 5.0.2 ran two cases with four time steps each. Both use the battery of its master library with a table of the open-circuit voltage at ten states of charge. The resistances and the RC pair are drawn outside of it.
+
+In the first case a current source discharges a battery with 1.2 kA and then charges it with 0.6 kA. The second is the run with the almost empty battery from above. Only its start differs, and the voltage comes from this table. There 118 blocks of the master library form the controls and the DC side of the bridge. The exact solution shows how far each program is off. These are the largest errors at a 20 µs step:
+
+| Case | Quantity | PSCAD | qtransient | Largest value |
+| --- | --- | --- | --- | --- |
+| Battery alone | DC voltage | 4.2 mV | 0.00011 mV | 748 V |
+| Battery alone | State of charge | 0.00067 % | under 1e-10 % | 25 % |
+| Storage | Phase current | 34 A | 0.055 A | 1.39 kA |
+| Storage | Battery current | 27 A | 0.18 A | 1.20 kA |
+| Storage | DC voltage | 1.7 V | 0.011 V | 747 V |
+
+PSCAD's battery counts the charge one step late, and the control blocks [act one step late too](grid_following.md#against-pscad). So its errors shrink with the step: the phase current is off by 94 A at 50 µs, 34 A at 20 µs, 16 A at 10 µs and 8.0 A at 5 µs. Both programs approach the same solution.
+
+In the second case the battery has its full voltage from the start, and the empty capacitor of the DC side first draws a large current. So the errors count from 40 ms on.
+
+The [PSCAD output](../examples/pscad/results) is archived with [every error](../examples/pscad/pscad_battery_summary.csv), so the comparison runs without PSCAD:
+
+```sh
+python examples/pscad/compare_battery_with_pscad.py --out benchmark-run
+```
+
+The [script that drew the cases](../examples/pscad/run_battery_benchmark.py) runs on Windows with PSCAD 5 and its Python library `mhi.pscad`. It opens a PSCAD window of its own. Double-click `run_battery_benchmark.bat` to start it.
+
 ## Limits
 
 - **Averaged bridge.** There is no switching ripple and no switching loss. The [PWM inverter](inverter.md) has switches.
