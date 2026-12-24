@@ -56,5 +56,8 @@ Issues = "https://github.com/TengWANG25/qtransient/issues"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+qtransient = ["data/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

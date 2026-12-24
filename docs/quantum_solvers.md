@@ -23,6 +23,7 @@ python -m pytest -q
 
 | Research question | Start here |
 | --- | --- |
+| How good is a quantum solver of my own? | [Score any solver on 14 linear systems](linear_systems.md) and [first results](../benchmarks/linear_systems.csv) |
 | How far does simulated device noise shift a voltage? | [Experiment guide](hardware.md), [tutorial 9](../notebooks/09_hardware.ipynb) and [12 local simulations](../benchmarks/hardware.csv) |
 | Which voltage should the circuit recover? | [RC ramp and time-step refinement](readout_spice.md) |
 | How much of a 16,384-bus network reaches HHL? | [Scaling study](large_networks.md), [tutorial 8](../notebooks/08_scaling.ipynb) and [72 results](../benchmarks/large_networks.csv) |

@@ -351,6 +351,8 @@ Start with [line energization](notebooks/01_line.ipynb), [fault clearing](notebo
 
 The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum solvers: HHL, VQLS and the [QSVT solver of NWQLib](docs/qsvt.md). A voltage tolerance limits the error they add. This part of the project is research. Every quantum run is simulated on a classical computer, and none of the studies shows a speedup. In our count one line flow takes a quantum computer [at least 378 times as long](docs/one_line_flow.md) as sparse LU.
 
+Do you have a quantum solver of your own? `qt.score` runs it on [14 linear systems](docs/linear_systems.md) from EMT and power flow runs and says whether it is accurate enough for the simulation.
+
 [Quantum solver research](docs/quantum_solvers.md) has the questions, examples, results and references. Building circuits there needs Qiskit, which the `quantum` extra installs.
 
 ## Contribute and cite

@@ -87,6 +87,7 @@ Each solver had to keep the error of the line above below 1 mV over 20 ms, or to
 - **Runs.** A run can fail, which a measurement tells. This is the expected number until every solve has succeeded once. Reading out the solution takes many more runs with either solver ([shot budgets](feedback.md)).
 - **Coarse polynomials cost least.** With a tolerance of 0.5 or 0.7 a solve needs more corrections, but each circuit is short.
 - **Gates.** On the line, the smallest case, both circuits take about the same number of CX gates in all: 26 million for QSVT and 27 million for HHL. Here qtransient builds each evolution of HHL directly from the 4 × 4 matrix, so its duration does not matter. That needs a number of gates which grows with the square of the matrix size ([Shende et al., 2006](https://arxiv.org/abs/quant-ph/0406176)), so it only works for small matrices.
+- **Other systems.** On [14 more systems](linear_systems.md#first-results) with up to 299 unknowns, HHL needed 2.6 to 62 times as many uses as QSVT.
 - **Sparse LU.** It solves the line with [37 operations and IEEE 14 with 246](hhl_krylov.md#thirteen-networks). Both quantum solvers are far from that.
 
 ## How it works
@@ -97,10 +98,11 @@ Each solver had to keep the error of the line above below 1 mV over 20 ms, or to
 | What does the circuit do with it? | It uses the gate d times, with one rotation in between. This applies a polynomial of degree d to the eigenvalues. |
 | Which polynomial? | The shortest one P with \|κ z P(z) − 1\| ≤ `tolerance` for all z from 1/κ to 1. NWQLib computes it. |
 | How long is the circuit? | d grows with κ: for a tolerance of 0.5 it is 3 at κ = 2, 13 at 10, 73 at 55 and 159 at 121. |
+| Can it be shorter? | Yes, with `kappa`. The polynomial then covers only the eigenvalues down to ‖A‖/`kappa`. Smaller ones get too small an inverse, so a solve needs more corrections. Often this still [saves uses in all](linear_systems.md#first-results). |
 | When does a run fail? | When one of the extra qubits is not measured as 0. |
 | How does the length of the solution come back? | From the network equations by least squares, as for HHL. |
 
-`mode="analytic"` evaluates the polynomial at the eigenvalues. `mode="circuit"` simulates the circuit of NWQLib with Qiskit Aer, up to 14 qubits. Both give the same solutions up to a tenth of `tolerance`, which NWQLib allows for its rotation angles ([tests](../tests/test_qsvt.py)). `build_circuit(b)` returns the circuit and `resource_counts(b)` its gates.
+`mode="analytic"` evaluates the polynomial at the eigenvalues. `mode="circuit"` simulates the circuit of NWQLib with Qiskit Aer, up to 14 qubits. Both give the same solutions up to a tenth of `tolerance`, which NWQLib allows for its rotation angles ([tests](../tests/test_qsvt.py)). `build_circuit(b)` returns the circuit and `resource_counts(b)` its gates. NWQLib builds no circuit that leaves eigenvalues out, so `kappa` needs the analytic mode.
 
 ## Limits
 
