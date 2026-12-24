@@ -152,8 +152,8 @@ def constants(data):
                 mva=inv["va"] / 1e6, limit=inv["limit"] * amps)
 
 
-def controls(canvas, data, c):
-    """The signals of the grid and the controls of the inverter."""
+def references(canvas, data, c):
+    """The signals of the grid, the phase-locked loop and the current references PL and QL of the inverter."""
     b = Blocks(canvas)
     b("time-sig", {}, [], ["TM"])
     b.const(0, "NIL")
@@ -199,6 +199,12 @@ def controls(canvas, data, c):
     b.div("PW", "RM", "PS")
     b.limit("PS", -1, 1, "PT")
     b.mult("PT", "RM", "PL")
+    return b
+
+
+def controls(canvas, data, c):
+    """The signals of the grid and the controls of the inverter."""
+    b = references(canvas, data, c)
     # Current controllers with feedforward of the voltage and decoupling
     b.to_dq(["I_A", "I_B", "I_C"], "TH", "ID", "IQ")
     b.add("ED", PL=1, ID=-1)
@@ -251,7 +257,17 @@ def in_line(canvas, defn, params, at):
     return ports_of(part, ELECTRICAL)[1]
 
 
-def build_case(canvas, data):
+def channels(canvas, blocks, names):
+    """Output channels for these signals. A signal is in kA, kV or percent, after its first letter."""
+    for k, name in enumerate(names):
+        channel = canvas.create_component("master:pgb", 110 + 18 * (k % 3), 30 + 10 * (k // 3))
+        unit = {"V": "kV", "W": "rad/s", "S": "%"}.get(name[0], "kA")
+        channel.parameters(parameters={"Name": signal(name), "Group": "GF", "Units": unit})
+        (pin,) = ports_of(channel, INPUT)
+        blocks.label(pin, name, (pin.x + 2, pin.y))
+
+
+def build_case(canvas, data, controls=controls):
     """Each phase is a row: grid, terminal with the filter capacitor below it, inductor and bridge."""
     canvas.parameters(size="34X44")
     c = constants(data)
@@ -289,27 +305,28 @@ def build_case(canvas, data):
         for p, q in zip(one, two):
             wire(canvas, p, q)
     log.info("  %d control blocks", blocks.count)
-    for k, name in enumerate(SIGNALS):
-        channel = canvas.create_component("master:pgb", 110 + 18 * (k % 3), 30 + 10 * (k // 3))
-        unit = "rad/s" if name == "W" else "kV" if name[0] == "V" else "kA"
-        channel.parameters(parameters={"Name": signal(name), "Group": "GF", "Units": unit})
-        (pin,) = ports_of(channel, INPUT)
-        blocks.label(pin, name, (pin.x + 2, pin.y))
+    return blocks
 
 
-def run_case(pscad, case, folder, out_file_cls, projects):
+def build(canvas, short, data):
+    """Draw one case. Returns the names of the signals to save."""
+    channels(canvas, build_case(canvas, data), SIGNALS)
+    return SIGNALS
+
+
+def run_case(pscad, case, folder, out_file_cls, projects, prefix="gf_", build=build):
     short, data = case
-    name = "gf_" + short
+    name = prefix + short
     log.info("=== case %s", name)
     prj = pscad.create_case(name, folder=str(folder))
     projects.append(prj)
     prj.parameters(time_duration=data["end"], PlotType="OUT")
-    build_case(prj.canvas("Main"), data)
+    signals = build(prj.canvas("Main"), short, data)
     prj.save()
     rows = []
     for dt in STEPS_US:
         stem = f"{name}_{dt:g}us"
-        prj.parameters(time_step=dt, sample_step=SPACING_US, output_filename=f"{stem}.out")
+        prj.parameters(time_step=dt, sample_step=data.get("spacing_us", SPACING_US), output_filename=f"{stem}.out")
         prj.run()
         wait_until_idle(prj)
         temp = Path(prj.temp_folder)
@@ -318,7 +335,7 @@ def run_case(pscad, case, folder, out_file_cls, projects):
                 log.info("  message [%s] %s", getattr(m, "status", ""), getattr(m, "text", m))
             raise RuntimeError(f"no EMTDC output {stem} in {temp}: {safe(prj.output)}")
         with out_file_cls(str(temp / stem)) as out:
-            columns = [0] + [out.column(signal(name)) for name in SIGNALS]
+            columns = [0] + [out.column(signal(name)) for name in signals]
             samples = [[f"{dt:g}"] + [f"{float(values[k]):.7g}" for k in columns]
                        for values in out if values]  # the first line of the files is blank
         rows += samples
@@ -329,7 +346,7 @@ def run_case(pscad, case, folder, out_file_cls, projects):
     path = RESULTS / f"pscad_{name}.csv"
     with open(path, "w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh, lineterminator="\n")
-        writer.writerow(["STEP_US", "TIME", *SIGNALS])
+        writer.writerow(["STEP_US", "TIME", *signals])
         writer.writerows(rows)
     log.info("  saved %s", path)
 
