@@ -256,7 +256,7 @@ The third case is the weak grid from above with its loop of 50 Hz. The equations
 | 0, extrapolated | 16.9 1/s | 15.8 1/s |
 | Exact solution | 15.8 1/s | 15.8 1/s |
 
-The extrapolated rates lie on parabolas through the rates at 20, 10 and 5 µs. At a step of zero PSCAD's drawing agrees with the equations, so the delay alone hides the instability. In qtransient a source that [your own control](control.md#what-a-control-can-do) sets follows it one step late too. Near a stability limit, halve the step and see whether the result stays.
+The extrapolated rates lie on parabolas through the rates at 20, 10 and 5 µs. At a step of zero PSCAD's drawing agrees with the equations, so the delay alone hides the instability. The exact solution grows a little more slowly than the eigenvalue of 16.1 1/s, because the oscillation has become large by the end of the run. In qtransient a source that [your own control](control.md#what-a-control-can-do) sets follows it one step late too. Near a stability limit, halve the step and see whether the result stays.
 
 The [PSCAD output](../examples/pscad/results) is archived with [every error](../examples/pscad/pscad_grid_following_summary.csv) and [every growth rate](../examples/pscad/pscad_grid_following_stability.csv), so the comparison runs without PSCAD:
 
