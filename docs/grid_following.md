@@ -53,6 +53,7 @@ Per-unit values refer to `rated_va` and `rated_v`.
 | `nodes` | Three nodes for phases a, b and c |
 | `rated_va`, `rated_v`, `frequency_hz` | Rated power of all phases, voltage between phases (RMS) and frequency |
 | `p_w`, `q_var` | Set-points of the power into the network, as numbers or functions of time. Default 0 |
+| `dc` | Two nodes of a [DC side](battery.md#connect-the-inverter), for example of a battery. Without them the DC side is stiff |
 | `filter_x_pu`, `filter_r_pu` | Reactance and resistance between bridge and terminals. Default 0.15 and 0.005 |
 | `capacitor_pu`, `damping_pu` | Susceptance of the filter capacitors at the terminals and the resistor in series with each. Default 0.05 and 0.5 |
 | `current_loop_s` | Time constant with which the current follows its reference. Default 1 ms |
@@ -82,7 +83,7 @@ The resistance and the voltage filter are our choice.
 | `PV.id`, `PV.iq` | Current of the bridge along the voltage and across it, as peak values. A negative `iq` delivers reactive power |
 | `PV.e` | Voltage between phases that the bridge has to give (RMS) |
 
-The model does not limit `PV.e`, so compare it with the DC voltage of your inverter. Space vector modulation gives [at most](https://arxiv.org/pdf/2612.03129) the DC voltage divided by √2. In the run with support above, `PV.e` peaks at 867 V when the fault ends, which takes a DC voltage of 1.23 kV.
+Without `dc` the model does not limit `PV.e`, so compare it with the DC voltage of your inverter. Space vector modulation gives [at most](https://arxiv.org/pdf/2612.03129) the DC voltage divided by √2. In the run with support above, `PV.e` peaks at 867 V when the fault ends, which takes a DC voltage of 1.23 kV.
 
 ## Change the set-points during a run
 
@@ -269,7 +270,7 @@ The [script that built the cases](../examples/pscad/run_grid_following_benchmark
 ## Limits
 
 - **Averaged bridge.** There is no switching ripple and no harmonic of the modulation. The [PWM inverter](inverter.md) has switches.
-- **Stiff DC side.** The DC voltage is not modelled and does not limit the bridge.
+- **Stiff DC side.** Without the argument `dc` the DC voltage is not modelled and does not limit the bridge. The [battery guide](battery.md) connects a DC side.
 - **Ideal feedforward.** The controls see the voltage without delay and without a filter. A real controller has both, so do not use this model to study resonances between the filter and the controller.
 - **One controller for both sequences.** During an unbalanced fault the loop and the references ripple with twice the grid frequency.
 - **No protection.** The inverter never trips. Connect it through switches and let a [control](control.md) open them.

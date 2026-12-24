@@ -57,6 +57,7 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 - [Three-phase transformers](https://github.com/TengWANG25/qtransient/blob/main/docs/transformer.md) from their nameplate, in every vector group of wye and delta windings, with the same results as PSCAD's classical model in seven of them
 - [Diode rectifiers](https://github.com/TengWANG25/qtransient/blob/main/docs/rectifier.md) for one or three phases, checked against exact solutions and PSCAD
 - [Grid-following inverters](https://github.com/TengWANG25/qtransient/blob/main/docs/grid_following.md) with an averaged bridge, a phase-locked loop and a current limit, checked against exact solutions and PSCAD
+- [Battery storage](https://github.com/TengWANG25/qtransient/blob/main/docs/battery.md) with its state of charge, on the DC side of such an inverter
 - A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
 - AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), also from MATPOWER files, with export to PSS/E
 
