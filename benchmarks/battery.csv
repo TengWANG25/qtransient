@@ -1,0 +1,57 @@
+case,reference,quantity,unit,dt_s,max_error,peak,solves
+almost empty battery,differential equations,phase current,A,5e-05,0.705965,1392.26,7200
+almost empty battery,differential equations,voltage,V,5e-05,0.158241,428.903,7200
+almost empty battery,differential equations,frequency of the loop,Hz,5e-05,0.0263465,61.6421,7200
+almost empty battery,differential equations,bridge voltage,V,5e-05,0.163944,520.164,7200
+almost empty battery,differential equations,DC voltage,V,5e-05,0.373338,839.809,7200
+almost empty battery,differential equations,battery current,A,5e-05,6.85282,2575.59,7200
+almost empty battery,differential equations,state of charge,%,5e-05,0.000288861,25,7200
+almost empty battery,differential equations,phase current,A,2e-05,0.0543865,1392.26,18000
+almost empty battery,differential equations,voltage,V,2e-05,0.0205277,428.903,18000
+almost empty battery,differential equations,frequency of the loop,Hz,2e-05,0.00103265,61.6421,18000
+almost empty battery,differential equations,bridge voltage,V,2e-05,0.0140133,520.164,18000
+almost empty battery,differential equations,DC voltage,V,2e-05,0.0597486,839.809,18000
+almost empty battery,differential equations,battery current,A,2e-05,1.09662,2575.59,18000
+almost empty battery,differential equations,state of charge,%,2e-05,3.31936e-05,25,18000
+almost empty battery,differential equations,phase current,A,1e-05,0.0146453,1392.26,36000
+almost empty battery,differential equations,voltage,V,1e-05,0.00523163,428.903,36000
+almost empty battery,differential equations,frequency of the loop,Hz,1e-05,0.000186301,61.6421,36000
+almost empty battery,differential equations,bridge voltage,V,1e-05,0.00324733,520.164,36000
+almost empty battery,differential equations,DC voltage,V,1e-05,0.0149376,839.809,36000
+almost empty battery,differential equations,battery current,A,1e-05,0.274161,2575.59,36000
+almost empty battery,differential equations,state of charge,%,1e-05,8.29868e-06,25,36000
+almost empty battery,differential equations,phase current,A,5e-06,0.0116853,1392.26,72000
+almost empty battery,differential equations,voltage,V,5e-06,0.0017384,428.903,72000
+almost empty battery,differential equations,frequency of the loop,Hz,5e-06,0.000426636,61.6421,72000
+almost empty battery,differential equations,bridge voltage,V,5e-06,0.00283475,520.164,72000
+almost empty battery,differential equations,DC voltage,V,5e-06,0.00373443,839.809,72000
+almost empty battery,differential equations,battery current,A,5e-06,0.0685405,2575.59,72000
+almost empty battery,differential equations,state of charge,%,5e-06,2.07469e-06,25,72000
+short circuit,differential equations,phase current,A,5e-05,42.5262,7117.57,6008
+short circuit,differential equations,voltage,V,5e-05,26.1993,2473.41,6008
+short circuit,differential equations,frequency of the loop,Hz,5e-05,0.522512,76.0121,6008
+short circuit,differential equations,bridge voltage,V,5e-05,6.66124,644.031,6008
+short circuit,differential equations,DC voltage,V,5e-05,5.81567,924.931,6008
+short circuit,differential equations,battery current,A,5e-05,50.6689,3722.19,6008
+short circuit,differential equations,state of charge,%,5e-05,7.74241e-07,10,6008
+short circuit,differential equations,phase current,A,2e-05,8.82661,7117.57,15011
+short circuit,differential equations,voltage,V,2e-05,4.52081,2473.41,15011
+short circuit,differential equations,frequency of the loop,Hz,2e-05,0.0760143,76.0121,15011
+short circuit,differential equations,bridge voltage,V,2e-05,1.10107,644.031,15011
+short circuit,differential equations,DC voltage,V,2e-05,0.657244,924.931,15011
+short circuit,differential equations,battery current,A,2e-05,5.87571,3722.19,15011
+short circuit,differential equations,state of charge,%,2e-05,1.12691e-07,10,15011
+short circuit,differential equations,phase current,A,1e-05,2.53731,7117.57,30008
+short circuit,differential equations,voltage,V,1e-05,0.933732,2473.41,30008
+short circuit,differential equations,frequency of the loop,Hz,1e-05,0.016338,76.0121,30008
+short circuit,differential equations,bridge voltage,V,1e-05,0.330385,644.031,30008
+short circuit,differential equations,DC voltage,V,1e-05,0.127036,924.931,30008
+short circuit,differential equations,battery current,A,1e-05,1.46173,3722.19,30008
+short circuit,differential equations,state of charge,%,1e-05,5.48501e-08,10,30008
+short circuit,differential equations,phase current,A,5e-06,0.704667,7117.57,60009
+short circuit,differential equations,voltage,V,5e-06,0.323723,2473.41,60009
+short circuit,differential equations,frequency of the loop,Hz,5e-06,0.00440693,76.0121,60009
+short circuit,differential equations,bridge voltage,V,5e-06,0.0652533,644.031,60009
+short circuit,differential equations,DC voltage,V,5e-06,0.0444505,924.931,60009
+short circuit,differential equations,battery current,A,5e-06,0.787031,3722.19,60009
+short circuit,differential equations,state of charge,%,5e-06,2.00424e-08,10,60009

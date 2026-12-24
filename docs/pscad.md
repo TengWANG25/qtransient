@@ -10,9 +10,10 @@ every sample of all nine runs. Eight more runs check the three-phase
 transformer and six the transmission line, see the guides to
 [transformers](transformer.md#against-pscad) and
 [lines](line.md#against-pscad). For [diode
-rectifiers](rectifier.md#against-pscad) and for a [grid-following
-inverter](grid_following.md#against-pscad) both programs are compared with
-the exact solution.
+rectifiers](rectifier.md#against-pscad), for a [grid-following
+inverter](grid_following.md#against-pscad) and for a [battery
+storage](battery.md#against-pscad) both programs are compared with the exact
+solution.
 
 ## Reproduce the study
 

@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Sequence, Union
 
-from . import grid_following, line, rectifier, transformer
+from . import battery, grid_following, line, rectifier, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -76,8 +76,8 @@ class Circuit:
         self._names: set[str] = set()
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
-        self._models: dict[str, Assembly] = {}  # transformers, rectifiers and inverters
-        self._controlled: dict[str, grid_following.GridFollowing] = {}  # models with a control of their own
+        self._models: dict[str, Assembly] = {}  # transformers, rectifiers, inverters and batteries
+        self._controlled: dict = {}  # data of the models that act after every sample: inverters and batteries
         self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
@@ -235,6 +235,7 @@ class Circuit:
 
     def add_grid_following_inverter(self, name: str, nodes: Sequence[str], *, rated_va: float, rated_v: float,
                                     frequency_hz: float, p_w: WaveformLike = 0.0, q_var: WaveformLike = 0.0,
+                                    dc: Optional[Sequence[str]] = None,
                                     filter_x_pu: float = 0.15, filter_r_pu: float = 0.005,
                                     capacitor_pu: float = 0.05, damping_pu: float = 0.5,
                                     current_loop_s: float = 1e-3, pll_hz: float = 30.0,
@@ -244,7 +245,8 @@ class Circuit:
 
         A phase-locked loop follows the voltage at the terminals, and a current
         controller delivers the active and reactive power of the set-points. The
-        bridge has no switching ripple and a stiff DC side.
+        bridge has no switching ripple. Its DC side is stiff unless you connect it
+        with ``dc``, for example to a battery and a capacitor.
 
         Parameters
         ----------
@@ -256,6 +258,11 @@ class Circuit:
             Active and reactive power into the network. A function of time ``f(t)``
             is evaluated during the run. A control can change them with
             ``now.set("name.p", watts)`` and ``now.set("name.q", vars)``.
+        dc : two node names, optional
+            Plus and minus of the DC side. The bridge takes its power from there,
+            and the voltage between them limits what it can give. It starts when
+            this voltage reaches the peak of the voltage between two phases. Put a
+            capacitor between the two nodes and connect one of them to ground.
         filter_x_pu, filter_r_pu : float
             Reactance and resistance between the bridge and the terminals.
         capacitor_pu, damping_pu : float
@@ -278,12 +285,50 @@ class Circuit:
         ``name.v`` (RMS), the frequency of the phase-locked loop ``name.hz``, the
         bridge current in its frame, ``name.id`` and ``name.iq`` (peak values), and the
         voltage between phases that the bridge has to give, ``name.e`` (RMS).
+
+        With ``dc`` there is also the current that the inverter takes at plus,
+        ``name.dc``. The signal ``name.m`` is the share that ``name.e`` has of the
+        largest voltage that the DC side allows.
         """
         grid_following.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz,
-                           p_w=p_w, q_var=q_var, filter_x_pu=filter_x_pu, filter_r_pu=filter_r_pu,
+                           p_w=p_w, q_var=q_var, dc=dc, filter_x_pu=filter_x_pu, filter_r_pu=filter_r_pu,
                            capacitor_pu=capacitor_pu, damping_pu=damping_pu, current_loop_s=current_loop_s,
                            pll_hz=pll_hz, voltage_filter_s=voltage_filter_s, current_limit_pu=current_limit_pu,
                            priority=priority)
+        return self
+
+    def add_battery(self, name: str, plus: str, minus: str, *, open_circuit_v, capacity_ah: float,
+                    soc: float = 0.5, r_ohm: float, rc: Sequence[tuple[float, float]] = (),
+                    rise_s: float = 20e-3) -> "Circuit":
+        """Battery whose open-circuit voltage follows its state of charge.
+
+        Parameters
+        ----------
+        plus, minus : str
+            Its terminals. One of them may be ground.
+        open_circuit_v : float, callable or pairs
+            Open-circuit voltage of the whole battery. Give a number, a function of
+            the state of charge from 0 to 1, or pairs ``(state of charge, volts)``
+            with straight lines between them.
+        capacity_ah : float
+            Charge between empty and full, in ampere-hours.
+        soc : float
+            State of charge at the start.
+        r_ohm : float
+            Resistance that acts at once.
+        rc : pairs of floats
+            Resistors in ohms and capacitors in farads. Each pair is in parallel and
+            all are in series with the battery. They let its voltage settle slowly.
+        rise_s : float
+            Time in which its voltage grows from zero, because every run starts at rest.
+
+        Results give the current that leaves at ``plus`` as ``name``, so it is
+        positive while the battery discharges. ``run.signals`` has the state of
+        charge as ``name.soc``. The run stops with an error if the battery is empty
+        or full.
+        """
+        battery.add(self, name, plus, minus, open_circuit_v=open_circuit_v, capacity_ah=capacity_ah, soc=soc,
+                    r_ohm=r_ohm, rc=rc, rise_s=rise_s)
         return self
 
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,
