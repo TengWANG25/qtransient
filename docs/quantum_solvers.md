@@ -23,12 +23,12 @@ python -m pytest -q
 
 | Research question | Start here |
 | --- | --- |
-| How good is a quantum solver of my own? | [Score any solver on 14 linear systems](linear_systems.md) and [first results](../benchmarks/linear_systems.csv) |
 | How far does simulated device noise shift a voltage? | [Experiment guide](hardware.md), [tutorial 9](../notebooks/09_hardware.ipynb) and [12 local simulations](../benchmarks/hardware.csv) |
 | Which voltage should the circuit recover? | [RC ramp and time-step refinement](readout_spice.md) |
 | How much of a 16,384-bus network reaches HHL? | [Scaling study](large_networks.md), [tutorial 8](../notebooks/08_scaling.ipynb) and [72 results](../benchmarks/large_networks.csv) |
 | Can HHL handle an indefinite DC matrix or a nonsymmetric AC Jacobian? | [Signed phases and symmetric dilation](signed_hhl.md) |
 | Does a quantum solver without clock qubits need less work than HHL? | [QSVT with NWQLib](qsvt.md) and [88 runs](../benchmarks/qsvt.csv) |
+| How good is a quantum solver of my own? | [Score any solver on 14 linear systems](linear_systems.md) and [first results](../benchmarks/linear_systems.csv) |
 | Can more shots remove voltage bias? | [Measurement guide](readout.md), [tutorial 7](../notebooks/07_readout.ipynb) and [36 simulations](../benchmarks/readout.csv) |
 | How much error comes from the solver during a fault? | [Fault-clearing notebook](../notebooks/05_fault_clearing.ipynb) and [switched bound](switched_accuracy.md) |
 | Can a smaller condition number increase HHL calls? | [72-run comparison](benchmarking.md) and [worked notebook](../notebooks/04_solver_study.ipynb) |
