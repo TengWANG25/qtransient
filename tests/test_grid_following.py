@@ -1,4 +1,4 @@
-"""Grid-following inverters against phasors, closed forms, differential equations, eigenvalues and PSCAD."""
+"""Grid-following inverters against phasors, closed forms, differential equations and eigenvalues."""
 
 import importlib
 from math import pi, radians, sqrt
