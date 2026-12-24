@@ -199,6 +199,7 @@ class Stepper:
         self.log: list = []
         self.touched: dict = {}
         self.new = False  # whether a change happened since the last damped steps
+        self.changed = -math.inf  # time of the last change of a switch, resistor or diode
         self.queue: list = []
         self.count = 0
         for event in events:
@@ -573,8 +574,10 @@ class Stepper:
         """Go from a change at ta to tb. Yield pairs of points with their times."""
         short = min(SHORT * self.dt, width / 2)
         matrix, q = self.settle(short, p, ta)
-        if self.lines is not None and self.new:
-            self.jumps.append((ta, self.leaving(q) - self.leaving(p)))
+        if self.new:
+            self.changed = ta
+            if self.lines is not None:
+                self.jumps.append((ta, self.leaving(q) - self.leaving(p)))
         self.new = False
         yield p, q, ta, ta + short
         r = self.euler(matrix, q, ta + 2 * short)

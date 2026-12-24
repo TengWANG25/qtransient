@@ -61,6 +61,7 @@ class Case:
                  scr=5.0, x_over_r=10.0, rated_va=1e6, rated_v=480.0, priority="q", x=0.15, r=0.005, b=0.05,
                  damping=0.5, current_s=1e-3, pll_hz=10.0, filter_s=5e-3, limit=1.1):
         self.end, self.size, self.p, self.q, self.angle = end, size, p, q, angle
+        self.shapes = *size, p, q, angle  # every function of time. The solver stops at their kinks
         self.va, self.line_v, self.priority = rated_va, rated_v, priority
         self.volts, self.amps = rated_v * sqrt(2 / 3), rated_va / rated_v * sqrt(2 / 3)  # peak values of a phase
         ohm = self.volts / self.amps
@@ -130,10 +131,10 @@ class Case:
                 self.pll_ki * v_dq.imag / self.volts, (v_dq.real - level) / self.filter_s,
                 self.ki * error.real, self.ki * error.imag], v, bridge
 
-    def grid(self, t):
-        """Space vector of the grid voltage."""
+    def inputs(self, t):
+        """Space vector of the grid voltage, and both set-points."""
         a, b, c = (self.grid_voltage(size, shift)(t) for size, shift in zip(self.size, ANGLES))
-        return 2 / 3 * (a + b * TURN + c / TURN)
+        return 2 / 3 * (a + b * TURN + c / TURN), self.p(t), self.q(t)
 
     def solve(self, times, tolerance=1e-11, waits=True):
         """What the package reports, at these times: currents and voltages in A and V, the loop in Hz.
@@ -142,8 +143,8 @@ class Case:
         reaches 1 % of the rated one. Otherwise its controls run from t = 0, with all
         their states at zero.
         """
-        scale, out = self.scale, np.zeros((len(times), 11))
-        kinks = {0.0, *times[-1:], *(t for f in (*self.size, self.p, self.q, self.angle) for t in f.times)}
+        scale, out = self.scale, np.zeros((len(times), len(self.scale)))
+        kinks = {0.0, *times[-1:], *(t for f in self.shapes for t in f.times)}
         ends = sorted(t for t in kinks if t <= times[-1])
 
         def advance(start, end, y, running, stop=None):
@@ -151,8 +152,7 @@ class Case:
             inside = lambda t: min(max(t, start + 1e-12), end - 1e-12)
 
             def f(t, y):
-                t = inside(t)
-                return np.array(self.slopes(y * scale, self.grid(t), self.p(t), self.q(t), running)[0]) / scale
+                return np.array(self.slopes(y * scale, *self.inputs(inside(t)), running)[0]) / scale
 
             s = solve_ivp(f, (start, end), y / scale, method="DOP853", rtol=tolerance, atol=tolerance,
                           events=stop, dense_output=True)
@@ -167,24 +167,25 @@ class Case:
             return abs(complex(y[4], y[5]) + self.damping / (self.volts / self.amps) * complex(y[0], y[1])) - AWAKE
 
         awake.terminal, awake.direction = True, 1
-        y, started = np.zeros(11), None if waits else 0.0
+        y, started = np.zeros(len(scale)), None if waits else 0.0
         for start, end in zip(ends, ends[1:]):
             if started is None:
                 t, y = advance(start, end, y, False, awake)
                 if t < end:  # the inverter starts with the angle and the voltage that it finds
-                    started, v = t, self.slopes(y, 0, 0, 0, False)[1]
+                    started, v = t, self.slopes(y, *self.inputs(t), False)[1]
                     y[6], y[8] = cmath.phase(v), abs(v)
                     start = t
                 else:
                     continue
             _, y = advance(start, end, y, True)
         late = np.array(times) + 1e-12  # the bridge right after a jump of a set-point
-        found = [self.slopes(y, self.grid(t), self.p(t), self.q(t), t > started) for t, y in zip(late, out)]
+        found = [self.slopes(y, *self.inputs(t), t > started) for t, y in zip(late, out)]
         slopes, volts, bridge = (np.array(part) for part in zip(*found))
         amps, on = -(out[:, 0] + 1j * out[:, 1]), late > started
         turns = 1 / np.array([1, TURN, TURN.conjugate()])[:, None]
         return dict(currents=(amps * turns).real, volts=volts, hz=np.where(on, slopes[:, 6], W) / (2 * pi),
-                    i=(out[:, 2] + 1j * out[:, 3]) * np.exp(-1j * out[:, 6]), bridge=sqrt(1.5) * on * np.abs(bridge))
+                    i=(out[:, 2] + 1j * out[:, 3]) * np.exp(-1j * out[:, 6]), bridge=sqrt(1.5) * on * np.abs(bridge),
+                    states=out)
 
     # ------------------------------------------------------------- small signals
     def eigenvalues(self, p, q):

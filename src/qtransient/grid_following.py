@@ -39,6 +39,12 @@ AWAKE = 0.01
 LOWEST = 0.1
 #: A set-point that jumps at a sample is read this share of a step before or after it.
 ASIDE = 1e-6
+#: Share of the largest bridge voltage that the current references use. The rest is for the current controllers.
+HOLD = 0.98
+#: Rounds in which a current and the bridge voltage that depends on it settle.
+ROUNDS = 4
+#: Share of a missing charge that the DC side pays back in one step.
+REPAY = 0.25
 
 
 @dataclass(frozen=True)
@@ -59,10 +65,11 @@ class GridFollowing:
     limit: float
     active_first: bool
     orders: dict  # name of a set-point -> waveform
+    dc: tuple | None = None  # nodes of the DC side, plus and minus. Without them it is stiff
 
     def start(self, stepper, steps: int) -> "Running":
         """The controls of this inverter for one run."""
-        return Running(self, stepper, steps)
+        return (OnDC if self.dc else Running)(self, stepper, steps)
 
     def reference(self, p, q, volts):
         """Reference d + jq of the inductor current for these set-points and this filtered voltage.
@@ -76,6 +83,21 @@ class GridFollowing:
         room = math.sqrt(self.limit ** 2 - first ** 2)
         second = min(max(second, -room), room)
         return complex(first, second) if self.active_first else complex(second, first)
+
+    def within(self, i, volts, most):
+        """The same reference with as much less reactive current as a bridge voltage of at most ``most`` needs.
+
+        In steady state the bridge gives volts + Z i. So the references that it can hold lie in a circle
+        around -volts / Z.
+        """
+        z = complex(self.ohm, self.omega * self.henry)
+        centre = -max(volts, LOWEST * self.volts) / z
+        lowest = centre.imag - math.sqrt(max((most / abs(z)) ** 2 - (i.real - centre.real) ** 2, 0.0))
+        if i.imag >= lowest:
+            return i
+        q = min(lowest, self.limit)
+        room = math.sqrt(self.limit ** 2 - q ** 2)
+        return complex(min(max(i.real, -room), room), q)
 
 
 def _lag(dt, time_constant):
@@ -94,7 +116,7 @@ class Running:
     SIGNALS = ("p", "q", "v", "hz", "id", "iq", "e")
 
     def __init__(self, data, stepper, steps):
-        self.data, self.orders = data, stepper.orders
+        self.data, self.stepper, self.orders = data, stepper, stepper.orders
         self.p, self.q = data.orders  # names of the set-points
         self.sources = [f"{data.name}:i{phase}" for phase in "abc"]
         self.out = [f"{data.name}.{phase}" for phase in "abc"]
@@ -120,7 +142,6 @@ class Running:
     def measure(self, now):
         """Read the sample and carry the phase-locked loop and the voltage filter to it."""
         v = self.vector([now.v(node) for node in self.data.nodes])
-        i = self.vector([now.i(name) for name in self.sources])
         out = self.vector([now.i(name) for name in self.out])
         if self.awake:
             self.before = self.omega, self.level
@@ -131,10 +152,16 @@ class Running:
         elif abs(v) > AWAKE * self.data.volts:
             self.awake, self.angle, self.level = True, cmath.phase(v), abs(v)
         frame = cmath.exp(-1j * self.angle)
-        self.v, self.i = v * frame, i * frame
+        self.v = v * frame
+        self.i = self.current(now, frame)
         power = 1.5 * v * out.conjugate()
-        self.samples[now.step] = (power.real, power.imag, math.sqrt(1.5) * abs(v), self.omega / (2 * math.pi),
-                                  self.i.real, self.i.imag, self.needed(self.after(now)))
+        self.samples[now.step, :6] = (power.real, power.imag, math.sqrt(1.5) * abs(v),
+                                      self.omega / (2 * math.pi), self.i.real, self.i.imag)
+        self.drive(now, self.after(now))
+
+    def current(self, now, frame):
+        """Current of the filter inductor. It is what the sources give."""
+        return self.vector([now.i(name) for name in self.sources]) * frame
 
     def follow(self, v, h):
         """Trapezoidal step of the phase-locked loop. The new angle solves one scalar equation."""
@@ -156,34 +183,154 @@ class Running:
         """Current reference right after this sample."""
         return self.reference(now.t + ASIDE * now.dt, self.level)
 
-    def needed(self, reference):
-        """Voltage of the bridge between two phases: that at the terminals and that across the inductor."""
-        if not self.awake:
-            return 0.0
+    def wanted(self, reference, v, i, omega):
+        """Voltage that the current controllers ask of the bridge: at the terminals and across the inductor."""
         data = self.data
-        across = self.i * complex(data.ohm, self.omega * data.henry)
-        across += data.henry / data.current_loop_s * (reference - self.i)
-        return math.sqrt(1.5) * abs(self.v + across)
+        across = i * complex(data.ohm, omega * data.henry)
+        across += data.henry / data.current_loop_s * (reference - i)
+        return v + across
+
+    def drive(self, now, reference):
+        """Save the voltage of the bridge between two phases, right after this sample."""
+        if self.awake:
+            self.samples[now.step, 6] = math.sqrt(1.5) * abs(self.wanted(reference, self.v, self.i, self.omega))
 
     def act(self, now):
         """Set the current for the next sample."""
         if not self.awake:
             return
         dt, first = now.dt, self.after(now)  # a control can have changed the set-points
-        self.samples[now.step, -1] = self.needed(first)
+        self.drive(now, first)
         omega, level = self.omega, self.level
         if self.before is not None:
             omega, level = 1.5 * omega - 0.5 * self.before[0], 2 * level - self.before[1]
         last = self.reference(now.t + (1 - ASIDE) * dt, level)
         weights = self.current_lag
-        i = weights[0] * self.i + weights[1] * first + weights[2] * last
-        i *= cmath.exp(1j * (self.angle + dt * omega))
+        self.inject(now, weights[0] * self.i + weights[1] * first + weights[2] * last, omega)
+
+    def inject(self, now, i, omega):
+        """Let the sources reach the current i at the next sample. The frame turns with omega until then."""
+        i *= cmath.exp(1j * (self.angle + now.dt * omega))
         for source, turn in zip(self.sources, (1, BACK, TURN)):
             now.source(source, (i * turn).real)
 
 
-def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, p_w, q_var, filter_x_pu, filter_r_pu, capacitor_pu,
-        damping_pu, current_loop_s, pll_hz, voltage_filter_s, current_limit_pu, priority) -> None:
+class OnDC(Running):
+    """The same controls on a bridge that takes its power from a DC side.
+
+    The DC voltage limits the voltage of the bridge. Where the controllers ask for
+    more, the bridge gives the largest voltage in the same direction, and the
+    integral parts of the controllers follow the reference that it can still reach.
+    So they do not wind up, and the current is still a first-order lag behind this
+    reference (Harnefors and Nee, 1998).
+
+    Such a reference depends on the voltages at the same instant. So the current of
+    the inductor is carried here from sample to sample with the voltages measured
+    at both ends. The sources of the network give a prediction of it, from the
+    voltages extrapolated to the next sample. The DC side gives the power of the
+    bridge. Its source also starts from a prediction, and pays back the charge that
+    was missing in the steps before.
+    """
+
+    SIGNALS = (*Running.SIGNALS, "m")
+
+    def __init__(self, data, stepper, steps):
+        super().__init__(data, stepper, steps)
+        self.on = False  # whether the bridge works
+        self.volts = 0.0  # DC voltage
+        self.feed = f"{data.name}:dc"  # the source on the DC side
+        self.reachable = self.ahead = 0j  # reference that the current follows, and the current predicted
+        self.past = None  # voltages at the terminals and of the DC side at the sample before
+        self.part = None  # share of the last step that was over when the network changed
+        self.drawn = self.given = 0.0  # DC current of the bridge and of the source after the last sample
+        self.owed = 0.0  # their difference, added up over the steps
+
+    def measure(self, now):
+        """Read the sample and carry the loop, the filter and the current to it."""
+        self.past, self.volts = (self.v, self.volts), now.vdiff(*self.data.dc)
+        part = 1 - (now.t - self.stepper.changed) / now.dt
+        self.part = max(part, 0.0) if part > -ASIDE else None
+        if self.part is not None and self.awake:
+            self.jump(now)
+        super().measure(now)
+        if self.part is not None:
+            self.past = self.before = None  # no slope across a jump
+        if self.awake and not self.on:
+            self.on = self.volts >= math.sqrt(3) * abs(self.v)
+
+    def jump(self, now):
+        """Move the start of the last step behind the change of the network.
+
+        The voltage at the terminals jumped then. The trapezoidal rule finds the
+        right mean of the step if its start value takes the jump into account.
+        """
+        data = self.data
+        v = self.vector([now.v(node) for node in data.nodes])
+        v *= cmath.exp(-1j * (self.angle + now.dt * self.omega))
+        self.v = v + 2 * self.part * (self.v - v)
+        self.omega = data.omega + self.drift + data.pll_kp * self.v.imag / data.volts
+
+    def reference(self, t, level, volts=None):
+        most = HOLD * max(self.volts if volts is None else volts, 0.0) / math.sqrt(3)
+        return self.data.within(super().reference(t, level), level, most)
+
+    def bridge(self, reference, v, i, omega, volts):
+        """Share of the largest voltage that the bridge gives, as d + jq, and the reference reached with it."""
+        wanted, most = self.wanted(reference, v, i, omega), max(volts, 0.0) / math.sqrt(3)
+        size = abs(wanted)
+        if size <= most:
+            return wanted / most if size else 0j, reference
+        share = wanted / size
+        return share, reference + self.data.current_loop_s / self.data.henry * (share * most - wanted)
+
+    @staticmethod
+    def draw(share, i):
+        """DC current at which the DC side gives the power of the bridge."""
+        return math.sqrt(0.75) * (share * i.conjugate()).real
+
+    def current(self, now, frame):
+        if not self.on:
+            return 0j
+        kept, first, last = self.current_lag
+        if self.part is not None:
+            first, last = 2 * self.part * first, last + (1 - 2 * self.part) * first
+        start, i = kept * self.i + first * self.reachable, self.ahead
+        reference = self.reference(now.t - ASIDE * now.dt, self.level)
+        for _ in range(ROUNDS):
+            share, reachable = self.bridge(reference, self.v, i, self.omega, self.volts)
+            i = start + last * reachable
+        part, before, self.given = 0.5 if self.part is None else self.part, self.given, now.i(self.feed)
+        self.owed += part * self.drawn + (1 - part) * self.draw(share, i) - (before + self.given) / 2
+        return i
+
+    def drive(self, now, reference):
+        if self.on:
+            share, self.reachable = self.bridge(reference, self.v, self.i, self.omega, self.volts)
+            self.samples[now.step, 6:] = math.sqrt(0.5) * max(self.volts, 0.0) * abs(share), abs(share)
+            self.drawn = self.draw(share, self.i)
+
+    def act(self, now):
+        """Set the currents of both sides for the next sample."""
+        if not self.on:
+            return
+        self.drive(now, self.after(now))  # a control can have changed the set-points
+        omega, mean, level, v, volts = self.omega, self.omega, self.level, self.v, self.volts
+        if self.before is not None:
+            omega, mean, level = 2 * omega - self.before[0], 1.5 * omega - 0.5 * self.before[0], 2 * level - self.before[1]
+            v, volts = 2 * v - self.past[0], 2 * volts - self.past[1]
+        reference = self.reference(now.t + (1 - ASIDE) * now.dt, level, volts)
+        kept, first, last = self.current_lag
+        start, i = kept * self.i + first * self.reachable, self.i
+        for _ in range(ROUNDS):
+            share, reachable = self.bridge(reference, v, i, omega, volts)
+            i = start + last * reachable
+        self.ahead = i
+        self.inject(now, i, mean)
+        now.source(self.feed, self.draw(share, i) + REPAY * self.owed)
+
+
+def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, p_w, q_var, dc, filter_x_pu, filter_r_pu,
+        capacitor_pu, damping_pu, current_loop_s, pll_hz, voltage_filter_s, current_limit_pu, priority) -> None:
     """Add the sources and capacitors of the inverter and keep the data of its controls.
 
     See Circuit.add_grid_following_inverter.
@@ -197,6 +344,12 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, p_w, q_var, fi
         raise ValueError(f"{name}: nodes needs three node names, for phases a, b and c")
     if len(set(phases)) < 3 or any(is_ground(node) for node in phases):
         raise ValueError(f"{name}: the three nodes must differ, and none of them can be ground")
+    if dc is not None:
+        dc = () if isinstance(dc, str) else tuple(dc)
+        if len(dc) != 2 or not all(isinstance(node, str) and node for node in dc):
+            raise ValueError(f"{name}: dc needs two node names, plus and minus")
+        if dc[0] == dc[1] or all(map(is_ground, dc)):
+            raise ValueError(f"{name}: plus and minus must be different nodes")
 
     def number(label, value, strict=True):
         value = float(value)
@@ -220,6 +373,9 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, p_w, q_var, fi
     shunt = "r" if damping else "c"  # the element that takes the current of the capacitor from the terminal
     inside = {f"{name}:{kind}{phase}" for phase in "abc" for kind in {"i", "c", shunt}}
     currents = {f"{name}.{phase}": [(f"{name}:i{phase}", 1), (f"{name}:{shunt}{phase}", -1)] for phase in "abc"}
+    if dc:
+        inside.add(f"{name}:dc")
+        currents[f"{name}.dc"] = [(f"{name}:dc", 1)]
     taken = circuit._names & {name, *inside, *currents}
     if taken:
         raise ValueError(f"duplicate element name {min(taken)!r}")
@@ -229,13 +385,16 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, p_w, q_var, fi
         if damping:
             circuit.add_resistor(f"{name}:r{phase}", node, f"{name}:c{phase}", damping * ohm)
         circuit.add_capacitor(f"{name}:c{phase}", f"{name}:c{phase}" if damping else node, f"{name}:s", farad)
+    if dc:
+        circuit.add_current_source(f"{name}:dc", *dc, 0.0)
     circuit._names |= {name, *currents}
     circuit._models[name] = Assembly(
         f"G {name:<8} {','.join(phases)}  grid-following inverter, {power / 1e6:g} MVA, {line_v:g} V, "
-        f"{omega / (2 * math.pi):g} Hz, at most {limit:g} times the rated current",
+        f"{omega / (2 * math.pi):g} Hz, at most {limit:g} times the rated current"
+        + (f", DC side {dc[0]} -> {dc[1]}" if dc else ""),
         frozenset(inside), frozenset(inside), currents)
     circuit._controlled[name] = GridFollowing(
         name=name, nodes=phases, volts=volts, omega=omega, ohm=r * ohm, henry=x * ohm / omega,
         shunt=1 / (damping * ohm + 1 / (1j * omega * farad)), current_loop_s=loop_s,
         pll_kp=math.sqrt(2) * bandwidth, pll_ki=bandwidth ** 2, voltage_filter_s=filter_s, limit=limit * amps,
-        active_first=priority == "p", orders=orders)
+        active_first=priority == "p", orders=orders, dc=dc)
