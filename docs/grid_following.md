@@ -232,6 +232,10 @@ python -m pip install -e ".[test]"
 python examples/validate_grid_following.py --out benchmark-run
 ```
 
+## Against PSCAD
+
+PSCAD
+
 ## Limits
 
 - **Averaged bridge.** There is no switching ripple and no harmonic of the modulation. The [PWM inverter](inverter.md) has switches.
