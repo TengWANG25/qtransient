@@ -107,6 +107,25 @@ def test_oscillation_on_a_weak_grid(study):
         assert row["hz_run"] == pytest.approx(row["hz_eigenvalue"], rel=1e-3)
 
 
+@pytest.fixture(scope="module")
+def against_pscad(study):
+    """The script that compares the package and the archived PSCAD output with the exact solution."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(ROOT / "examples"))
+        patch.syspath_prepend(str(ROOT / "examples" / "pscad"))
+        yield importlib.import_module("compare_grid_following_with_pscad")
+
+
+@pytest.mark.parametrize("case", ["sag", "one_phase"])
+def test_pscad_approaches_the_same_solution(against_pscad, case):
+    """PSCAD's controls act one step late, so its error falls with the step and stays above ours."""
+    rows, _ = against_pscad.compare(case, dict(against_pscad.CASES)[case])
+    assert len(rows) == 12
+    for _, step, quantity, _, pscad, ours, peak in rows:
+        assert pscad < 0.02 * peak * float(step) / 50 * 1.5, (step, quantity)
+        assert ours < 0.2 * pscad, (step, quantity)
+
+
 @pytest.mark.parametrize("priority", ["q", "p"])
 def test_current_limit_and_its_priority(priority):
     """At 40 % voltage both set-points ask for more than the limit allows."""
