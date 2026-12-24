@@ -334,6 +334,12 @@ class HHLSolver(PostSelectedSolver):
         calls since preparation, including refinement. It assumes independent
         trials until one ancilla=1, clock=0 sample per call. It excludes full
         vector readout and does not count actual hardware shots.
+
+        ``matrix_uses`` is a lower bound on how often one circuit uses a gate
+        that holds ``A / ||A||`` as a block, if its evolutions are built from
+        this gate. An evolution for the time t takes about t uses or more. Phase
+        estimation and its inverse take ``2 (2^m - 1) evolution_time``. Half of
+        it is enough for a circuit that switches between forwards and backwards.
         """
         out = super().info()
         out.update(clock_qubits=self.clock_qubits, mode=self.mode)
@@ -342,6 +348,7 @@ class HHLSolver(PostSelectedSolver):
         if self.encoding is not None:
             out["total_qubits"] = self.total_qubits
             out["modeled_circuit_qubits"] = self.total_qubits
+            out["matrix_uses"] = math.ceil((2**self.clock_qubits - 1) * self.evolution_time)
             if self.mode == "circuit":
                 out["statevector_simulations"] = self.encoding.dim
             out["rotation_constant"] = float(self._c)

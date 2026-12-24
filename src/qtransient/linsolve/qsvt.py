@@ -58,6 +58,12 @@ class QSVTSolver(PostSelectedSolver):
         and with the logarithm of 1 / tolerance.
     mode : {"analytic", "circuit"}
         See the module docstring. Both are noiseless.
+    kappa : float, optional
+        The polynomial covers the eigenvalues from ``||A||`` down to
+        ``||A|| / kappa``. By default it covers all of them. A smaller number
+        makes the circuit shorter. Eigenvalues below the range then get too small
+        an inverse, so the solution needs more corrections. This works only in
+        analytic mode, because NWQLib builds no circuit that leaves eigenvalues out.
     refine_iters, refine_tol, max_qubits
         See :class:`~qtransient.linsolve.base.QuantumLinearSolver`.
     """
@@ -66,15 +72,20 @@ class QSVTSolver(PostSelectedSolver):
     _encode_matrix = staticmethod(encode_symmetric)
 
     def __init__(self, tolerance: float = 0.01, mode: str = "analytic", refine_iters: int = 0,
-                 refine_tol: float = 1e-12, max_qubits: int = 5) -> None:
+                 refine_tol: float = 1e-12, max_qubits: int = 5, kappa: float | None = None) -> None:
         super().__init__(refine_iters=refine_iters, refine_tol=refine_tol, max_qubits=max_qubits)
         if not 0.0 < float(tolerance) < 1.0:
             raise ValueError("tolerance must be between 0 and 1")
         if mode not in ("analytic", "circuit"):
             raise ValueError("mode must be 'analytic' or 'circuit'")
+        if kappa is not None and not 1.0 <= float(kappa) < float("inf"):
+            raise ValueError("kappa must be at least 1")
+        if kappa is not None and mode == "circuit":
+            raise ValueError("kappa needs mode='analytic'")
         require_nwqlib()
         self.tolerance = float(tolerance)
         self.mode = mode
+        self.kappa = None if kappa is None else float(kappa)
         self._made = None
 
     # ----------------------------------------------------------------- prepare
@@ -82,13 +93,13 @@ class QSVTSolver(PostSelectedSolver):
         super()._clear_preparation()
         self._made = None
 
-    def _plan(self, b, **options):
-        """What NWQLib plans for the scaled matrix and one normalized right-hand side."""
+    def _plan(self, A, b, **options):
+        """What NWQLib plans for a matrix and one normalized right-hand side."""
         from nwqlib import LinearSystem, plan
         from nwqlib.algorithms.qls import QLS
 
         method = QLS(epsilon_inv=self.tolerance, block_encoding="dense_dilation")
-        return plan(LinearSystem(A=self.encoding.scaled, b=b), method=method, seed=0, **options)
+        return plan(LinearSystem(A=A, b=b), method=method, seed=0, **options)
 
     def _prepare_encoding(self) -> None:
         enc = self.encoding
@@ -96,7 +107,9 @@ class QSVTSolver(PostSelectedSolver):
         if self.mode == "circuit" and qubits > MAX_CIRCUIT_QUBITS:
             raise ValueError(f"circuit mode simulates {qubits} qubits; the limit is {MAX_CIRCUIT_QUBITS}. "
                              "Use mode='analytic'.")
-        self._made = made = self._plan(np.eye(enc.dim)[0]).reconstruction
+        # The polynomial depends only on the smallest eigenvalue that it has to cover.
+        A = enc.scaled if self.kappa is None else np.diag([1.0, 1.0 / self.kappa])
+        self._made = made = self._plan(A, np.eye(len(A))[0]).reconstruction
         self._coefficients = np.array(made.polynomial.coefficients) / made.polynomial.rescale
         if self.mode == "analytic":
             self._map = (enc.eigvecs * self.inverse_profile(enc.eigvals)) @ enc.eigvecs.T
@@ -111,7 +124,10 @@ class QSVTSolver(PostSelectedSolver):
 
     @property
     def inverse_gain(self) -> float:
-        """``g`` in the success probability ``(g ||A^-1 b||)^2`` of a unit ``b``, up to the polynomial's error."""
+        """``g`` in the success probability ``(g ||A^-1 b||)^2`` of a unit ``b``, up to the polynomial's error.
+
+        With ``kappa`` this holds for a ``b`` in the eigenvectors that the polynomial covers.
+        """
         if self._made is None:
             raise RuntimeError("call prepare(A) first")
         made = self._made
@@ -121,14 +137,14 @@ class QSVTSolver(PostSelectedSolver):
     def total_qubits(self) -> int:
         if self._made is None:
             raise RuntimeError("call prepare(A) first")
-        return int(self._made.width)
+        return self.encoding.num_qubits + EXTRA_QUBITS
 
     # ----------------------------------------------------------------- circuit
     def _circuit_map(self) -> np.ndarray:
         from nwqlib import solve
 
         enc = self.encoding
-        columns = [np.asarray(solve(self._plan(e)).x) for e in np.eye(enc.dim)]
+        columns = [np.asarray(solve(self._plan(enc.scaled, e)).x) for e in np.eye(enc.dim)]
         # NWQLib returns solutions. The gain takes them back to the amplitudes of the branch that succeeds.
         return np.real(columns).T * self.inverse_gain / enc.scale
 
@@ -140,6 +156,8 @@ class QSVTSolver(PostSelectedSolver):
         """
         if self._made is None:
             raise RuntimeError("call prepare(A) first")
+        if self.kappa is not None:
+            raise ValueError("NWQLib builds no circuit that leaves eigenvalues out, so kappa must be None")
         from nwqlib import Samples, prepare
 
         b = _real_rhs(np.linspace(1.0, 2.0, self.encoding.n) if b is None else b)
@@ -148,7 +166,7 @@ class QSVTSolver(PostSelectedSolver):
         if not b.any():
             raise ValueError("b must be nonzero")
         unit = pad(b / np.abs(b).max(), self.encoding.dim)
-        prepared = prepare(self._plan(unit / np.linalg.norm(unit), output=Samples(), shots=1))
+        prepared = prepare(self._plan(self.encoding.scaled, unit / np.linalg.norm(unit), output=Samples(), shots=1))
         with prepared.run:
             return prepared.circuits[0].remove_final_measurements(inplace=False)
 
