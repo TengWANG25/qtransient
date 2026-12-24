@@ -38,7 +38,8 @@ BATTERY = dict(r_ohm=10e-3, rc=(5e-3, 4.0), cable=(1e-3, 30e-6), farad=10e-3)  #
 HOLD = 0.98  # share of the largest bridge voltage that the current references use
 CASES = [
     # Charge in Ah and state of charge at the start. The current is the sum of ramps (kA, start and end)
-    ("discharge", dict(end=1.0, spacing_us=1000.0, ah=1.0, soc=25.0, pulses=[(1.2, 50e-3, 100e-3), (-1.8, 600e-3, 650e-3)])),
+    ("discharge", dict(end=1.0, spacing_us=1000.0, ah=1.0, soc=25.0,
+                       pulses=[(1.2, 50e-3, 100e-3), (-1.8, 600e-3, 650e-3)])),
     ("storage", {**gf.SAG, "ah": 0.5, "soc": 25.0, "depth": 1.12, "phases": "BC", "shift_deg": 0.0}),
 ]
 DC = ("I_BT", "V_DC", "SOC")  # battery current in kA, DC voltage in kV, state of charge in percent

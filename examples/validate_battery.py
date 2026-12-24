@@ -94,7 +94,8 @@ class Storage(Case):
         slope_grid = (grid - self.grid_r * i_grid - v) / self.grid_l - 1j * turning * i_grid
         slope_c = (v - v_c) / (self.damping * self.c) - 1j * turning * v_c
         (r, c), (cable_r, cable_l) = self.rc, self.cable
-        battery = [(rise * self.curve(soc) - v_rc - (self.r_ohm + cable_r) * i_b - v_dc) / cable_l, (i_b - v_rc / r) / c]
+        battery = [(rise * self.curve(soc) - v_rc - (self.r_ohm + cable_r) * i_b - v_dc) / cable_l,
+                   (i_b - v_rc / r) / c]
         if not running:
             return [slope_grid.real, slope_grid.imag, 0, 0, slope_c.real, slope_c.imag, 0, 0, 0, 0, 0,
                     *battery, i_b / self.farad, i_b / (3600 * self.ah)], v, 0j
@@ -135,8 +136,9 @@ SHORT = 150.01234e-3, 200.03456e-3, 50.0  # s, s, S: the terminals are shorted b
 CASES = {
     "almost empty battery": Storage(ah=0.5, soc=0.25, end=0.36, size=(straight(*LATER), SWELL, SWELL),
                                     p=ACTIVE, q=REACTIVE),
-    "short circuit": Storage(ah=1000, soc=0.1, end=0.3, size=(straight(*LATER),) * 3, p=ACTIVE, q=REACTIVE, fault=straight(
-        (0, 0), (SHORT[0], 0), (SHORT[0], SHORT[2]), (SHORT[1], SHORT[2]), (SHORT[1], 0))),
+    "short circuit": Storage(ah=1000, soc=0.1, end=0.3, size=(straight(*LATER),) * 3, p=ACTIVE, q=REACTIVE,
+                             fault=straight((0, 0), (SHORT[0], 0), (SHORT[0], SHORT[2]),
+                                            (SHORT[1], SHORT[2]), (SHORT[1], 0))),
 }
 QUANTITIES = {"currents": ("phase current", "A"), "volts": ("voltage", "V"), "hz": ("frequency of the loop", "Hz"),
               "bridge": ("bridge voltage", "V"), "dc": ("DC voltage", "V"), "battery": ("battery current", "A"),

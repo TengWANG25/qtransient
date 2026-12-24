@@ -103,7 +103,8 @@ def add(circuit, name, plus, minus, *, open_circuit_v, capacity_ah, soc, r_ohm, 
             raise ValueError(f"{name}: open_circuit_v needs pairs of a state of charge and a voltage")
         at, values = table.T
         if not (np.diff(at) > 0).all() or at[0] < 0 or at[-1] > 1:
-            raise ValueError(f"{name}: the states of charge in open_circuit_v must rise from pair to pair, within 0 and 1")
+            raise ValueError(f"{name}: the states of charge in open_circuit_v must rise from pair to pair, "
+                             "within 0 and 1")
         low, high = float(at[0]), float(at[-1])
         volts = lambda soc: np.interp(soc, at, values)
     soc = float(soc)

@@ -86,7 +86,10 @@ class Now:
         raise KeyError(f"no switch or diode named {name!r}")
 
     def signal(self, name: str) -> float:
-        """Present value of a signal of an inverter or a battery, such as ``"PV.hz"``, or the last one of :meth:`record`."""
+        """Present value of a signal of an inverter or a battery, such as ``"PV.hz"``.
+
+        The name of a value that :meth:`record` saved gives the last one.
+        """
         model, _, signal = name.rpartition(".")
         if model in self._models and signal in self._models[model].SIGNALS:
             return float(self._models[model].samples[self.step, self._models[model].SIGNALS.index(signal)])

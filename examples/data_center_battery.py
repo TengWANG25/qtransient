@@ -121,7 +121,8 @@ def draw(plain, helped):
     import matplotlib.pyplot as plt
 
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9})
-    fig, axes = plt.subplots(3, 1, figsize=(8, 6.2), sharex=True, gridspec_kw=dict(hspace=0.36, height_ratios=(1.4, 1, 1)))
+    fig, axes = plt.subplots(3, 1, figsize=(8, 6.2), sharex=True,
+                             gridspec_kw=dict(hspace=0.36, height_ratios=(1.4, 1, 1)))
     shown = helped.t >= 0.5
     t, blue, grey = helped.t[shown], "#2068b2", "#5c5c5c"
     dashed = (0, (5, 1.6))
@@ -162,8 +163,9 @@ def main():
     for title, run in runs.items():
         late = run.t > 0.35
         power, volts = grid_power(run)[late], average(run.signals["IT.v"])[late]
+        steepest = np.abs(np.diff(power)).max() / DT
         print(f"{title}: grid {power.min() / 1e6:.2f} to {power.max() / 1e6:.2f} MW, at most "
-              f"{np.abs(np.diff(power)).max() / DT / 1e6:.0f} MW per second, bus {volts.min():.0f} to {volts.max():.0f} V")
+              f"{steepest / 1e6:.0f} MW per second, bus {volts.min():.0f} to {volts.max():.0f} V")
     p, dc = (x[late] for x in (run.signals["BESS.p"], run.v("plus")))
     print(f"  battery: {p.min() / 1e6:.2f} to {p.max() / 1e6:.2f} MW, {dc.min():.0f} to {dc.max():.0f} V, "
           f"bridge at {run.signals['BESS.m'][late].max():.0%} of its largest voltage")

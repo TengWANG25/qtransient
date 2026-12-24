@@ -18,7 +18,11 @@ and the frequency of the loop. So the current is known one step ahead, there is
 no delay between the network and the controls, and the result stays second order
 in the time step.
 
-docs/grid_following.md has the equations, the checks and the limits.
+With a DC side one more current source takes the power of the bridge from there,
+and the DC voltage limits what the bridge gives. :class:`OnDC` does both.
+
+docs/grid_following.md and docs/battery.md have the equations, the checks and the
+limits.
 """
 
 from __future__ import annotations
@@ -85,10 +89,9 @@ class GridFollowing:
         return complex(first, second) if self.active_first else complex(second, first)
 
     def within(self, i, volts, most):
-        """The same reference with as much less reactive current as a bridge voltage of at most ``most`` needs.
+        """The same reference with only as much reactive current as a bridge voltage of at most ``most`` can hold.
 
-        In steady state the bridge gives volts + Z i. So the references that it can hold lie in a circle
-        around -volts / Z.
+        In steady state the bridge gives volts + Z i, so these references lie in a circle around -volts / Z.
         """
         z = complex(self.ohm, self.omega * self.henry)
         centre = -max(volts, LOWEST * self.volts) / z
@@ -219,29 +222,28 @@ class OnDC(Running):
     """The same controls on a bridge that takes its power from a DC side.
 
     The DC voltage limits the voltage of the bridge. Where the controllers ask for
-    more, the bridge gives the largest voltage in the same direction, and the
-    integral parts of the controllers follow the reference that it can still reach.
-    So they do not wind up, and the current is still a first-order lag behind this
-    reference (Harnefors and Nee, 1998).
+    more, the bridge gives the largest voltage in the same direction. Then the
+    integral parts of the controllers follow the reference that this voltage can
+    still reach, so they do not wind up. The current remains a first-order lag, now
+    behind that reference.
 
-    Such a reference depends on the voltages at the same instant. So the current of
-    the inductor is carried here from sample to sample with the voltages measured
-    at both ends. The sources of the network give a prediction of it, from the
-    voltages extrapolated to the next sample. The DC side gives the power of the
-    bridge. Its source also starts from a prediction, and pays back the charge that
-    was missing in the steps before.
+    It depends on the voltages at the same instant. So the current of the inductor
+    is carried here from sample to sample, with the voltages measured at both ends.
+    The sources in the network give a prediction of it, from voltages extrapolated
+    to the next sample. The source on the DC side predicts the current that gives
+    the power of the bridge, and pays back the charge that was missing before.
     """
 
     SIGNALS = (*Running.SIGNALS, "m")
 
     def __init__(self, data, stepper, steps):
         super().__init__(data, stepper, steps)
+        self.feed = f"{data.name}:dc"  # the source on the DC side
         self.on = False  # whether the bridge works
         self.volts = 0.0  # DC voltage
-        self.feed = f"{data.name}:dc"  # the source on the DC side
         self.reachable = self.ahead = 0j  # reference that the current follows, and the current predicted
         self.past = None  # voltages at the terminals and of the DC side at the sample before
-        self.part = None  # share of the last step that was over when the network changed
+        self.part = None  # share of the last step that was over when the network changed, None if it did not
         self.drawn = self.given = 0.0  # DC current of the bridge and of the source after the last sample
         self.owed = 0.0  # their difference, added up over the steps
 
@@ -275,7 +277,7 @@ class OnDC(Running):
         return self.data.within(super().reference(t, level), level, most)
 
     def bridge(self, reference, v, i, omega, volts):
-        """Share of the largest voltage that the bridge gives, as d + jq, and the reference reached with it."""
+        """Share of the largest voltage that the bridge gives, as d + jq, and the reference that it can reach."""
         wanted, most = self.wanted(reference, v, i, omega), max(volts, 0.0) / math.sqrt(3)
         size = abs(wanted)
         if size <= most:
@@ -289,35 +291,39 @@ class OnDC(Running):
         return math.sqrt(0.75) * (share * i.conjugate()).real
 
     def current(self, now, frame):
+        """Carry the current through the last step, and count the charge that the DC side still has to give."""
         if not self.on:
             return 0j
         kept, first, last = self.current_lag
+        part = 0.5
         if self.part is not None:
-            first, last = 2 * self.part * first, last + (1 - 2 * self.part) * first
+            part = self.part
+            first, last = 2 * part * first, last + (1 - 2 * part) * first
         start, i = kept * self.i + first * self.reachable, self.ahead
         reference = self.reference(now.t - ASIDE * now.dt, self.level)
         for _ in range(ROUNDS):
             share, reachable = self.bridge(reference, self.v, i, self.omega, self.volts)
             i = start + last * reachable
-        part, before, self.given = 0.5 if self.part is None else self.part, self.given, now.i(self.feed)
+        before, self.given = self.given, now.i(self.feed)
         self.owed += part * self.drawn + (1 - part) * self.draw(share, i) - (before + self.given) / 2
         return i
 
     def drive(self, now, reference):
+        """Find what the bridge gives right after this sample."""
         if self.on:
             share, self.reachable = self.bridge(reference, self.v, self.i, self.omega, self.volts)
-            self.samples[now.step, 6:] = math.sqrt(0.5) * max(self.volts, 0.0) * abs(share), abs(share)
             self.drawn = self.draw(share, self.i)
+            self.samples[now.step, 6:] = math.sqrt(0.5) * max(self.volts, 0.0) * abs(share), abs(share)
 
     def act(self, now):
         """Set the currents of both sides for the next sample."""
         if not self.on:
             return
         self.drive(now, self.after(now))  # a control can have changed the set-points
-        omega, mean, level, v, volts = self.omega, self.omega, self.level, self.v, self.volts
+        omega, turning, level, v, volts = self.omega, self.omega, self.level, self.v, self.volts
         if self.before is not None:
-            omega, mean, level = 2 * omega - self.before[0], 1.5 * omega - 0.5 * self.before[0], 2 * level - self.before[1]
-            v, volts = 2 * v - self.past[0], 2 * volts - self.past[1]
+            omega, turning = 2 * omega - self.before[0], 1.5 * omega - 0.5 * self.before[0]
+            level, v, volts = 2 * level - self.before[1], 2 * v - self.past[0], 2 * volts - self.past[1]
         reference = self.reference(now.t + (1 - ASIDE) * now.dt, level, volts)
         kept, first, last = self.current_lag
         start, i = kept * self.i + first * self.reachable, self.i
@@ -325,7 +331,7 @@ class OnDC(Running):
             share, reachable = self.bridge(reference, v, i, omega, volts)
             i = start + last * reachable
         self.ahead = i
-        self.inject(now, i, mean)
+        self.inject(now, i, turning)
         now.source(self.feed, self.draw(share, i) + REPAY * self.owed)
 
 
