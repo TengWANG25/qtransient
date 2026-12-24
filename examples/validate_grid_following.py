@@ -135,8 +135,13 @@ class Case:
         a, b, c = (self.grid_voltage(size, shift)(t) for size, shift in zip(self.size, ANGLES))
         return 2 / 3 * (a + b * TURN + c / TURN)
 
-    def solve(self, times, tolerance=1e-11):
-        """What the package reports, at these times: currents and voltages in A and V, the loop in Hz."""
+    def solve(self, times, tolerance=1e-11, waits=True):
+        """What the package reports, at these times: currents and voltages in A and V, the loop in Hz.
+
+        With ``waits`` the inverter starts like that of the package, when the voltage
+        reaches 1 % of the rated one. Otherwise its controls run from t = 0, with all
+        their states at zero.
+        """
         scale, out = self.scale, np.zeros((len(times), 11))
         kinks = {0.0, *times[-1:], *(t for f in (*self.size, self.p, self.q, self.angle) for t in f.times)}
         ends = sorted(t for t in kinks if t <= times[-1])
@@ -162,7 +167,7 @@ class Case:
             return abs(complex(y[4], y[5]) + self.damping / (self.volts / self.amps) * complex(y[0], y[1])) - AWAKE
 
         awake.terminal, awake.direction = True, 1
-        y, started = np.zeros(11), None
+        y, started = np.zeros(11), None if waits else 0.0
         for start, end in zip(ends, ends[1:]):
             if started is None:
                 t, y = advance(start, end, y, False, awake)

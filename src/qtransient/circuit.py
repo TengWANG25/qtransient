@@ -237,7 +237,7 @@ class Circuit:
                                     frequency_hz: float, p_w: WaveformLike = 0.0, q_var: WaveformLike = 0.0,
                                     filter_x_pu: float = 0.15, filter_r_pu: float = 0.005,
                                     capacitor_pu: float = 0.05, damping_pu: float = 0.5,
-                                    current_loop_s: float = 1e-3, pll_hz: float = 10.0,
+                                    current_loop_s: float = 1e-3, pll_hz: float = 30.0,
                                     voltage_filter_s: float = 5e-3, current_limit_pu: float = 1.1,
                                     priority: str = "q") -> "Circuit":
         """Three-phase grid-following inverter with an averaged bridge, an LC filter and its controls.
