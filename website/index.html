@@ -81,6 +81,7 @@ python -m pytest -q</code></pre>
 <tr><td><a href="files/docs/transformer.md" download>PSCAD/EMTDC 5.0.2</a>, eight runs with a transformer</td><td>under 1e-5 V of 188 kV</td></tr>
 <tr><td><a href="files/docs/line.md" download>PSCAD/EMTDC 5.0.2</a>, six runs with a transmission line</td><td>under 2e-6 V of 420 kV</td></tr>
 <tr><td><a href="files/docs/rectifier.md" download>PSCAD/EMTDC 5.0.2</a>, six diode rectifiers at 20 µs steps</td><td>0.38 A of 1.24 kA</td></tr>
+<tr><td><a href="files/docs/grid_following.md" download>PSCAD/EMTDC 5.0.2</a>, a grid-following inverter during a voltage sag, at 20 µs steps</td><td>29 A of 1.90 kA</td></tr>
 <tr><td><a href="files/docs/spice.md" download>ngspice</a>, 1 V line at 5 µs steps</td><td>5.4 mV</td></tr>
 <tr><td><a href="files/docs/inverter_spice.md" download>ngspice</a>, inverter at 5 µs steps</td><td>27 mA of 3.85 A</td></tr>
 <tr><td><a href="files/docs/control.md" download>ngspice</a>, diode rectifier at 20 µs steps</td><td>9 mV of 670 V</td></tr>
@@ -91,7 +92,7 @@ python -m pytest -q</code></pre>
 <tr><td><a href="files/docs/grid_following.md" download>Exact solution</a>, a grid-following inverter during a voltage sag, at 20 µs steps</td><td>0.21 A of 1.90 kA</td></tr>
 <tr><td><a href="files/docs/power_flow.md" download>PYPOWER</a>, 14 to 300 buses</td><td>under 1e-9 pu and 1e-7°</td></tr>
 </tbody></table></div>
-<p>The PSCAD runs without diodes use <code>start="pscad"</code>, which forms the first sample as PSCAD does.</p>
+<p>The nine runs, the transformer and the line use <code>start="pscad"</code>, which forms the first sample as PSCAD does. The 29 A come from PSCAD's control blocks, which act one step late, and shrink with the step.</p>
 </section>
 <section id="control">
 <div class="label">Controls &nbsp; / &nbsp; 48 V to 12 V converter</div>

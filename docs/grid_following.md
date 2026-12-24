@@ -234,7 +234,37 @@ python examples/validate_grid_following.py --out benchmark-run
 
 ## Against PSCAD
 
-PSCAD
+PSCAD/EMTDC 5.0.2 ran three cases with four time steps each. There the inverter is drawn from 72 blocks of the master library. Three sources that follow a signal stand for the averaged bridge, and the blocks form the phase-locked loop, the current references with their limit and the PI controllers.
+
+In the first two cases the grid sags. The exact solution shows how far each program is off. These are the largest errors at a 20 µs step, over samples every 400 µs.
+
+| Case | Current, PSCAD | Current, qtransient | Voltage, PSCAD | Voltage, qtransient |
+| --- | --- | --- | --- | --- |
+| The grid falls to half of its voltage and jumps by 20° | 29 A | 0.053 A of 1.90 kA | 3.6 V | 0.026 V of 446 V |
+| One phase falls to 40 % | 29 A | 0.026 A of 1.73 kA | 2.1 V | 0.011 V of 417 V |
+
+PSCAD computes the controls before it solves the network, so they [can lag the measured voltages and currents by one step](https://www.pscad.com/webhelp/EMTDC/Program_Structure/dsdyn_and_dsout_subroutines.htm). This makes its error proportional to the step. The largest error of the current is 73 A at 50 µs and 7.2 A at 5 µs. Both programs approach the same solution.
+
+The third case is the weak grid from above with its loop of 50 Hz. The equations are unstable there, but in PSCAD the oscillation dies out at all four steps:
+
+| Time step | Growth rate, PSCAD | Growth rate, qtransient |
+| --- | --- | --- |
+| 50 µs | -76 1/s | 17.0 1/s |
+| 20 µs | -73 1/s | 16.0 1/s |
+| 10 µs | -38 1/s | 15.9 1/s |
+| 5 µs | -13 1/s | 15.9 1/s |
+| 0, extrapolated | 16.9 1/s | 15.8 1/s |
+| Exact solution | 15.8 1/s | 15.8 1/s |
+
+The extrapolated rates lie on parabolas through the rates at 20, 10 and 5 µs. At a step of zero PSCAD's drawing agrees with the equations, so the delay alone hides the instability. In qtransient a source that [your own control](control.md#what-a-control-can-do) sets follows it one step late too. Near a stability limit, halve the step and see whether the result stays.
+
+The [PSCAD output](../examples/pscad/results) is archived with [every error](../examples/pscad/pscad_grid_following_summary.csv) and [every growth rate](../examples/pscad/pscad_grid_following_stability.csv), so the comparison runs without PSCAD:
+
+```sh
+python examples/pscad/compare_grid_following_with_pscad.py --out benchmark-run
+```
+
+The [script that built the cases](../examples/pscad/run_grid_following_benchmark.py) runs on Windows with PSCAD 5 and its Python library `mhi.pscad`. It opens a PSCAD window of its own. Double-click `run_grid_following_benchmark.bat` to start it.
 
 ## Limits
 

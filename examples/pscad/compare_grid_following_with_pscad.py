@@ -9,9 +9,10 @@ examples/pscad/results/pscad_gf_*.csv (the PSCAD 5.0.2 results are included):
 It simulates the three cases with the four time steps of the PSCAD runs and
 prints the largest errors of the phase currents, the voltages and the frequency
 of the phase-locked loop. For the weak grid it also finds how fast the
-oscillation grows or decays. It writes pscad_grid_following_summary.csv and
-pscad_grid_following_stability.csv next to this script, or into --out DIR. The
-exact solution and the eigenvalues are those of examples/validate_grid_following.py.
+oscillation grows or decays, and what this rate tends to at a step of zero. It
+writes pscad_grid_following_summary.csv and pscad_grid_following_stability.csv
+next to this script, or into --out DIR. The exact solution and the eigenvalues
+are those of examples/validate_grid_following.py.
 In PSCAD the controls run from t = 0. The inverter of qtransient starts when it
 sees a voltage. Each program is compared with the exact solution for its own start.
 """
@@ -38,8 +39,8 @@ import qtransient as qt  # noqa: E402
 
 RESULTS = HERE / "results"
 FIELDS = ("case", "step_us", "quantity", "unit", "pscad_error", "qtransient_error", "peak")
-GROWTH = ("step_us", "growth_eigenvalue", "growth_pscad", "growth_qtransient", "hz_eigenvalue", "hz_pscad",
-          "hz_qtransient")
+SOURCES = ("eigenvalue", "exact", "pscad", "qtransient")
+GROWTH = ("step_us", *("growth_" + source for source in SOURCES), *("hz_" + source for source in SOURCES))
 LATE = 160e-3  # s, from here on the oscillation on the weak grid is alone
 UNITS = {"phase current": "A", "voltage": "V", "frequency of the loop": "Hz"}
 
@@ -101,10 +102,17 @@ def compare(name: str, data: dict) -> tuple:
             errors = (float(np.abs(ours[what] - best[what]).max()) for ours, best in zip(found, exact))
             rows.append((name, f"{dt:g}", what, unit, *errors, float(np.abs(exact[0][what]).max())))
         if name == "weak_grid":
-            swings = [reference.oscillation(times[late], ours["frequency of the loop"][late], mode) for ours in found]
+            swings = [reference.oscillation(times[late], values["frequency of the loop"][late], mode)
+                      for values in (exact[0], *found)]
             growth.append((f"{dt:g}", *(s.real for s in (mode, *swings)),
                            *(s.imag / (2 * math.pi) for s in (mode, *swings))))
     return rows, growth
+
+
+def without_step(growth: list) -> tuple:
+    """The row for a time step of zero, from parabolas through the values at 5, 10 and 20 us."""
+    at = {row[0]: np.array(row[1:]) for row in growth}
+    return ("0", *((8 * at["5"] - 6 * at["10"] + at["20"]) / 3))
 
 
 def save(path: Path, fields: tuple, rows: list) -> None:
@@ -122,9 +130,10 @@ def main(out: Path = HERE) -> tuple:
         for _, dt, what, unit, pscad, ours, peak in found:
             print(f"{name:10s} {dt:>3s} us  {what:22s} error of PSCAD {pscad:8.2g}, of qtransient {ours:8.2g} "
                   f"of {peak:.4g} {unit}")
-        for dt, exact, pscad, ours, hz, pscad_hz, ours_hz in more:
-            print(f"{name:10s} {dt:>3s} us  oscillation of {hz:.0f} Hz with the growth rate {exact:.1f} 1/s: "
-                  f"PSCAD {pscad_hz:.0f} Hz, {pscad:.1f} 1/s, qtransient {ours_hz:.0f} Hz, {ours:.1f} 1/s")
+        more += [without_step(more)] if more else []
+        for dt, *values in more:
+            rates = (f"{source} {rate:.1f} 1/s at {hz:.0f} Hz" for source, rate, hz in zip(SOURCES, values, values[4:]))
+            print(f"{name:10s} {dt:>3s} us  growth of the oscillation: {', '.join(rates)}")
         rows, growth = rows + found, growth + more
     save(out / "pscad_grid_following_summary.csv", FIELDS,
          [[*row[:4], *(f"{value:.3e}" for value in row[4:6]), f"{row[6]:.6g}"] for row in rows])

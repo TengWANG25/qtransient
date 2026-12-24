@@ -118,12 +118,23 @@ def against_pscad(study):
 
 @pytest.mark.parametrize("case", ["sag", "one_phase"])
 def test_pscad_approaches_the_same_solution(against_pscad, case):
-    """PSCAD's controls act one step late, so its error falls with the step and stays above ours."""
+    """PSCAD's controls act one step late, so its error is proportional to the step."""
     rows, _ = against_pscad.compare(case, dict(against_pscad.CASES)[case])
     assert len(rows) == 12
     for _, step, quantity, _, pscad, ours, peak in rows:
-        assert pscad < 0.02 * peak * float(step) / 50 * 1.5, (step, quantity)
-        assert ours < 0.2 * pscad, (step, quantity)
+        assert pscad < 0.045 * peak * float(step) / 50, (step, quantity)
+        assert ours < 0.1 * pscad, (step, quantity)
+
+
+def test_delay_in_pscad_hides_an_instability(against_pscad):
+    """The oscillation on the weak grid dies out in PSCAD, but not at the rate for a step of zero."""
+    _, growth = against_pscad.compare("weak_grid", dict(against_pscad.CASES)["weak_grid"])
+    assert [row[0] for row in growth] == ["50", "20", "10", "5"]
+    for _, eigenvalue, exact, pscad, ours, *_ in growth:
+        assert pscad < -10 < 0 < eigenvalue
+        assert ours == pytest.approx(exact, abs=1.2) and exact == pytest.approx(eigenvalue, abs=0.5)
+    _, eigenvalue, _, pscad, ours, hz, _, pscad_hz, _ = against_pscad.without_step(growth)
+    assert pscad == pytest.approx(eigenvalue, abs=1) and pscad_hz == pytest.approx(hz, abs=1)
 
 
 @pytest.mark.parametrize("priority", ["q", "p"])

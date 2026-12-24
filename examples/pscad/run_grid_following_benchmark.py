@@ -22,6 +22,7 @@ from __future__ import annotations
 import csv
 import math
 import sys
+import time
 from pathlib import Path
 
 import run_transformer_benchmark as tx
@@ -68,10 +69,14 @@ class Blocks:
         part = self.canvas.create_component("master:" + defn, *at)
         if params:
             part.parameters(parameters=params)
-        ports = part.ports().values()
-        ins = sorted((p for p in ports if int(p.type) == INPUT), key=lambda p: (p.x, p.y))
-        outs = sorted((p for p in ports if int(p.type) == OUTPUT), key=lambda p: (p.y, p.x))
-        if len(ins) != len(inputs) or len(outs) != len(outputs):
+        for _ in range(100):  # an input that the settings turn off can take PSCAD a moment to remove
+            ports = part.ports().values()
+            ins = sorted((p for p in ports if int(p.type) == INPUT), key=lambda p: (p.x, p.y))
+            outs = sorted((p for p in ports if int(p.type) == OUTPUT), key=lambda p: (p.y, p.x))
+            if len(ins) == len(inputs) and len(outs) == len(outputs):
+                break
+            time.sleep(0.1)
+        else:
             raise RuntimeError(f"{defn} has the inputs {ins} and the outputs {outs}")
         for port, name in [*zip(ins, inputs), *zip(outs, outputs)]:
             if name:
@@ -287,7 +292,7 @@ def build_case(canvas, data):
     for k, name in enumerate(SIGNALS):
         channel = canvas.create_component("master:pgb", 110 + 18 * (k % 3), 30 + 10 * (k // 3))
         unit = "rad/s" if name == "W" else "kV" if name[0] == "V" else "kA"
-        channel.parameters(parameters={"Name": name, "Group": "GF", "Units": unit})
+        channel.parameters(parameters={"Name": signal(name), "Group": "GF", "Units": unit})
         (pin,) = ports_of(channel, INPUT)
         blocks.label(pin, name, (pin.x + 2, pin.y))
 
@@ -313,7 +318,7 @@ def run_case(pscad, case, folder, out_file_cls, projects):
                 log.info("  message [%s] %s", getattr(m, "status", ""), getattr(m, "text", m))
             raise RuntimeError(f"no EMTDC output {stem} in {temp}: {safe(prj.output)}")
         with out_file_cls(str(temp / stem)) as out:
-            columns = [0] + [out.column(name) for name in SIGNALS]
+            columns = [0] + [out.column(signal(name)) for name in SIGNALS]
             samples = [[f"{dt:g}"] + [f"{float(values[k]):.7g}" for k in columns]
                        for values in out if values]  # the first line of the files is blank
         rows += samples
