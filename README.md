@@ -351,7 +351,7 @@ Start with [line energization](notebooks/01_line.ipynb), [fault clearing](notebo
 
 The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum solvers, HHL and VQLS, and a voltage tolerance limits the error they add. This part of the project is research. Every quantum run is simulated on a classical computer, and none of the studies shows a speedup. In our count one line flow takes a quantum computer [at least 378 times as long](docs/one_line_flow.md) as sparse LU.
 
-[Quantum solver research](docs/quantum_solvers.md) has the questions, examples, results and references. Building circuits there needs Qiskit, which the `quantum` extra installs.
+[Quantum solver research](docs/quantum_solvers.md) has the questions, examples, results and references. Building circuits there needs Qiskit, which the `quantum` extra installs. The [readout calibration study](docs/mitigation.md) compares two ways to spend 4,096 shots per voltage.
 
 ## Contribute and cite
 

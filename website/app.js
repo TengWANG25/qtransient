@@ -299,6 +299,25 @@ function compareDevices() {
 }
 ["deviceSign", "deviceSeed"].forEach(name => id(name).addEventListener("change", compareDevices));
 compareDevices();
+function compareMitigation() {
+  const backend = id("mitBackend").value;
+  const report = DATA.mitigation;
+  const group = backend === "both" ? report.by_noise : report.by_backend[backend];
+  const entry = group[id("mitNoise").value];
+  const raw = entry.paired_raw_mae_v, corrected = entry.corrected_mae_v;
+  for (const [name, value] of [["Raw", raw], ["Corrected", corrected]]) {
+    id("mae" + name).style.width = (100 * value / .150) + "%";
+    id("mae" + name + "Text").textContent = (value * 1000).toFixed(1) + " mV";
+  }
+  id("mitChange").textContent = (100 * (1 - corrected / raw)).toFixed(1)
+    + "% lower mean error at equal shot count";
+  id("mitOutcome").textContent = "Calibration reduced error in " + entry.improved
+    + " of " + entry.rows + " comparisons and increased it in " + entry.worse
+    + ". The individual 95% intervals included the target in " + entry.target_in_interval
+    + " of " + entry.rows + " cases.";
+}
+["mitBackend", "mitNoise"].forEach(name => id(name).addEventListener("change", compareMitigation));
+compareMitigation();
 id("meshCheck").textContent = "The hybrid solver met the 10⁻⁸ pu target on four standard cases and nine perturbed meshes in both AC and DC studies. The largest active branch flow difference from PYPOWER was "
   + DATA.meshMaxMW.toExponential(2) + " MW.";
 

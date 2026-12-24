@@ -11,6 +11,8 @@ historical device properties. See the limitations in the
 [IBM fake provider guide](https://quantum.cloud.ibm.com/docs/en/api/qiskit-ibm-runtime/fake-provider).
 These data establish neither present device accuracy nor a quantum speedup.
 
+The [calibration follow-up](mitigation.md) compares raw and corrected voltages at equal shot count on both snapshots. It uses separate simulations and includes a new offline rehearsal.
+
 ## Reproduce the study
 
 Use Python 3.12 in the source directory. The optional `hardware` extra

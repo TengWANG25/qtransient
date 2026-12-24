@@ -257,7 +257,8 @@ def converter_cases(load, name, end=converter.END, step=converter.STEP + 0.37e-6
 # ------------------------------------------------- six diodes, compared with ngspice
 BRIDGE_V, BRIDGE_HZ, BRIDGE_RAMP, BRIDGE_END = 230 * 2 ** 0.5, 50, 5e-3, 0.1
 BRIDGE_H, BRIDGE_F, BRIDGE_LOAD, BRIDGE_ON, BRIDGE_OFF = 1e-3, 1e-3, 10.0, 1e-3, 1e6
-BRIDGE_TMAX = 0.5e-6
+# Resolve narrow diode transitions in the reference at the finest 5 us step.
+BRIDGE_TMAX = 0.25e-6
 
 
 def bridge_circuit():
