@@ -19,7 +19,7 @@ from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
 from .linsolve import (
-    DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, SchurSolver,
+    DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
 )
 from .result import SimulationResult
@@ -56,6 +56,7 @@ __all__ = [
     "LUSolver",
     "HHLSolver",
     "SignedHHLSolver",
+    "QSVTSolver",
     "DilationSolver",
     "SchurSolver",
     "VQLSSolver",

@@ -77,8 +77,8 @@ def _validate_tol(tol: float) -> None:
 def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult:
     """DC power flow: solve ``B theta = P`` for the non-reference bus angles.
 
-    ``solver`` is a name (``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"vqls"``) or a solver
-    instance. Angles are relative to the first reference bus in each island,
+    ``solver`` is a name (``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"qsvt"``, ``"vqls"``) or a
+    solver instance. Angles are relative to the first reference bus in each island,
     preserving any differences between prescribed reference angles.
     ``converged`` is true if the maximum absolute non-reference active power
     mismatch is below ``tol`` (per unit). The tolerance checks the result of

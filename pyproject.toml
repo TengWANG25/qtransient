@@ -20,6 +20,7 @@ keywords = [
     "simulation",
     "quantum computing",
     "HHL",
+    "QSVT",
     "VQLS",
     "qiskit",
 ]
@@ -37,6 +38,7 @@ dependencies = [
 
 [project.optional-dependencies]
 quantum = ["qiskit>=2.0"]
+nwqlib = ["nwqlib[aer]>=1.0.6,<1.1; python_version >= '3.12'"]
 hardware = ["qiskit>=2.0", "qiskit-aer>=0.18.4", "qiskit-ibm-runtime>=0.53,<0.54"]
 noise = ["qiskit>=2.0", "qiskit-aer>=0.17.2"]
 plot = ["matplotlib>=3.7"]
