@@ -4,8 +4,8 @@ title: "qtransient: Electromagnetic transients and power flow with classical and
 type: software
 abstract: >-
   Python software for simulating electromagnetic transients and power flow.
-  Sparse LU is the default linear solver. Simulated HHL and variational
-  quantum linear solvers can replace it for research. The software includes
+  Sparse LU is the default linear solver. Simulated HHL, QSVT and
+  variational quantum linear solvers can replace it for research. The software includes
   finite-horizon voltage error analysis, adaptive refinement, examples and
   reproducible benchmarks.
 keywords:

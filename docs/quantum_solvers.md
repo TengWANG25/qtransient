@@ -1,12 +1,12 @@
 # Quantum solver research
 
-How much can a small error in a linear solve change a voltage waveform? Run the same circuit with sparse LU, simulated HHL or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
+How much can a small error in a linear solve change a voltage waveform? Run the same circuit with sparse LU, simulated HHL, [quantum singular value transformation](qsvt.md) (QSVT) or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
 The studies run on classical computers. The main EMT and power flow solvers use ideal readout. Circuit widths and expected post-selection attempts are model estimates. **These simulations establish no quantum speedup.** For simulation work use the default solver, sparse LU, as on the [front page](../README.md).
 
 ## Install
 
-`HHLSolver` and `VQLSSolver` calculate with NumPy, so they come with the package. Qiskit is needed to build circuits, count gates, sample shots and simulate noise. The `quantum` extra adds it.
+`HHLSolver` and `VQLSSolver` calculate with NumPy, so they come with the package. Qiskit is needed to build circuits, count gates, sample shots and simulate noise. The `quantum` extra adds it. `QSVTSolver` takes its method from [NWQLib](qsvt.md#install), which needs Python 3.12 and the `nwqlib` extra.
 
 ```bash
 python -m pip install "qtransient[quantum] @ https://github.com/TengWANG25/qtransient/archive/refs/heads/main.zip"
@@ -27,6 +27,7 @@ python -m pytest -q
 | Which voltage should the circuit recover? | [RC ramp and time-step refinement](readout_spice.md) |
 | How much of a 16,384-bus network reaches HHL? | [Scaling study](large_networks.md), [tutorial 8](../notebooks/08_scaling.ipynb) and [72 results](../benchmarks/large_networks.csv) |
 | Can HHL handle an indefinite DC matrix or a nonsymmetric AC Jacobian? | [Signed phases and symmetric dilation](signed_hhl.md) |
+| Does a quantum solver without clock qubits need less work than HHL? | [QSVT with NWQLib](qsvt.md) and [88 runs](../benchmarks/qsvt.csv) |
 | Can more shots remove voltage bias? | [Measurement guide](readout.md), [tutorial 7](../notebooks/07_readout.ipynb) and [36 simulations](../benchmarks/readout.csv) |
 | How much error comes from the solver during a fault? | [Fault-clearing notebook](../notebooks/05_fault_clearing.ipynb) and [switched bound](switched_accuracy.md) |
 | Can a smaller condition number increase HHL calls? | [72-run comparison](benchmarking.md) and [worked notebook](../notebooks/04_solver_study.ipynb) |
@@ -267,6 +268,7 @@ python examples/inverter_study.py --check-circuits --out benchmark-run
 python examples/measure_hhl.py
 python examples/readout_study.py --out benchmark-run
 python examples/readout_backend.py
+python examples/qsvt_study.py --out benchmark-run  # needs the nwqlib extra
 ```
 
 Install `python -m pip install -e ".[noise]"` and run
@@ -353,6 +355,7 @@ The [front page](../README.md#how-it-works) describes the EMT and power flow met
 
 - **Quantum simulations.** The original `HHLSolver` and `VQLSSolver` require a real symmetric positive definite matrix. `SignedHHLSolver` accepts real symmetric nonsingular systems including indefinite ones. The code pads to a power of two using the spectral radius, normalizes the input and recovers the solution scale by least squares. The default system-register limit is five qubits, or 32 unknowns. Larger cases require explicit `max_qubits`. Dense spectral preprocessing limits practical size.
 - **HHL.** The default `mode="analytic"` computes the post-selected map from the eigensystem and finite-clock phase-estimation probabilities. For padded dimension N and m clock qubits the profile calculation costs O(N 2^m), in addition to the dense eigensystem. `mode="circuit"` builds a Qiskit circuit and simulates each basis input once, up to 14 total qubits. Both modes cache the map. The 20-qubit IEEE example uses the analytic model. Clock resolution relative to conditioning matters, and errors can vary nonmonotonically with clock size.
+- **QSVT.** [NWQLib](qsvt.md) plans a polynomial close to 1/x with a relative error of at most `tolerance`. The default `mode="analytic"` evaluates it at the eigenvalues. `mode="circuit"` simulates NWQLib's circuit with Qiskit Aer, up to 14 total qubits. `matrix_uses` counts how often one circuit uses the gate that holds the matrix. The matrix is real symmetric and can have eigenvalues of both signs.
 - **VQLS.** The real-amplitude ansatz uses a normalized global cost [3], BFGS and warm starts by default. The exact-state cost threshold is `(tol / kappa)^2`. An optional `estimator=` can drive optimization from Qiskit EstimatorV2 expectation values. The final state and convergence check still use the ideal simulated ansatz. An invalid denominator or nonfinite estimate raises an error.
 
 `result.wall_time` includes setup. EMT reports `prepare_time_s`, `gain_time_s` and `solve_time_s` in `result.solver`. The remaining wall time includes assembly, history updates, residual checks and result handling. `quantum_calls` counts nonzero logical solver applications, including corrections. `statevector_simulations` counts basis evolutions used to construct an HHL map. `expected_postselection_attempts` sums the reciprocal of each success probability for one accepted sample per call under independent trials. It excludes reconstruction of the full solution vector. See [5, 9] for context on the cost of quantum linear solves.
@@ -386,3 +389,5 @@ See the [roadmap](../ROADMAP.md) for proposed studies on network partitions, con
 13. R. A. M. van Amerongen, "A general-purpose version of the fast decoupled load flow," *IEEE Trans. Power Systems*, vol. 4, no. 2, pp. 760-770, May 1989.
 14. PYPOWER, a Python port of MATPOWER. https://github.com/rwl/PYPOWER
 15. F. Feng, Y. Zhou and P. Zhang, "Quantum Power Flow," *IEEE Trans. Power Systems*, vol. 36, no. 4, pp. 3810-3812, Jul. 2021.
+16. A. Gilyén, Y. Su, G. H. Low and N. Wiebe, "Quantum singular value transformation and beyond: exponential improvements for quantum matrix arithmetics," *Proc. 51st ACM Symposium on Theory of Computing (STOC)*, pp. 193-204, 2019. https://doi.org/10.1145/3313276.3316366
+17. M. Zheng et al., "NWQLib," version 1.0.6.post1, Pacific Northwest National Laboratory, 2026. https://doi.org/10.5281/zenodo.23074265

@@ -60,6 +60,8 @@ DOWNLOADS = (
     "notebooks/08_scaling.ipynb",
     "docs/large_networks.md",
     "docs/signed_hhl.md",
+    "docs/qsvt.md",
+    "benchmarks/qsvt.csv",
     "docs/synthetic.md",
     "benchmarks/readout.csv",
     "docs/readout.md",

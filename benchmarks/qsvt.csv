@@ -1,0 +1,89 @@
+case,scaled,kappa,solver,setting,met,largest_error,unit,iterations,qubits,uses_per_run,cx_per_run,solves,expected_runs,uses_in_all
+line,False,10.38,HHL,2,False,1.47e-01,V,,5,15,125,61968,1580253,23703798
+line,False,10.38,HHL,3,True,1.43e-04,V,,6,39,269,21961,102054,3980095
+line,False,10.38,HHL,4,True,1.53e-04,V,,7,89,577,9147,600398,53435458
+line,False,10.38,HHL,5,True,1.43e-04,V,,8,189,1543,9489,626484,118405496
+line,False,10.38,HHL,6,True,1.10e-04,V,,9,390,3877,7852,309144,120566072
+line,False,10.38,HHL,7,True,8.08e-05,V,,10,792,10603,5078,120870,95728740
+line,False,10.38,HHL,8,True,2.97e-05,V,,11,1596,27067,5941,110424,176236983
+line,False,10.38,signed HHL,3,False,6.66e-01,V,,6,17,249,61988,5000488,85008302
+line,False,10.38,signed HHL,4,True,1.37e-04,V,,7,42,503,19521,105702,4439472
+line,False,10.38,signed HHL,5,True,4.60e-05,V,,8,92,1453,7825,211664,19473091
+line,False,10.38,signed HHL,6,True,3.29e-05,V,,9,192,3821,5985,494711,94984480
+line,False,10.38,signed HHL,7,True,3.26e-05,V,,10,393,10473,5973,170381,66959863
+line,False,10.38,signed HHL,8,True,3.58e-05,V,,11,795,26913,4990,117347,93290602
+line,False,10.38,signed HHL,9,True,6.58e-05,V,,12,1600,61799,5858,99725,159559409
+line,False,10.38,QSVT,0.9,False,8.15e-02,V,,5,5,116,61959,2949899,14749495
+line,False,10.38,QSVT,0.7,True,1.76e-04,V,,5,9,204,52694,198914,1790226
+line,False,10.38,QSVT,0.5,True,1.46e-04,V,,5,13,292,29824,89656,1165528
+line,False,10.38,QSVT,0.3,True,1.62e-04,V,,5,19,424,19482,745922,14172526
+line,False,10.38,QSVT,0.1,True,8.78e-05,V,,5,31,688,11361,446107,13829304
+line,False,10.38,QSVT,0.03,True,6.66e-05,V,,5,43,952,7824,380356,16355326
+line,False,10.38,QSVT,0.01,True,2.19e-05,V,,5,55,1216,5950,380289,20915884
+line,False,10.38,QSVT,0.001,True,3.70e-05,V,,5,79,1744,3999,236861,18712048
+line,True,2.00,HHL,2,True,1.38e-04,V,,5,15,67,9606,35956,539333
+line,True,2.00,HHL,3,True,9.36e-05,V,,6,39,207,7879,16493,643224
+line,True,2.00,HHL,4,True,6.20e-05,V,,7,89,461,7626,13442,1196322
+line,True,2.00,HHL,5,True,7.23e-05,V,,8,189,1373,6020,10245,1936236
+line,True,2.00,HHL,6,True,3.50e-05,V,,9,390,3703,5936,9781,3814454
+line,True,2.00,HHL,7,True,8.27e-05,V,,10,792,10375,5823,9434,7471967
+line,True,2.00,HHL,8,True,1.51e-04,V,,11,1596,26785,5579,8967,14311975
+line,True,2.00,signed HHL,3,True,9.90e-05,V,,6,17,187,9746,36935,627892
+line,True,2.00,signed HHL,4,True,8.59e-05,V,,7,42,437,7915,18262,767020
+line,True,2.00,signed HHL,5,True,1.09e-04,V,,8,92,1333,7486,14732,1355352
+line,True,2.00,signed HHL,6,True,6.15e-05,V,,9,192,3647,5977,11498,2207638
+line,True,2.00,signed HHL,7,True,3.10e-05,V,,10,393,10295,5941,10920,4291388
+line,True,2.00,signed HHL,8,True,4.16e-05,V,,11,795,26681,5866,10521,8363891
+line,True,2.00,signed HHL,9,True,1.03e-04,V,,12,1600,61513,5666,10046,16073680
+line,True,2.00,QSVT,0.9,False,1.49e+00,V,,5,1,28,4119,8130,8130
+line,True,2.00,QSVT,0.7,False,1.49e+00,V,,5,1,28,4119,8130,8130
+line,True,2.00,QSVT,0.5,True,1.53e-04,V,,5,3,72,16855,24588,73763
+line,True,2.00,QSVT,0.3,True,1.53e-04,V,,5,3,72,16855,24588,73763
+line,True,2.00,QSVT,0.1,True,3.55e-05,V,,5,5,116,9851,15278,76388
+line,True,2.00,QSVT,0.03,True,9.27e-05,V,,5,7,160,5708,11759,82310
+line,True,2.00,QSVT,0.01,True,3.80e-05,V,,5,9,204,5935,15055,135499
+line,True,2.00,QSVT,0.001,True,5.50e-05,V,,5,13,292,3996,9993,129912
+14-bus power flow,False,121.29,HHL,2,False,1.40e-04,pu,100,7,15,,200,48643,729638
+14-bus power flow,False,121.29,HHL,3,False,4.14e-06,pu,100,8,39,,200,122359,4772007
+14-bus power flow,False,121.29,HHL,4,False,2.87e-06,pu,100,9,89,,200,61460,5469936
+14-bus power flow,False,121.29,HHL,5,False,3.22e-08,pu,100,10,189,,200,9083,1716605
+14-bus power flow,False,121.29,HHL,6,True,1.31e-09,pu,21,11,390,,41,1836,716088
+14-bus power flow,False,121.29,HHL,7,True,1.65e-10,pu,6,12,792,,12,2495,1975967
+14-bus power flow,False,121.29,HHL,8,True,2.65e-10,pu,6,13,1596,,11,2690,4292454
+14-bus power flow,False,121.29,signed HHL,3,False,2.26e-04,pu,100,8,17,,200,119292,2027967
+14-bus power flow,False,121.29,signed HHL,4,False,3.57e-06,pu,100,9,42,,200,13080,549351
+14-bus power flow,False,121.29,signed HHL,5,False,3.94e-06,pu,100,10,92,,200,209811,19302650
+14-bus power flow,False,121.29,signed HHL,6,False,2.34e-07,pu,100,11,192,,200,16187,3107925
+14-bus power flow,False,121.29,signed HHL,7,True,1.36e-09,pu,23,12,393,,45,1980,778032
+14-bus power flow,False,121.29,signed HHL,8,True,1.12e-10,pu,6,13,795,,12,2534,2014914
+14-bus power flow,False,121.29,signed HHL,9,True,3.86e-10,pu,6,14,1600,,11,2845,4552014
+14-bus power flow,False,121.29,QSVT,0.9,False,6.42e-08,pu,100,7,57,,200,5070,225344
+14-bus power flow,False,121.29,QSVT,0.7,True,9.49e-10,pu,34,7,109,,68,2766,261976
+14-bus power flow,False,121.29,QSVT,0.5,True,1.32e-09,pu,21,7,159,,41,4497,703969
+14-bus power flow,False,121.29,QSVT,0.3,True,9.87e-10,pu,14,7,227,,27,2209,479225
+14-bus power flow,False,121.29,QSVT,0.1,True,2.50e-10,pu,8,7,363,,16,8451,2997216
+14-bus power flow,False,121.29,QSVT,0.03,True,1.91e-10,pu,6,7,509,,12,4421,2158274
+14-bus power flow,False,121.29,QSVT,0.01,True,6.28e-10,pu,6,7,643,,11,3930,2399179
+14-bus power flow,False,121.29,QSVT,0.001,True,2.28e-10,pu,6,7,921,,11,5275,4608091
+14-bus power flow,True,54.74,HHL,2,False,7.78e-06,pu,100,7,15,,200,142163,2132448
+14-bus power flow,True,54.74,HHL,3,False,4.71e-06,pu,100,8,39,,200,99990,3899596
+14-bus power flow,True,54.74,HHL,4,False,1.76e-08,pu,100,9,89,,200,9075,807679
+14-bus power flow,True,54.74,HHL,5,True,9.29e-10,pu,22,10,189,,43,1220,230540
+14-bus power flow,True,54.74,HHL,6,True,5.40e-10,pu,6,11,390,,12,3492,1361940
+14-bus power flow,True,54.74,HHL,7,True,1.56e-10,pu,6,12,792,,12,2752,2179661
+14-bus power flow,True,54.74,HHL,8,True,2.09e-10,pu,7,13,1596,,13,2023,3228977
+14-bus power flow,True,54.74,signed HHL,3,False,6.60e-06,pu,100,8,17,,200,16921,287656
+14-bus power flow,True,54.74,signed HHL,4,False,6.83e-06,pu,100,9,42,,200,660002,27720093
+14-bus power flow,True,54.74,signed HHL,5,False,1.68e-07,pu,100,10,92,,200,14948,1375191
+14-bus power flow,True,54.74,signed HHL,6,True,8.93e-10,pu,20,11,192,,39,1163,223340
+14-bus power flow,True,54.74,signed HHL,7,True,1.66e-09,pu,6,12,393,,11,3032,1191607
+14-bus power flow,True,54.74,signed HHL,8,True,1.36e-09,pu,6,13,795,,11,2974,2364561
+14-bus power flow,True,54.74,signed HHL,9,True,1.25e-10,pu,7,14,1600,,13,1997,3195860
+14-bus power flow,True,54.74,QSVT,0.9,False,3.91e-08,pu,100,7,25,,200,61680,1528333
+14-bus power flow,True,54.74,QSVT,0.7,True,1.01e-09,pu,37,7,49,,73,4076,192069
+14-bus power flow,True,54.74,QSVT,0.5,True,2.25e-09,pu,18,7,73,,35,1123,76590
+14-bus power flow,True,54.74,QSVT,0.3,True,4.53e-10,pu,12,7,103,,23,4663,471762
+14-bus power flow,True,54.74,QSVT,0.1,True,1.20e-09,pu,8,7,163,,15,1684,250455
+14-bus power flow,True,54.74,QSVT,0.03,True,1.33e-10,pu,6,7,229,,12,2945,648732
+14-bus power flow,True,54.74,QSVT,0.01,True,5.27e-10,pu,6,7,291,,11,3628,1024116
+14-bus power flow,True,54.74,QSVT,0.001,True,2.13e-10,pu,6,7,417,,11,3802,1541255

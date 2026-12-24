@@ -65,7 +65,7 @@ It has no machines, saturating cores, grid-forming inverters or frequency-depend
 
 ## Quantum solver research
 
-The linear solver can be exchanged. qtransient also simulates the Harrow, Hassidim and Lloyd (HHL) algorithm and a variational quantum linear solver (VQLS), and a voltage tolerance limits the error that they add. All quantum runs are simulated on a classical computer. No study here shows a speedup. Building circuits needs Qiskit, which `python -m pip install "qtransient[quantum]"` adds. See the [research guide](https://github.com/TengWANG25/qtransient/blob/main/docs/quantum_solvers.md).
+The linear solver can be exchanged. qtransient also simulates the Harrow, Hassidim and Lloyd (HHL) algorithm, a variational quantum linear solver (VQLS) and the [QSVT solver of NWQLib](https://github.com/TengWANG25/qtransient/blob/main/docs/qsvt.md). A voltage tolerance limits the error that they add. All quantum runs are simulated on a classical computer. No study here shows a speedup. Building circuits needs Qiskit, which `python -m pip install "qtransient[quantum]"` adds. See the [research guide](https://github.com/TengWANG25/qtransient/blob/main/docs/quantum_solvers.md).
 
 ## Links
 
