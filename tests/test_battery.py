@@ -169,6 +169,37 @@ def test_a_load_of_constant_power_can_make_the_dc_side_unstable(study):
         assert row["hz_run"] == pytest.approx(row["hz_roots"], rel=1e-3)
 
 
+@pytest.fixture(scope="module")
+def against_pscad(study):
+    """The script that compares the package and the archived PSCAD output with the exact solution."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(EXAMPLES))
+        patch.syspath_prepend(str(EXAMPLES / "pscad"))
+        script = importlib.import_module("compare_battery_with_pscad")
+        patch.setattr(script, "STEPS_US", (50.0, 20.0))  # the script itself runs all four
+        yield script
+
+
+def test_pscad_has_the_same_battery_but_counts_one_step_late(against_pscad):
+    data = dict(against_pscad.CASES)["discharge"]
+    for _, step, quantity, _, pscad, ours, _ in against_pscad.compare("discharge", data):
+        late = 1200 * float(step) * 1e-6 / (3600 * data["ah"])  # charge of one step at 1.2 kA
+        if quantity == "state of charge":
+            assert pscad == pytest.approx(100 * late, abs=1e-5)
+        elif quantity == "DC voltage":  # it falls fastest between 10 % and 5 %, by 632 V per unit of charge
+            assert pscad == pytest.approx(632 * late, rel=0.01)
+        assert ours < 1e-6, (step, quantity)
+
+
+def test_pscad_approaches_the_same_storage(against_pscad):
+    """PSCAD's controls act one step late, so its error is proportional to the step."""
+    rows = against_pscad.compare("storage", dict(against_pscad.CASES)["storage"])
+    assert len(rows) == 12
+    for _, step, quantity, _, pscad, ours, peak in rows:
+        assert pscad < 0.08 * peak * float(step) / 50, (step, quantity)
+        assert ours < 0.02 * pscad, (step, quantity)
+
+
 def test_two_inverters_on_one_battery_without_ground():
     """One inverter sends power through the other one. The middle of the battery is grounded by two resistors."""
     net = grid(0.02 * OHM, 0.2 * OHM / 377, size=ramp(1.0, 0.0, 0.02))
