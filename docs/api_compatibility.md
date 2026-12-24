@@ -69,8 +69,9 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 `simulate(..., control=..., events=...)` with `add_switch`, `add_diode`,
 `SwitchEvent`, `ResistanceEvent` and `qtransient.control`
 ([guide](control.md)), `add_transformer` ([guide](transformer.md)),
-`add_line` ([guide](line.md)) and `add_rectifier`
-([guide](rectifier.md)). Pin an exact version for experiments that
+`add_line` ([guide](line.md)), `add_rectifier`
+([guide](rectifier.md)) and `add_grid_following_inverter`
+([guide](grid_following.md)). Pin an exact version for experiments that
 depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,

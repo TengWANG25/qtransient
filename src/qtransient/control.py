@@ -89,7 +89,7 @@ class Now:
         """Present value of a signal of an inverter, such as ``"PV.hz"``, or the last one of :meth:`record`."""
         model, _, signal = name.rpartition(".")
         if model in self._models and signal in self._models[model].SIGNALS:
-            return self._models[model].samples[-1][self._models[model].SIGNALS.index(signal)]
+            return float(self._models[model].samples[self.step, self._models[model].SIGNALS.index(signal)])
         if name in self.signals:
             return self.signals[name][-1][1]
         raise KeyError(f"no signal named {name!r}")

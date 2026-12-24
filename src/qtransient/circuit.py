@@ -275,8 +275,9 @@ class Circuit:
         Per-unit values refer to ``rated_va`` and ``rated_v``. Results give the
         currents out of the terminals as ``name.a``, ``name.b`` and ``name.c``.
         ``run.signals`` has ``name.p`` and ``name.q``, the voltage between phases
-        ``name.v`` (RMS), the frequency of the phase-locked loop ``name.hz`` and the
-        bridge current in its frame, ``name.id`` and ``name.iq`` (peak values).
+        ``name.v`` (RMS), the frequency of the phase-locked loop ``name.hz``, the
+        bridge current in its frame, ``name.id`` and ``name.iq`` (peak values), and the
+        voltage between phases that the bridge has to give, ``name.e`` (RMS).
         """
         grid_following.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz,
                            p_w=p_w, q_var=q_var, filter_x_pu=filter_x_pu, filter_r_pu=filter_r_pu,

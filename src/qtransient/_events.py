@@ -172,6 +172,7 @@ class Stepper:
         self.norton = [(b, wf) for *_, wf, _, b in net.norton]
         self.series = {name: b for name, *_, b in net.norton}
         self.currents = [wf for *_, wf in net.isrc]
+        self.injected = {name: i for i, (name, *_) in enumerate(net.isrc)}
         ends = np.zeros((n + 1, len(net.isrc)))  # +1 where a current source injects
         for col, (_, pos, neg, _) in enumerate(net.isrc):
             ends[pos, col] -= 1.0
@@ -477,9 +478,8 @@ class Stepper:
             for part, sign in self.terminals[name]:
                 total += sign * self.current(part, p)
             return total
-        for i, (label, *_) in enumerate(self.net.isrc):
-            if label == name:
-                return float(p.amps[i])
+        if name in self.injected:
+            return float(p.amps[self.injected[name]])
         for i, (label, *_) in enumerate(self.net.ideal_v):
             if label == name:
                 return float(self.delivered(p.ib, p.amps, p.iw)[i])
@@ -635,7 +635,7 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
     vu, vk, ib, amps, iw = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps, p.iw))
     vu[0], vk[0], ib[0], amps[0], iw[0] = p.vu, p.vk, p.ib, p.amps, p.iw
     m.remember(0, p)
-    models = [data.start(m) for data in circuit._controlled.values()]
+    models = [data.start(m, steps) for data in circuit._controlled.values()]
     now = Now(m, models)
     damp = False
     for k in range(steps + 1):

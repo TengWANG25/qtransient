@@ -60,9 +60,9 @@ class GridFollowing:
     active_first: bool
     orders: dict  # name of a set-point -> waveform
 
-    def start(self, stepper) -> "Running":
+    def start(self, stepper, steps: int) -> "Running":
         """The controls of this inverter for one run."""
-        return Running(self, stepper)
+        return Running(self, stepper, steps)
 
     def reference(self, p, q, volts):
         """Reference d + jq of the inductor current for these set-points and this filtered voltage.
@@ -93,12 +93,13 @@ class Running:
 
     SIGNALS = ("p", "q", "v", "hz", "id", "iq", "e")
 
-    def __init__(self, data, stepper):
+    def __init__(self, data, stepper, steps):
         self.data, self.orders = data, stepper.orders
+        self.p, self.q = data.orders  # names of the set-points
         self.sources = [f"{data.name}:i{phase}" for phase in "abc"]
         self.out = [f"{data.name}.{phase}" for phase in "abc"]
         self.orders.update(data.orders)
-        self.samples: list = []
+        self.samples = np.zeros((steps + 1, len(self.SIGNALS)))
         self.current_lag = _lag(stepper.dt, data.current_loop_s)
         self.voltage_lag = _lag(stepper.dt, data.voltage_filter_s)
         self.awake = False
@@ -109,8 +110,7 @@ class Running:
 
     def signals(self):
         """Names and values of what it measured, one value per sample."""
-        columns = np.array(self.samples).T
-        return [(f"{self.data.name}.{signal}", column.copy()) for signal, column in zip(self.SIGNALS, columns)]
+        return [(f"{self.data.name}.{signal}", self.samples[:, k].copy()) for k, signal in enumerate(self.SIGNALS)]
 
     @staticmethod
     def vector(x):
@@ -133,8 +133,8 @@ class Running:
         frame = cmath.exp(-1j * self.angle)
         self.v, self.i = v * frame, i * frame
         power = 1.5 * v * out.conjugate()
-        self.samples.append([power.real, power.imag, math.sqrt(1.5) * abs(v), self.omega / (2 * math.pi),
-                             self.i.real, self.i.imag, 0.0])
+        self.samples[now.step] = (power.real, power.imag, math.sqrt(1.5) * abs(v), self.omega / (2 * math.pi),
+                                  self.i.real, self.i.imag, self.needed(self.after(now)))
 
     def follow(self, v, h):
         """Trapezoidal step of the phase-locked loop. The new angle solves one scalar equation."""
@@ -150,20 +150,27 @@ class Running:
         self.angle, self.omega = angle, data.omega + self.drift + data.pll_kp * across
 
     def reference(self, t, level):
-        p, q = (self.orders[f"{self.data.name}.{key}"](t) for key in "pq")
-        return self.data.reference(p, q, level)
+        return self.data.reference(self.orders[self.p](t), self.orders[self.q](t), level)
+
+    def after(self, now):
+        """Current reference right after this sample."""
+        return self.reference(now.t + ASIDE * now.dt, self.level)
+
+    def needed(self, reference):
+        """Voltage of the bridge between two phases: that at the terminals and that across the inductor."""
+        if not self.awake:
+            return 0.0
+        data = self.data
+        across = self.i * complex(data.ohm, self.omega * data.henry)
+        across += data.henry / data.current_loop_s * (reference - self.i)
+        return math.sqrt(1.5) * abs(self.v + across)
 
     def act(self, now):
         """Set the current for the next sample."""
         if not self.awake:
             return
-        data, dt = self.data, now.dt
-        first = self.reference(now.t + ASIDE * dt, self.level)
-        # What the bridge has to give: the voltage at the terminals and the one across the inductor
-        bridge = self.v + self.i * complex(data.ohm, self.omega * data.henry)
-        bridge += data.henry / data.current_loop_s * (first - self.i)
-        self.samples[-1][-1] = math.sqrt(1.5) * abs(bridge)
-
+        dt, first = now.dt, self.after(now)  # a control can have changed the set-points
+        self.samples[now.step, -1] = self.needed(first)
         omega, level = self.omega, self.level
         if self.before is not None:
             omega, level = 1.5 * omega - 0.5 * self.before[0], 2 * level - self.before[1]

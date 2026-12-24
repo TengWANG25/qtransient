@@ -64,6 +64,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Faults, breakers and load changes at set times | `qt.simulate` with `events` | [Example](#apply-and-clear-a-fault), [guide](docs/control.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
 | Controllers, relays and converters in closed loop | `qt.simulate` with `control` | [Example](#close-a-control-loop), [guide](docs/control.md) |
 | Diode rectifiers for one or three phases | `add_rectifier` | [Example](#add-a-rectifier), [guide](docs/rectifier.md) |
+| Grid-following inverters of solar plants, with their controls | `add_grid_following_inverter` | [Example](#add-a-grid-following-inverter), [guide](docs/grid_following.md) |
 | Transmission lines with travelling waves | `add_line` | [Example](#add-a-transmission-line), [guide](docs/line.md) |
 | Three-phase transformers from their nameplate | `add_transformer` | [Example](#add-a-transformer), [guide](docs/transformer.md) |
 | Three-phase PWM inverter with a delta or wye load | `three_phase_inverter` | [Example](#run-a-three-phase-inverter), [guide](docs/inverter.md), [tutorial 6](notebooks/06_inverter.ipynb) |
@@ -75,7 +76,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 
 ## What it cannot do yet
 
-- **Ready-made converters and controls.** You write the control yourself. A PI controller is included, but no phase-locked loop, thyristor bridge, grid-following inverter or battery model.
+- **More ready-made converters.** A grid-following inverter with an averaged bridge and a PI controller are included. There is no grid-forming inverter, battery model or thyristor bridge, so you write their controls yourself.
 - **Machines and nonlinear devices.** There are no generators, motors or surge arresters. The core of a transformer does not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
 - **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
 - **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow.
@@ -210,6 +211,38 @@ print(round((amps**2).mean()**0.5), "A RMS in phase a, peak", round(abs(amps).ma
 ```
 
 The [guide](docs/rectifier.md) runs a motor drive through a voltage sag and builds a twelve-pulse rectifier.
+
+## Add a grid-following inverter
+
+A 1 MVA solar inverter feeds a 480 V grid. Its phase-locked loop finds the angle of the grid, and its active power rises to 800 kW between 100 ms and 150 ms.
+
+```python
+import numpy as np
+import qtransient as qt
+
+net = qt.Circuit("solar inverter")
+for phase, angle in zip("abc", (0, -120, 120)):
+    net.add_voltage_source(f"V{phase}", f"grid {phase}", "0", qt.sine(480 * (2 / 3)**0.5, 60, angle), r_series=2e-3)
+    net.add_inductor(f"L{phase}", f"grid {phase}", phase, 100e-6)
+net.add_grid_following_inverter("PV", ["a", "b", "c"], rated_va=1e6, rated_v=480, frequency_hz=60,
+                                p_w=lambda t: 800e3 * np.interp(t, (0.1, 0.15), (0, 1)), q_var=100e3)
+
+run = qt.simulate(net, dt=50e-6, t_end=0.3)
+for name, scale, unit in (("p", 1e3, "kW"), ("q", 1e3, "kvar"), ("v", 1, "V"), ("hz", 1, "Hz")):
+    print(name, round(run.signals["PV." + name][-1] / scale, 1), unit)
+cycle = run.t > 0.3 - 1 / 60
+print(round((run.i("PV.a")[cycle]**2).mean()**0.5), "A RMS out of phase a")
+```
+
+```text
+p 800.0 kW
+q 100.0 kvar
+v 487.1 V
+hz 60.0 Hz
+955 A RMS out of phase a
+```
+
+The [guide](docs/grid_following.md) runs a solar plant through a grid fault, lets a control move the set-points and shows how a fast loop goes unstable on a weak grid.
 
 ## Close a control loop
 

@@ -180,9 +180,10 @@ def test_a_control_moves_the_set_points():
     def net(**order):
         return grid(0.02 * OHM, 0.2 * OHM / 377).add_grid_following_inverter("PV", ABC, **DATA, **order)
 
-    seen = []
+    seen, bridge = [], []
 
     def control(now):
+        bridge.append(now.signal("PV.e"))
         if now.step == 800:
             now.set("PV.p", 0.8 * VA)
         if now.step == 1200:
@@ -196,6 +197,9 @@ def test_a_control_moves_the_set_points():
     for name in ABC:
         np.testing.assert_allclose(ours.i("PV." + name), steps.i("PV." + name), atol=1e-9)
     np.testing.assert_array_equal(np.array(seen).T, [ours.signals["PV." + name] for name in ("p", "v", "hz")])
+    # The voltage of the bridge follows a set-point at once, so the result has the value after the change
+    np.testing.assert_allclose(ours.signals["PV.e"], steps.signals["PV.e"], atol=1e-9)
+    assert bridge[1000] == ours.signals["PV.e"][1000] and bridge[800] != ours.signals["PV.e"][800]
 
 
 def test_a_volt_var_control_closes_the_loop():
