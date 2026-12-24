@@ -17,7 +17,7 @@ by ideal voltage sources are known, so each step solves
     G_uu v_u(t) = i_u(t) - G_uk v_k(t)
 
 for the unknown node voltages v_u. That linear solve is the only place the
-solver backend is used, so the same network can run with sparse LU, HHL or
+solver backend is used, so the same network can run with sparse LU, HHL, QSVT or
 VQLS and the results can be compared step by step.
 """
 
@@ -349,8 +349,8 @@ def simulate(
     t_end : float
         End time in seconds; the number of steps is ``round(t_end / dt)``.
     solver : str or LinearSolver
-        ``"lu"`` (sparse LU, the classical reference), ``"hhl"``, ``"vqls"``,
-        or a configured solver instance such as ``HHLSolver(clock_qubits=8)``.
+        ``"lu"`` (sparse LU, the classical reference), ``"hhl"``, ``"qsvt"``,
+        ``"vqls"``, or a configured solver instance such as ``HHLSolver(clock_qubits=8)``.
     accuracy : VoltageTolerance, optional
         Derive an absolute nodal residual budget for one voltage using the
         fixed network's impulse response. Apply corrections only where

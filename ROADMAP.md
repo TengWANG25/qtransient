@@ -42,7 +42,7 @@ Since the candidate, `main` also simulates [events, controls and diodes](docs/co
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 
-**Quantum solvers and oracles.** Add linear solvers beyond HHL and VQLS, and evaluate the VQLS cost with Hadamard-test circuits. Build the reversible EMT oracle that the [resource estimate](docs/statistical_switching.md) counts, reduce its arithmetic and extend it to nonlinear networks.
+**Quantum solvers and oracles.** The [QSVT solver of NWQLib](docs/qsvt.md) now stands next to HHL and VQLS. Publish the test cases so that any quantum solver can run them, and evaluate the VQLS cost with Hadamard-test circuits. Build the reversible EMT oracle that the [resource estimate](docs/statistical_switching.md) counts, reduce its arithmetic and extend it to nonlinear networks.
 
 **Phasor-domain dynamics.** Add machines, exciters and governors for electromechanical transients next to the EMT engine.
 

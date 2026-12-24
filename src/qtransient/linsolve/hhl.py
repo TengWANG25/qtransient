@@ -49,7 +49,7 @@ from scipy.linalg import expm
 
 from .._optional import require_qiskit
 from ._encoding import pad
-from .base import QuantumLinearSolver, _real_rhs
+from .base import PostSelectedSolver, _real_rhs
 
 if TYPE_CHECKING:
     from qiskit import QuantumCircuit
@@ -69,7 +69,7 @@ def fejer_kernel(delta: np.ndarray, N: int) -> np.ndarray:
     return out
 
 
-class HHLSolver(QuantumLinearSolver):
+class HHLSolver(PostSelectedSolver):
     """HHL solver for small symmetric positive definite systems.
 
     Parameters
@@ -119,7 +119,6 @@ class HHLSolver(QuantumLinearSolver):
         self.mode = mode
         self.rotation_constant = None if rotation_constant is None else float(rotation_constant)
         self._c: float | None = None
-        self._map: np.ndarray | None = None
 
     # ---------------------------------------------------------------- settings
     @property
@@ -149,14 +148,10 @@ class HHLSolver(QuantumLinearSolver):
             raise RuntimeError("call prepare(A) first")
         return float(self._c * self.encoding.scale)
 
-    def _reset_stats(self) -> None:
-        super()._reset_stats()
-        self._stats["success_probability"] = []
-
     # ----------------------------------------------------------------- prepare
     def _clear_preparation(self) -> None:
         super()._clear_preparation()
-        self._c = self._map = None
+        self._c = None
 
     def _prepare_encoding(self) -> None:
         enc = self.encoding
@@ -328,15 +323,6 @@ class HHLSolver(QuantumLinearSolver):
             "gates": int(sum(ops.values())),
         }
 
-    # ------------------------------------------------------------------- solve
-    def _solve_state(self, bhat: np.ndarray) -> np.ndarray:
-        amp = self._map @ bhat  # amplitudes of the ancilla = 1, clock = 0 branch
-        p = float(amp @ amp)
-        if not np.isfinite(p) or p <= 0.0 or p > 1.0 + 1e-8:
-            raise RuntimeError(f"invalid HHL post-selection probability: {p}")
-        self._stats["success_probability"].append(min(p, 1.0))  # roundoff near 1
-        return amp / np.sqrt(p)
-
     def info(self) -> dict:
         """Report simulated work and modeled ideal post-selection resources.
 
@@ -359,9 +345,4 @@ class HHLSolver(QuantumLinearSolver):
             if self.mode == "circuit":
                 out["statevector_simulations"] = self.encoding.dim
             out["rotation_constant"] = float(self._c)
-        probs = self._stats.get("success_probability", [])
-        out["expected_postselection_attempts"] = float(sum(1.0 / p for p in probs))
-        if probs:
-            out["success_probability_mean"] = float(np.mean(probs))
-            out["success_probability_min"] = float(np.min(probs))
         return out

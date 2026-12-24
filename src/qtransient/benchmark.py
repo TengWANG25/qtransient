@@ -16,7 +16,7 @@ from .accuracy import VoltageTolerance, _output_index
 from .circuit import Circuit
 from .comparison import _shared_sources
 from .emt import _compile, _time_grid, simulate
-from .linsolve import DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, SchurSolver, get_solver
+from .linsolve import DiagonalScaling, DilationSolver, LinearSolver, SchurSolver, get_solver
 
 
 @dataclass
@@ -46,7 +46,7 @@ def _numpy_scalar(value):
 
 
 def _installed(name: str) -> str | None:
-    """Version of a dependency, or None if it is missing. Qiskit is optional."""
+    """Version of a dependency, or None if it is missing. Qiskit and NWQLib are optional."""
     try:
         return version(name)
     except PackageNotFoundError:
@@ -64,7 +64,7 @@ def benchmark(
     unrefined sparse LU run. An optional voltage policy applies to candidates
     only. A solver is re-prepared for each run. Set seeds on stochastic solvers.
     Reported times include simulation setup and exclude report generation.
-    With count_gates, transpile one representative dense input per HHL solver.
+    With count_gates, transpile one representative dense input per HHL or QSVT solver.
     """
     from . import __version__
 
@@ -105,7 +105,7 @@ def benchmark(
         while isinstance(inner, (DiagonalScaling, DilationSolver, SchurSolver)):
             reduced |= isinstance(inner, SchurSolver)
             inner = inner.solver
-        counts = inner.resource_counts() if count_gates and isinstance(inner, HHLSolver) else {}
+        counts = inner.resource_counts() if count_gates and hasattr(inner, "resource_counts") else {}
         condition = info.get("kappa")
         if condition is None and kappa is not None and not reduced:
             if scaled:
@@ -137,7 +137,7 @@ def benchmark(
             solve_s=info["solve_time_s"], wall_s=run.wall_time,
         ))
     meta = {"schema": 1, "qtransient": __version__, "python": platform.python_version(),
-            "platform": platform.system(), "dependencies": {k: _installed(k) for k in ("numpy", "scipy", "qiskit")},
+            "platform": platform.system(), "dependencies": {k: _installed(k) for k in ("numpy", "scipy", "qiskit", "nwqlib")},
             "accuracy": asdict(accuracy) if accuracy else None, "count_gates": bool(count_gates),
             "reference": "sparse LU on the same grid", "readout": "ideal for built-in quantum solvers"}
     return BenchmarkReport(rows, meta)

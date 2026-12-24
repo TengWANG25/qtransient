@@ -169,3 +169,39 @@ class QuantumLinearSolver(LinearSolver):
         calls = self._stats.get("calls", [])
         out["quantum_calls"] = int(np.sum(calls)) if calls else 0
         return out
+
+
+class PostSelectedSolver(QuantumLinearSolver):
+    """A solver whose circuit has to succeed, which a measurement tells.
+
+    :meth:`_prepare_encoding` sets ``_map``. It takes the normalized
+    right-hand side to the amplitudes of the branch that is kept.
+    """
+
+    _map: np.ndarray | None = None
+
+    def _reset_stats(self) -> None:
+        super()._reset_stats()
+        self._stats["success_probability"] = []
+
+    def _clear_preparation(self) -> None:
+        super()._clear_preparation()
+        self._map = None
+
+    def _solve_state(self, bhat: np.ndarray) -> np.ndarray:
+        amp = self._map @ bhat
+        p = float(amp @ amp)
+        if not np.isfinite(p) or p <= 0.0 or p > 1.0 + 1e-8:
+            raise RuntimeError(f"invalid post-selection probability: {p}")
+        self._stats["success_probability"].append(min(p, 1.0))  # roundoff near 1
+        return amp / np.sqrt(p)
+
+    def info(self) -> dict:
+        """Add the expected number of runs until each logical call succeeds once, the sum of ``1/p_i``."""
+        out = super().info()
+        probs = self._stats.get("success_probability", [])
+        out["expected_postselection_attempts"] = float(sum(1.0 / p for p in probs))
+        if probs:
+            out["success_probability_mean"] = float(np.mean(probs))
+            out["success_probability_min"] = float(np.min(probs))
+        return out

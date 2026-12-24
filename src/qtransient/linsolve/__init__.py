@@ -5,6 +5,7 @@ from __future__ import annotations
 from .base import LinearSolver, QuantumLinearSolver
 from .classical import LUSolver
 from .hhl import HHLSolver
+from .qsvt import QSVTSolver
 from .scaling import DiagonalScaling
 from .signed_hhl import SignedHHLSolver
 from .dilation import DilationSolver
@@ -16,11 +17,15 @@ from .feedback import (
 )
 from .readout import tomography
 
-_REGISTRY = {"lu": LUSolver, "hhl": HHLSolver, "signed_hhl": SignedHHLSolver, "vqls": VQLSSolver}
+_REGISTRY = {"lu": LUSolver, "hhl": HHLSolver, "signed_hhl": SignedHHLSolver, "qsvt": QSVTSolver,
+             "vqls": VQLSSolver}
 
 
 def get_solver(spec="lu", **kwargs) -> LinearSolver:
-    """Return a solver from a name (``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"vqls"``) or pass an instance through."""
+    """Return a solver from a name or pass an instance through.
+
+    The names are ``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"qsvt"`` and ``"vqls"``.
+    """
     if isinstance(spec, LinearSolver):
         if kwargs:
             raise TypeError("set options when you construct the solver instance")
@@ -34,7 +39,7 @@ def get_solver(spec="lu", **kwargs) -> LinearSolver:
     return cls(**kwargs)
 
 
-__all__ = ["LinearSolver", "QuantumLinearSolver", "LUSolver", "HHLSolver", "VQLSSolver",
+__all__ = ["LinearSolver", "QuantumLinearSolver", "LUSolver", "HHLSolver", "QSVTSolver", "VQLSSolver",
            "DiagonalScaling", "SignedHHLSolver", "DilationSolver", "SchurSolver", "get_solver",
            "DeadlineShots", "FeedbackSolver", "FixedShots", "IntegralShots", "KalmanShots",
            "PredictiveShots", "SeekingShots", "TimeModel", "refine", "simulate_refinement",
