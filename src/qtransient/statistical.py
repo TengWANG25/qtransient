@@ -87,8 +87,8 @@ def closing_angle_peaks(
     if method != "superposition":
         raise ValueError(f"method must be 'superposition' or 'simulate', not {method!r}")
     circuit = build(0.0)
-    if any(el.kind == "D" for el in circuit.elements):
-        raise ValueError("superposition needs a linear circuit; use method='simulate' with diodes")
+    if circuit._controlled or any(el.kind == "D" for el in circuit.elements):
+        raise ValueError("superposition needs a linear circuit; use method='simulate' with diodes or inverters")
     r0 = simulate(circuit, dt, t_end, solver=solver, start=start)
     r90 = simulate(build(90.0), dt, t_end, solver=solver, start=start)
     names = list(nodes) if nodes is not None else r0.nodes

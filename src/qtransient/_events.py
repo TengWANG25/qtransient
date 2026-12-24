@@ -115,7 +115,7 @@ class Stepper:
 
     def __init__(self, circuit, dt, events, steps=math.inf):
         self.dt = dt
-        net = self.net = _compile(circuit, dt, open_resistors=frozenset(), diodes=True, lines=True)
+        net = self.net = _compile(circuit, dt, open_resistors=frozenset(), events=True, lines=True)
         self.branch = {name: j for j, name in enumerate(net.br_names)}
         self.terminals = {name: parts for model in circuit._models.values()
                           for name, parts in model.currents.items()}
@@ -167,10 +167,12 @@ class Stepper:
         self.closed = {name: name not in circuit._open for name in self.ohms}
         self.tripping: dict[str, int] = {}
         self.sources = {}
+        self.orders: dict = {}  # set-points of controlled models, as functions of time
         self.ideal = [wf for _, _, wf in net.ideal_v]
         self.norton = [(b, wf) for *_, wf, _, b in net.norton]
         self.series = {name: b for name, *_, b in net.norton}
         self.currents = [wf for *_, wf in net.isrc]
+        self.injected = {name: i for i, (name, *_) in enumerate(net.isrc)}
         ends = np.zeros((n + 1, len(net.isrc)))  # +1 where a current source injects
         for col, (_, pos, neg, _) in enumerate(net.isrc):
             ends[pos, col] -= 1.0
@@ -472,10 +474,12 @@ class Stepper:
         if name in self.branch:
             return float(p.ib[self.branch[name]])
         if name in self.terminals:
-            return float(sum(sign * p.ib[self.branch[part]] for part, sign in self.terminals[name]))
-        for i, (label, *_) in enumerate(self.net.isrc):
-            if label == name:
-                return float(p.amps[i])
+            total = 0.0  # added like the arrays of the result, which sum() would not do for numbers
+            for part, sign in self.terminals[name]:
+                total += sign * self.current(part, p)
+            return total
+        if name in self.injected:
+            return float(p.amps[self.injected[name]])
         for i, (label, *_) in enumerate(self.net.ideal_v):
             if label == name:
                 return float(self.delivered(p.ib, p.amps, p.iw)[i])
@@ -631,16 +635,21 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
     vu, vk, ib, amps, iw = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps, p.iw))
     vu[0], vk[0], ib[0], amps[0], iw[0] = p.vu, p.vk, p.ib, p.amps, p.iw
     m.remember(0, p)
-    now = Now(m)
+    models = [data.start(m, steps) for data in circuit._controlled.values()]
+    now = Now(m, models)
     damp = False
     for k in range(steps + 1):
         here = float(t[k])
         while m.due(here):
             m.change(heapq.heappop(m.queue)[2])
-        if controls:
+        if controls or models:
             now._move(k, here, p)
+            for model in models:
+                model.measure(now)
             for call in controls:
                 call(now)
+            for model in models:
+                model.act(now)
         fresh = m.commit(here) or damp
         if k == steps:
             break
@@ -679,6 +688,7 @@ def run_events(circuit, dt, t_end, control, events, start) -> SimulationResult:
         residual_inf_a=np.abs(imbalance).max(axis=1),
         solver=dict(name="lu", method="trapezoidal, damped after each change",
                     solves=m.solves, factorizations=m.factorizations),
-        signals={name: _staircase(steps, pairs) for name, pairs in now.signals.items()},
+        signals={**{name: _staircase(steps, pairs) for name, pairs in now.signals.items()},
+                 **{name: column for model in models for name, column in model.signals()}},
         events=m.log, wall_time=time.perf_counter() - started,
     )

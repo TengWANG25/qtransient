@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Sequence, Union
 
-from . import line, rectifier, transformer
+from . import grid_following, line, rectifier, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -76,7 +76,8 @@ class Circuit:
         self._names: set[str] = set()
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
-        self._models: dict[str, Assembly] = {}  # transformers and rectifiers
+        self._models: dict[str, Assembly] = {}  # transformers, rectifiers and inverters
+        self._controlled: dict[str, grid_following.GridFollowing] = {}  # models with a control of their own
         self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
@@ -230,6 +231,59 @@ class Circuit:
         """
         rectifier.add(self, name, ac, plus, minus, on_ohm=on_ohm, off_ohm=off_ohm, forward_v=forward_v,
                       snubber_ohm=snubber_ohm, snubber_f=snubber_f)
+        return self
+
+    def add_grid_following_inverter(self, name: str, nodes: Sequence[str], *, rated_va: float, rated_v: float,
+                                    frequency_hz: float, p_w: WaveformLike = 0.0, q_var: WaveformLike = 0.0,
+                                    filter_x_pu: float = 0.15, filter_r_pu: float = 0.005,
+                                    capacitor_pu: float = 0.05, damping_pu: float = 0.5,
+                                    current_loop_s: float = 1e-3, pll_hz: float = 30.0,
+                                    voltage_filter_s: float = 5e-3, current_limit_pu: float = 1.1,
+                                    priority: str = "q") -> "Circuit":
+        """Three-phase grid-following inverter with an averaged bridge, an LC filter and its controls.
+
+        A phase-locked loop follows the voltage at the terminals, and a current
+        controller delivers the active and reactive power of the set-points. The
+        bridge has no switching ripple and a stiff DC side.
+
+        Parameters
+        ----------
+        nodes : three node names
+            Phases a, b and c.
+        rated_va, rated_v, frequency_hz : float
+            Rated power of all phases, voltage between phases (RMS) and frequency.
+        p_w, q_var : float or callable
+            Active and reactive power into the network. A function of time ``f(t)``
+            is evaluated during the run. A control can change them with
+            ``now.set("name.p", watts)`` and ``now.set("name.q", vars)``.
+        filter_x_pu, filter_r_pu : float
+            Reactance and resistance between the bridge and the terminals.
+        capacitor_pu, damping_pu : float
+            Susceptance of the capacitors at the terminals and the resistor in
+            series with each of them.
+        current_loop_s : float
+            Time constant with which the current follows its reference.
+        pll_hz : float
+            Natural frequency of the phase-locked loop. Its damping ratio is 0.71.
+        voltage_filter_s : float
+            Time constant of the voltage measurement behind the current references.
+        current_limit_pu : float
+            Largest magnitude of the current references.
+        priority : {"q", "p"}
+            Which reference is kept when the limit is reached.
+
+        Per-unit values refer to ``rated_va`` and ``rated_v``. Results give the
+        currents out of the terminals as ``name.a``, ``name.b`` and ``name.c``.
+        ``run.signals`` has ``name.p`` and ``name.q``, the voltage between phases
+        ``name.v`` (RMS), the frequency of the phase-locked loop ``name.hz``, the
+        bridge current in its frame, ``name.id`` and ``name.iq`` (peak values), and the
+        voltage between phases that the bridge has to give, ``name.e`` (RMS).
+        """
+        grid_following.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz,
+                           p_w=p_w, q_var=q_var, filter_x_pu=filter_x_pu, filter_r_pu=filter_r_pu,
+                           capacitor_pu=capacitor_pu, damping_pu=damping_pu, current_loop_s=current_loop_s,
+                           pll_hz=pll_hz, voltage_filter_s=voltage_filter_s, current_limit_pu=current_limit_pu,
+                           priority=priority)
         return self
 
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,

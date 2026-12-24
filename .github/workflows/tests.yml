@@ -105,6 +105,7 @@ jobs:
           python examples/pscad/compare_transformer_with_pscad.py --out benchmark-run/pscad
           python examples/pscad/compare_line_with_pscad.py --out benchmark-run/pscad
           python examples/pscad/compare_rectifier_with_pscad.py --out benchmark-run/pscad
+          python examples/pscad/compare_grid_following_with_pscad.py --out benchmark-run/pscad
           python examples/statistical_switching.py --out benchmark-run/statistical_switching
           python examples/qae_oracle_cost.py --out benchmark-run/oracle
       - name: Check out the original 0.3.0 compatibility suite

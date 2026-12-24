@@ -113,17 +113,19 @@ def _coupled_branches(circuit, dt, br_names, kinds, br_g):
 
 
 def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | None = None,
-             diodes: bool = False, lines: bool = False) -> _Network:
+             events: bool = False, lines: bool = False) -> _Network:
     """Build the nodal system. Without open_resistors, switches have their state at the start.
 
-    A caller that handles diodes or transmission lines has to say so.
+    The loop for events and a caller that handles transmission lines have to say so.
     """
     if not circuit.elements:
         raise ValueError("circuit has no elements")
     if open_resistors is None:
         open_resistors = circuit._open
-    if not diodes and any(el.kind == "D" for el in circuit.elements):
+    if not events and any(el.kind == "D" for el in circuit.elements):
         raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
+    if not events and circuit._controlled:
+        raise ValueError("a circuit with a controlled inverter needs qtransient.simulate with its default solver")
     if not lines and circuit._lines:
         raise ValueError("a circuit with transmission lines needs qtransient.simulate, without accuracy")
     nodes = circuit.nodes
@@ -394,9 +396,10 @@ def simulate(
     if start not in ("rest", "pscad"):
         raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
     events = tuple(events or ())
-    if control is not None or events or any(el.kind == "D" for el in circuit.elements):
+    if control is not None or events or circuit._controlled or any(el.kind == "D" for el in circuit.elements):
         if not (isinstance(solver, str) and solver.lower() == "lu") or accuracy is not None:
-            raise ValueError("controls, events and diodes need the default solver, without accuracy")
+            raise ValueError("controls, controlled inverters, events and diodes need the default solver, "
+                             "without accuracy")
         from ._events import run_events
 
         return run_events(circuit, dt, t_end, control, events, start)

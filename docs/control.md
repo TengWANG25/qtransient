@@ -55,6 +55,8 @@ A control takes one argument. We call it `now`, because it stands for the circui
 | `now.cancel(name)` | Forget the changes of a switch or resistor that are still ahead |
 | `now.resistance(name, ohms, at=None)` | Change a resistor |
 | `now.source(name, value)` | Set a voltage or current source |
+| `now.set(name, value)` | Change a set-point of an [inverter](grid_following.md), such as `"PV.p"` |
+| `now.signal(name)` | Signal of an inverter at this sample, such as `"PV.v"`, or the last recorded value |
 | `now.record(name, value)` | Keep a value in `run.signals[name]` |
 
 `control` also takes a list of functions, which are called in that order. `add_switch` makes a switch with an on-state resistance. Any resistor can be switched as well.

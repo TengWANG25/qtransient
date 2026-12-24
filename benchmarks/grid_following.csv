@@ -1,0 +1,33 @@
+case,reference,quantity,unit,dt_s,max_error,peak,solves
+sag with a phase jump,differential equations,phase current,A,5e-05,1.28294,1899.04,7200
+sag with a phase jump,differential equations,voltage,V,5e-05,0.600544,445.776,7200
+sag with a phase jump,differential equations,frequency of the loop,Hz,5e-05,0.0263466,62.7473,7200
+sag with a phase jump,differential equations,bridge voltage,V,5e-05,0.612648,589.286,7200
+sag with a phase jump,differential equations,phase current,A,2e-05,0.20903,1899.04,18000
+sag with a phase jump,differential equations,voltage,V,2e-05,0.09596,445.776,18000
+sag with a phase jump,differential equations,frequency of the loop,Hz,2e-05,0.00271307,62.7473,18000
+sag with a phase jump,differential equations,bridge voltage,V,2e-05,0.0983165,589.286,18000
+sag with a phase jump,differential equations,phase current,A,1e-05,0.0516883,1899.04,36000
+sag with a phase jump,differential equations,voltage,V,1e-05,0.023978,445.776,36000
+sag with a phase jump,differential equations,frequency of the loop,Hz,1e-05,0.00067672,62.7473,36000
+sag with a phase jump,differential equations,bridge voltage,V,1e-05,0.0245188,589.286,36000
+sag with a phase jump,differential equations,phase current,A,5e-06,0.0130295,1899.04,72000
+sag with a phase jump,differential equations,voltage,V,5e-06,0.00599653,445.776,72000
+sag with a phase jump,differential equations,frequency of the loop,Hz,5e-06,0.000426633,62.7473,72000
+sag with a phase jump,differential equations,bridge voltage,V,5e-06,0.0060892,589.286,72000
+sag of one phase,differential equations,phase current,A,5e-05,0.357119,1731.66,7200
+sag of one phase,differential equations,voltage,V,5e-05,0.0929384,417.026,7200
+sag of one phase,differential equations,frequency of the loop,Hz,5e-05,0.0263466,63.7584,7200
+sag of one phase,differential equations,bridge voltage,V,5e-05,0.104304,540.493,7200
+sag of one phase,differential equations,phase current,A,2e-05,0.030135,1731.66,18000
+sag of one phase,differential equations,voltage,V,2e-05,0.0144449,417.026,18000
+sag of one phase,differential equations,frequency of the loop,Hz,2e-05,0.00103264,63.7584,18000
+sag of one phase,differential equations,bridge voltage,V,2e-05,0.0165961,540.493,18000
+sag of one phase,differential equations,phase current,A,1e-05,0.00752344,1731.66,36000
+sag of one phase,differential equations,voltage,V,1e-05,0.00360576,417.026,36000
+sag of one phase,differential equations,frequency of the loop,Hz,1e-05,0.000153174,63.7584,36000
+sag of one phase,differential equations,bridge voltage,V,1e-05,0.00414297,540.493,36000
+sag of one phase,differential equations,phase current,A,5e-06,0.00530563,1731.66,72000
+sag of one phase,differential equations,voltage,V,5e-06,0.00128371,417.026,72000
+sag of one phase,differential equations,frequency of the loop,Hz,5e-06,0.000426633,63.7584,72000
+sag of one phase,differential equations,bridge voltage,V,5e-06,0.00121428,540.493,72000

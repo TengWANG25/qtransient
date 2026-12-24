@@ -1,0 +1,37 @@
+case,step_us,quantity,unit,pscad_error,qtransient_error,peak
+sag,50,phase current,A,7.321e+01,3.571e-01,1899.03
+sag,50,voltage,V,8.479e+00,1.587e-01,445.774
+sag,50,frequency of the loop,Hz,2.894e-01,2.634e-02,62.7164
+sag,20,phase current,A,2.891e+01,5.251e-02,1899.03
+sag,20,voltage,V,3.616e+00,2.571e-02,445.774
+sag,20,frequency of the loop,Hz,1.237e-01,1.032e-03,62.7164
+sag,10,phase current,A,1.446e+01,1.321e-02,1899.03
+sag,10,voltage,V,1.886e+00,6.455e-03,445.774
+sag,10,frequency of the loop,Hz,6.312e-02,1.791e-04,62.7164
+sag,5,phase current,A,7.231e+00,5.306e-03,1899.03
+sag,5,voltage,V,9.683e-01,1.589e-03,445.774
+sag,5,frequency of the loop,Hz,3.185e-02,4.266e-04,62.7164
+one_phase,50,phase current,A,7.321e+01,3.571e-01,1731.66
+one_phase,50,voltage,V,5.288e+00,9.132e-02,416.867
+one_phase,50,frequency of the loop,Hz,3.493e-01,2.634e-02,63.7265
+one_phase,20,phase current,A,2.891e+01,2.610e-02,1731.66
+one_phase,20,voltage,V,2.098e+00,1.074e-02,416.867
+one_phase,20,frequency of the loop,Hz,1.463e-01,1.032e-03,63.7265
+one_phase,10,phase current,A,1.446e+01,6.506e-03,1731.66
+one_phase,10,voltage,V,1.055e+00,2.678e-03,416.867
+one_phase,10,frequency of the loop,Hz,7.412e-02,1.532e-04,63.7265
+one_phase,5,phase current,A,7.231e+00,5.306e-03,1731.66
+one_phase,5,voltage,V,5.290e-01,1.224e-03,416.867
+one_phase,5,frequency of the loop,Hz,3.729e-02,4.266e-04,63.7265
+weak_grid,50,phase current,A,7.860e+01,1.786e+01,1337.87
+weak_grid,50,voltage,V,3.043e+01,9.288e+00,428.165
+weak_grid,50,frequency of the loop,Hz,5.552e+00,1.614e+00,65.4489
+weak_grid,20,phase current,A,5.753e+01,2.637e+00,1337.87
+weak_grid,20,voltage,V,3.045e+01,1.355e+00,428.165
+weak_grid,20,frequency of the loop,Hz,5.551e+00,2.351e-01,65.4489
+weak_grid,10,phase current,A,5.693e+01,6.492e-01,1337.87
+weak_grid,10,voltage,V,3.043e+01,3.333e-01,428.165
+weak_grid,10,frequency of the loop,Hz,5.548e+00,5.776e-02,65.4489
+weak_grid,5,phase current,A,5.550e+01,1.615e-01,1337.87
+weak_grid,5,voltage,V,2.983e+01,8.286e-02,428.165
+weak_grid,5,frequency of the loop,Hz,5.441e+00,1.436e-02,65.4489
