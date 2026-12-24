@@ -86,7 +86,7 @@ class Now:
         raise KeyError(f"no switch or diode named {name!r}")
 
     def signal(self, name: str) -> float:
-        """Present value of a signal of an inverter, such as ``"PV.hz"``, or the last one of :meth:`record`."""
+        """Present value of a signal of an inverter or a battery, such as ``"PV.hz"``, or the last one of :meth:`record`."""
         model, _, signal = name.rpartition(".")
         if model in self._models and signal in self._models[model].SIGNALS:
             return float(self._models[model].samples[self.step, self._models[model].SIGNALS.index(signal)])
@@ -152,7 +152,7 @@ class Now:
         """Save a value. ``run.signals[name]`` keeps it until the next one."""
         model, _, signal = name.rpartition(".")
         if model in self._models and signal in self._models[model].SIGNALS:
-            raise ValueError(f"{name!r} is a signal of the inverter {model!r} already")
+            raise ValueError(f"{name!r} is a signal of {model!r} already")
         self.signals.setdefault(name, []).append((self.step, float(value)))
 
 

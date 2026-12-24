@@ -125,7 +125,7 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
     if not events and any(el.kind == "D" for el in circuit.elements):
         raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
     if not events and circuit._controlled:
-        raise ValueError("a circuit with a controlled inverter needs qtransient.simulate with its default solver")
+        raise ValueError("a circuit with an inverter or a battery needs qtransient.simulate with its default solver")
     if not lines and circuit._lines:
         raise ValueError("a circuit with transmission lines needs qtransient.simulate, without accuracy")
     nodes = circuit.nodes
@@ -398,7 +398,7 @@ def simulate(
     events = tuple(events or ())
     if control is not None or events or circuit._controlled or any(el.kind == "D" for el in circuit.elements):
         if not (isinstance(solver, str) and solver.lower() == "lu") or accuracy is not None:
-            raise ValueError("controls, controlled inverters, events and diodes need the default solver, "
+            raise ValueError("controls, events, diodes, inverters and batteries need the default solver, "
                              "without accuracy")
         from ._events import run_events
 
