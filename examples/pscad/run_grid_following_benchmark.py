@@ -8,7 +8,7 @@ a new folder ``pscad_cases_<time>``, runs each case with four time steps, writes
 ``results\\pscad_gf_<case>.csv`` and unloads the cases. It does not change
 PSCAD settings. A log goes to ``grid_following_benchmark.log``.
 
-The inverter is drawn the way a user would do it, from about sixty blocks of the
+The inverter is drawn the way a user would do it, from about seventy blocks of the
 master library: three sources that follow a signal stand for the averaged
 bridge, behind the inductors of the filter. Blocks form the phase-locked loop,
 the voltage filter, the current references with their limit and the PI current
@@ -48,6 +48,12 @@ CASES = [
 ]
 SIGNALS = ("I_GA", "I_GB", "V_TA", "V_TB", "V_TC", "W")  # currents from the grid in kA, voltages in kV, rad/s
 COLUMNS, X_FIRST, Y_FIRST, DX, DY = 10, 14, 112, 16, 12  # where the blocks go, grid units
+Q_LEADS = "-1"  # value of dqorder in PSCAD's dq0 transformation for a q axis 90 degrees ahead of the d axis
+
+
+def signal(name):
+    """Name of a signal in PSCAD, which declares it in Fortran beside variables of its own, such as SS and DELT."""
+    return name if "_" in name else "S_" + name
 
 
 class Blocks:
@@ -76,7 +82,7 @@ class Blocks:
         dx, dy = port.x - centre[0], port.y - centre[1]
         at = (port.x + int(math.copysign(2, dx)), port.y) if abs(dx) >= 2 else (port.x, port.y + int(math.copysign(2, dy)))
         part = self.canvas.create_component("master:datalabel", *SCRATCH)
-        part.parameters(parameters={"Name": name})
+        part.parameters(parameters={"Name": signal(name)})
         move_port_to(part, list(part.ports().values())[0], at)
         wire(self.canvas, (port.x, port.y), at)
 
@@ -122,10 +128,10 @@ class Blocks:
                          "YINIT": "0.0", "Mthd": "0", "INTR": "0"}, [x], [out])
 
     def to_dq(self, x, angle, d, q):
-        self("abcdq0", {"IDir": "1", "Theta": angle, "dqorder": "1"}, x, [d, q, ""])
+        self("abcdq0", {"IDir": "1", "Theta": signal(angle), "dqorder": Q_LEADS}, x, [d, q, ""])
 
     def to_abc(self, d, q, angle, out):
-        self("abcdq0", {"IDir": "0", "Theta": angle, "dqorder": "1"}, [d, q, "NIL"], out)
+        self("abcdq0", {"IDir": "0", "Theta": signal(angle), "dqorder": Q_LEADS}, [d, q, "NIL"], out)
 
 
 def constants(data):
@@ -204,7 +210,7 @@ def controls(canvas, data, c):
     return b
 
 
-def driven_source(canvas, blocks, ohm, name, signal, at, grid):
+def driven_source(canvas, blocks, ohm, name, volts, at, grid):
     """A source that follows a signal in kV. Its terminal NA is at ``at``. Returns the other one.
 
     A source of the grid looks to the right and has a grounded neutral, one of the
@@ -218,7 +224,7 @@ def driven_source(canvas, blocks, ohm, name, signal, at, grid):
         raise RuntimeError(f"unexpected ports of the source: {describe(part)}")
     move_port_to(part, na, at)
     (pin,) = [p for p in part.ports().values() if int(p.type) == INPUT]
-    blocks.label(pin, signal, tuple(part.location))
+    blocks.label(pin, volts, tuple(part.location))
     return port_named(part, "NB")
 
 
@@ -278,12 +284,12 @@ def build_case(canvas, data):
         for p, q in zip(one, two):
             wire(canvas, p, q)
     log.info("  %d control blocks", blocks.count)
-    for k, signal in enumerate(SIGNALS):
+    for k, name in enumerate(SIGNALS):
         channel = canvas.create_component("master:pgb", 110 + 18 * (k % 3), 30 + 10 * (k // 3))
-        unit = "rad/s" if signal == "W" else "kV" if signal[0] == "V" else "kA"
-        channel.parameters(parameters={"Name": signal, "Group": "GF", "Units": unit})
+        unit = "rad/s" if name == "W" else "kV" if name[0] == "V" else "kA"
+        channel.parameters(parameters={"Name": name, "Group": "GF", "Units": unit})
         (pin,) = ports_of(channel, INPUT)
-        blocks.label(pin, signal, (pin.x + 2, pin.y))
+        blocks.label(pin, name, (pin.x + 2, pin.y))
 
 
 def run_case(pscad, case, folder, out_file_cls, projects):
@@ -307,7 +313,7 @@ def run_case(pscad, case, folder, out_file_cls, projects):
                 log.info("  message [%s] %s", getattr(m, "status", ""), getattr(m, "text", m))
             raise RuntimeError(f"no EMTDC output {stem} in {temp}: {safe(prj.output)}")
         with out_file_cls(str(temp / stem)) as out:
-            columns = [0] + [out.column(signal) for signal in SIGNALS]
+            columns = [0] + [out.column(name) for name in SIGNALS]
             samples = [[f"{dt:g}"] + [f"{float(values[k]):.7g}" for k in columns]
                        for values in out if values]  # the first line of the files is blank
         rows += samples
