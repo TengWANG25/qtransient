@@ -2,17 +2,17 @@
 
 The first question for qtransient is how much linear-solver accuracy a transient study needs. The work below is proposed. Priorities may change with benchmark results and contributions.
 
-## Published release · 0.3.0
+## Earlier release · 0.3.0
 
 - Fixed-step, linear RLC simulations with sparse LU, simulated HHL and VQLS.
 - [History replay and a finite-horizon voltage bound](docs/accuracy.md) for one unknown node on a fixed network.
 - [EMT benchmark data](benchmarks/emt_accuracy.csv) and [IEEE 118-bus power flow](examples/ieee118_power_flow.py).
 
-## Release candidate · 1.0.0rc2
+## Release candidate · 1.0
 
-The six development milestones through 0.9 are integrated into `main`. The 1.0 candidate adds a compatibility contract and a repeatable verification workflow. The final column lists open research and review questions.
+The candidates of version 1.0 contain the six development milestones through 0.9, a compatibility contract and a repeatable verification workflow. The final column lists open research and review questions.
 
-| Milestone | In this branch | Still to demonstrate |
+| Milestone | Included | Still to demonstrate |
 | --- | --- | --- |
 | 0.4 | Diagonal scaling, 72 EMT cases, six independent continuous-time checks | Review API and reproduce the [ngspice comparisons](docs/spice.md) on more platforms |
 | 0.5 | Scheduled openings and reclosing, off-grid events, fault clearing and [voltage bounds through switching](docs/switched_accuracy.md) | Arbitrary topologies and validation on measured data |
@@ -22,7 +22,7 @@ The six development milestones through 0.9 are integrated into `main`. The 1.0 c
 | 0.9 | [Device snapshot simulations](docs/hardware.md), [RC ramp error analysis](docs/readout_spice.md) and [26 PYPOWER comparisons](docs/mesh_validation.md) | Repeated physical runs with measured costs, accuracy over time and external replication |
 | 1.0 | [API and migration tests](docs/api_compatibility.md), [replication protocol](docs/replication.md) and [offline rehearsal](docs/hardware.md#rehearse-a-physical-trial-locally) | Review the contract, collect results from external researchers and compare with authorized physical runs |
 
-Since the candidate, `main` also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible. [Three-phase transformers](docs/transformer.md) come from their nameplate in every vector group and match PSCAD's classical model. Their cores do not saturate yet. [Transmission lines](docs/line.md) carry travelling waves and match PSCAD's Bergeron model. Their data do not depend on the frequency yet. [Diode rectifiers](docs/rectifier.md) for one or three phases come in one call and were checked against exact solutions and PSCAD. A [grid-following inverter](docs/grid_following.md) brings its phase-locked loop, current control and filter. Its bridge is averaged. A [battery](docs/battery.md) or another source can feed its DC side, whose voltage then limits the bridge.
+The candidate 1.0.0rc3 also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible. [Three-phase transformers](docs/transformer.md) come from their nameplate in every vector group and match PSCAD's classical model. Their cores do not saturate yet. [Transmission lines](docs/line.md) carry travelling waves and match PSCAD's Bergeron model. Their data do not depend on the frequency yet. [Diode rectifiers](docs/rectifier.md) for one or three phases come in one call and were checked against exact solutions and PSCAD. A [grid-following inverter](docs/grid_following.md) brings its phase-locked loop, current control and filter. Its bridge is averaged. A [battery](docs/battery.md) or another source can feed its DC side, whose voltage then limits the bridge.
 
 ## Next studies
 

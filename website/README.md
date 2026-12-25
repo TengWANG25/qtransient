@@ -9,7 +9,7 @@ python tools/build_docs.py
 
 Open `site-output/index.html` directly, or run `python -m http.server 8000 --bind 127.0.0.1 --directory site-output` and visit [the local preview](http://127.0.0.1:8000/). Use `--out PATH` on the build command to write to another dedicated directory. Starting with an empty output directory avoids serving stale files.
 
-The offline site keeps guides in `files/docs/`, tutorials in `files/notebooks/` and their supporting files at the same relative paths as in the source tree. Extract the whole documentation ZIP before following local links. The builder checks the homepage and the inline file links in the guides and notebook Markdown cells against the current build.
+The builder writes the version of the package into the home page wherever the source has `{{version}}`. The offline site keeps guides in `files/docs/`, tutorials in `files/notebooks/` and their supporting files at the same relative paths as in the source tree. Extract the whole documentation ZIP before following local links. The builder checks the homepage and the inline file links in the guides and notebook Markdown cells against the current build.
 
 The home page opens with the [first simulation](../examples/first_simulation.py). The builder runs it again and draws every fifth sample. The peaks use all samples. The section on closed-loop control shows the saved figure of [its script](../examples/closed_loop_converter.py). A test keeps the code on the page the same as in the README.
 

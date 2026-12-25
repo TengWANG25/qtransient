@@ -9,7 +9,7 @@ The studies run on classical computers. The main EMT and power flow solvers use 
 `HHLSolver` and `VQLSSolver` calculate with NumPy, so they come with the package. Qiskit is needed to build circuits, count gates, sample shots and simulate noise. The `quantum` extra adds it. `QSVTSolver` takes its method from [NWQLib](qsvt.md#install), which needs Python 3.12 and the `nwqlib` extra.
 
 ```bash
-python -m pip install "qtransient[quantum] @ https://github.com/TengWANG25/qtransient/archive/refs/heads/main.zip"
+python -m pip install "qtransient[quantum]"
 ```
 
 The commands below run in a source checkout. From the directory containing `pyproject.toml`, install the package with its test and plotting tools. The `test` extra omits plotting. Both include Qiskit.

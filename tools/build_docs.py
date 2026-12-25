@@ -110,7 +110,7 @@ SOURCE_PATTERNS = (
     "examples/solar_plant_fault.png", "examples/data_center_battery.png", "examples/ieee118_power_flow.png",
     "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/data/*.json", "src/qtransient/linsolve/*.py",
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",
-    "tools/build_docs.py", "website/README.md",
+    "tools/*.py", "website/README.md",
     "benchmarks/feedback/*.csv", "benchmarks/feedback/*.png",
     "benchmarks/krylov/*.csv", "benchmarks/krylov/*.png",
     "benchmarks/one_line_flow/*.csv", "benchmarks/one_line_flow/*.png",
@@ -446,11 +446,13 @@ def build(out):
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
         (out / name).write_bytes((ROOT / "website" / name).read_bytes())
+    home = (out / "index.html").read_text(encoding="utf-8").replace("{{version}}", qt.__version__)
+    (out / "index.html").write_text(home, encoding="utf-8", newline="\n")
     (out / "data.js").write_text(f"const DATA = {data};\n", encoding="utf-8", newline="\n")
     # Keep the source layout so guides and notebooks can follow links such
     # as ../examples/replicate.py even when the site is opened offline.
     archive_name = f"qtransient-{qt.__version__}.zip"
-    pages = {"index.html": (out / "index.html").read_text(encoding="utf-8")}
+    pages = {"index.html": home}
     targets = {*ASSETS, "data.js", f"files/{archive_name}"}
     for name in sources:
         if name.startswith(".") or (name.startswith("website/") and name != "website/README.md"):
