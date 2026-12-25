@@ -649,6 +649,8 @@ class Stepper:
         if self.coupling is not None:
             self.coupling.forget()
         matrix, q = self.settle(short, p, ta)
+        if self.coupling is not None:
+            self.coupling.forget()  # nothing continues through the jump
         if self.new:
             self.changed = ta
             if self.lines is not None:

@@ -42,6 +42,8 @@ NUDGE = 1e-7
 MOST, SMALLEST = 200, 1e-6
 #: Number of corrections after which the search may be going round in a circle.
 PATIENCE = 5
+#: A search begins elsewhere if the equations miss by more than this share. There rounding errors would spoil it.
+FAR = 1e6
 TINY = 1e-300
 
 
@@ -184,7 +186,7 @@ class Coupling:
         self.here.flags.writeable = False
 
     def forget(self):
-        """Begin a new path. The voltages have jumped, so nothing continues through this instant."""
+        """Begin a new path at the last solution. Nothing is extrapolated through a jump."""
         self.path = self.path[-1:]
 
     def predict(self, t):
@@ -222,82 +224,114 @@ class Coupling:
             r[n:] += response.z @ (y[n:] - i0) - v0
             return r
 
+        failed = None
         with np.errstate(all="ignore"):
-            for u in (self.first, last, np.concatenate((last[:n], v0))):
-                y = self.evaluate(t, u)
-                if np.isfinite(y).all():
+            for start in self._starts(missing, t, v0):
+                try:
+                    u, y, errors, points = self._newton(response, missing, t, *start)
+                except np.linalg.LinAlgError:
+                    errors, points = np.full(last.size, np.inf), []
+                if errors.max() <= ROUNDED:
                     break
-            else:
-                name = self.names[int(np.argmin(np.isfinite(y)))]
-                raise ArithmeticError(f"the model {name!r} gives no finite values at t = {t:.12g} s")
-            try:
-                u, y, errors, points = self._newton(response, missing, t, u, y, v0)
-            except np.linalg.LinAlgError:
-                errors, points = np.full(u.size, np.inf), []
-            if not errors.max() <= ROUNDED:
                 name = self.names[int(errors.argmax())]
                 beside = self._beside_a_jump(response, missing, t, points)
-                if beside is None:
-                    raise ArithmeticError(
-                        f"found no solution for the model {name!r} and the network at t = {t:.12g} s. Perhaps its "
-                        "current jumps with the voltage, or it takes more power than the network can deliver")
-                self.rough.append((t, name))
-                u, y = beside
+                if beside is not None:
+                    self.rough.append((t, name))
+                    u, y = beside
+                    break
+                failed, self.derivatives = failed or name, None
+            else:
+                raise ArithmeticError(
+                    f"found no solution for the model {failed!r} and the network at t = {t:.12g} s. Perhaps it takes "
+                    "more power than the network can deliver, or its current is discontinuous. A load whose current "
+                    "falls when the voltage rises needs a capacitor at its terminals")
         self.sizes = self._grown(self.sizes, u)
         path = self.path if t > self.path[-1][0] else []
         self.path = [*path[-2:], (t, u, y[n:])]
         return y[n:], u[:n], y[:n]
 
-    def _newton(self, response, missing, t, u, y, v0):
+    def _starts(self, missing, t, v0):
+        """Points from which to search for a solution, with what their equations miss. The first is mostly enough."""
+        last, far, finite = self.path[-1][1], [], False
+
+        def guesses():
+            yield self.first
+            yield last
+            yield np.concatenate((last[:self.count], v0))
+
+        for u in guesses():
+            y = self.evaluate(t, u)
+            left, sizes = missing(u, y), self._grown(self.sizes, u)
+            share = (np.abs(left) / sizes[1]).max()
+            if share < FAR:
+                finite = True
+                yield u, y, left, sizes
+            elif np.isfinite(y).all():  # an extrapolated voltage can lie where a model is very steep
+                finite = True
+                far.append((share, (u, y, left, sizes)))
+            else:
+                strange = self.names[int(np.argmin(np.isfinite(y)))]
+        if not finite:
+            raise ArithmeticError(f"the model {strange!r} gives no finite values at t = {t:.12g} s")
+        yield from (start for _, start in sorted(far, key=lambda pair: pair[0]))
+
+    def _newton(self, response, missing, t, u, y, left, sizes):
         """Newton's method. The next correction measures the progress of a line search (Deuflhard, 1974).
 
         Return u, y, an estimate of the relative errors of u and the last points (u, y) of a longer search.
         """
         n = self.count
         if self.derivatives is None:
-            size = np.maximum(np.abs(u), np.r_[np.zeros(n), np.full(v0.size, np.abs(v0).max())])
-            self.differentiate(t, u, y, np.where(size > 0, size, 1.0))
-        sizes = self._grown(self.sizes, u)
-        step = self.inverse(response) @ missing(u, y)
+            scale = sizes[1].copy()
+            if scale[-1] <= TINY:  # the first step from rest: take the voltages without the models
+                scale[n:] = np.abs(left[n:]).max()
+            self.differentiate(t, u, y, np.where(scale > TINY, scale, 1.0))
+        step = self.inverse(response) @ left
         errors = np.abs(step) / sizes[1]
-        # Share by which corrections shrink, share of the next one to take, whether the derivatives belong to u.
-        rate, part, current = 1.0, 1.0, False
+        # Shares by which corrections shrink, share of the next one to take, whether the derivatives belong to u.
+        rates, part, current = np.ones(u.size), 1.0, False
+        shrinks = np.zeros(u.size, dtype=bool)  # which equations came closer to a solution
         points, visited = [], []  # all points and those that were an improvement
         for tries in range(MOST):
-            size = errors.max()
-            if size * rate <= ENOUGH:
+            # Derivatives from elsewhere can be far too large. Then a correction is small although much is missing.
+            if (errors * rates).max() <= ENOUGH and (
+                    current or (shrinks | (np.abs(left) <= ENOUGH * sizes[1])).all()):
                 self.probe = t, u, y
-                return u - step, y - self.derivatives @ step, errors * rate, points
+                return u - step, y - self.derivatives @ step, errors * rates, points
             trial = u - part * step
             found = self.evaluate(t, trial)
             if tries > PATIENCE:
                 points = [*points[-9:], (trial, found)]
-            after = self.inverse(response) @ missing(trial, found)
+            remains = missing(trial, found)
+            after = self.inverse(response) @ remains
             grown = self._grown(sizes, trial)
             before, rest = np.abs(step) / grown[1], np.abs(after) / grown[1]
             # States can follow the voltages very steeply. So they count only when the voltages have settled.
             first = n if before[n:].max() > ROUNDED else 0
             if rest[first:].max() < (1 - part / 2) * before[first:].max():
                 rate = rest.max() / before.max() if part == 1 else 1.0
-                renew = (part < 1 or rate > SLOW) and rest.max() * rate > ENOUGH
-                u, y, step, sizes, errors, current = trial, found, after, grown, rest, False
+                # Some voltages and states can settle much later than the one that changes most.
+                rates = np.minimum(np.maximum(rest / np.maximum(before, TINY), rate), 1.0)
+                shrinks = np.abs(remains) <= np.abs(left) / 2
+                u, y, left, step, current = trial, found, remains, after, False
+                sizes = self._grown(self.sizes, u)  # without the points before, which can be far away
+                errors = np.abs(step) / sizes[1]
+                renew = (part < 1 or rate > SLOW) and (errors * rates).max() > ENOUGH
                 part = min(1.0, 2 * part)
                 if tries > PATIENCE:
                     if any((np.abs(u - old) <= 1e-9 * sizes[1]).all() for old in visited):
                         break  # the search goes round in a circle or creeps
                     visited = [*visited[-5:], u]
-            elif size <= ROUNDED:
-                break
             elif current:
-                if part < SMALLEST:
+                if part < SMALLEST or errors.max() <= ROUNDED:
                     break
                 part, renew = part / 2, False
             else:
                 part, renew = 1.0, True
             if renew:
                 self.differentiate(t, u, y, sizes[1])
-                step = self.inverse(response) @ missing(u, y)
-                errors, rate, current = np.abs(step) / sizes[1], 1.0, True
+                step = self.inverse(response) @ left
+                errors, rates, current = np.abs(step) / sizes[1], np.ones(u.size), True
         self.probe = t, u, y
         return u, y, errors, [*points, (u, y)]
 

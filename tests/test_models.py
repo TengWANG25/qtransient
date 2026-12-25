@@ -237,6 +237,73 @@ def test_a_steep_characteristic_holds_at_every_sample(exponent):
     assert run.residual_inf_a.max() < 1e-7
 
 
+class Lag(qt.Model):
+    """Current that follows the voltage with a time constant and saturates. The second state adds up the energy."""
+
+    states = {"amps": 0.0, "joules": 0.0}
+
+    def __init__(self, siemens, tau, limit):
+        self.siemens, self.tau, self.limit = siemens, tau, limit
+
+    def currents(self, t, v, x):
+        return x[0] + 0.01 * self.siemens * v
+
+    def derivatives(self, t, v, x):
+        return [(self.limit * np.tanh(self.siemens * v / self.limit) - x[0]) / self.tau, v * x[0]]
+
+
+def random_network(seed):
+    """Up to six nodes with one to three different models and a fault. Return the network, its models and events."""
+    rng = np.random.default_rng(seed)
+    volts, amps, hertz, count = 10 ** rng.uniform(1, 5), 10 ** rng.uniform(0, 3), rng.choice([0, 50, 60]), rng.integers(2, 7)
+    ohm = volts / amps
+    net = qt.Circuit(f"random {seed}")
+    sine = qt.sine(volts, hertz or 1, rng.uniform(0, 360))
+    net.add_voltage_source("V", "s", "0", sine if hertz else lambda t: volts * (1 - np.exp(-1e3 * t)), 0.02 * ohm)
+    net.add_inductor("Ls", "s", "0n", 0.05 * ohm / 314)
+    for k in range(count):
+        before, share = f"{rng.integers(0, max(k, 1))}n", 10 ** rng.uniform(-2, 0)
+        if k and rng.random() < 0.5:
+            net.add_resistor(f"R{k}", before, f"{k}n", ohm * share)
+        elif k:
+            net.add_inductor(f"L{k}", before, f"{k}n", ohm / 314 * share)
+        if rng.random() < 0.6:
+            net.add_capacitor(f"C{k}", f"{k}n", "0", 10 ** rng.uniform(-3, 0) / ohm / 314)
+        net.add_resistor(f"G{k}", f"{k}n", "0", ohm * 10 ** rng.uniform(0, 3))
+    kinds = []
+    for m in range(rng.integers(1, 4)):
+        kind, node = rng.choice(["arrester", "power", "resistor", "lag"]), f"{rng.integers(0, count)}n"
+        a, b, exponent = rng.uniform(0, 1), 10 ** rng.uniform(-4, -2), rng.choice([3, 9, 25, 51])
+        if kind == "arrester":
+            model = lambda t, v, top=volts * (0.6 + 0.9 * a), e=exponent: amps * np.sign(v) * np.abs(v / top) ** e
+        elif kind == "power":  # with a capacitor, as in a real converter
+            low, watts = volts * (0.3 + 0.4 * a), 15 * b * volts * amps
+            model = lambda t, v, low=low, watts=watts: watts * v / np.maximum(np.abs(v), low) ** 2
+            net.add_capacitor(f"Cin{m}", node, "0", watts / low ** 2 * 5e-3)
+        elif kind == "resistor":
+            model = lambda t, v, g=10 ** (2 * a - 1) / ohm: v * g * (1 + 0.5 * np.sin(500 * t))
+        else:
+            model = Lag((0.05 + 0.45 * a) / ohm, b, amps * (1 - 0.9 * a))
+        net.add_model(f"M{m}", node, model)
+        kinds.append((f"M{m}", node, model))
+    net.add_switch("F", f"{rng.integers(0, count)}n", "0", on_ohm=0.05 * ohm, closed=False)
+    on, off = np.sort(rng.uniform(5e-3, 25e-3, 2))
+    return net, kinds, [qt.SwitchEvent(on, "F", True), qt.SwitchEvent(off, "F", False)], rng.choice([10e-6, 50e-6, 100e-6])
+
+
+@pytest.mark.parametrize("seed", [108, 170, 315, 334, 518, 532, 714, 836, 1070, 1318, 2059, 2114])
+def test_random_networks_satisfy_the_equations_of_their_models(seed):
+    """In these networks a simpler search finds no solution, or takes a wrong one for a solution."""
+    net, models, events, dt = random_network(seed)
+    run = qt.simulate(net, dt, 30e-3, events=events)
+    largest = max(abs(run.i(name)).max() for name in ("V", *(name for name, *_ in models)))
+    for name, node, model in models:
+        states = (run.signals[f"{name}.amps"],) if isinstance(model, Lag) else ()
+        given = model.currents(run.t, run.v(node), states) if states else model(run.t, run.v(node))
+        np.testing.assert_allclose(run.i(name)[1:], given[1:], atol=1e-6 * largest)
+    assert run.residual_inf_a.max() < 1e-6 * largest
+
+
 def test_a_state_can_follow_a_steep_characteristic(study):
     """The energy in the arrester begins below 1e-290 J and ends at 28 kJ."""
     run = study.Line().run(50e-6)

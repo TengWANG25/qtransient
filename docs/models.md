@@ -209,7 +209,7 @@ $$
 
 where $g$ gives the currents and $f$ the derivatives of the states. For the trapezoidal rule with the step $h$ the weight $w$ is $h/2$, and $\tilde x$ is $x + w f$ of the last sample.
 
-Newton's method solves all these equations at once for $v$ and $x$. The Jacobian comes from finite differences, so you do not have to write it. The iteration stops when the error is below 1e-10 of the largest voltages and states so far. A line search (Deuflhard, 1974) helps with strongly nonlinear devices.
+Newton's method solves all these equations at once for $v$ and $x$. The Jacobian comes from finite differences, so you do not have to write it. The iteration starts from values that are extrapolated from the last samples. It stops when the error is below 1e-10 of the largest voltages and states so far. A line search (Deuflhard, 1974) helps with strongly nonlinear devices.
 
 The currents $i_0$ are extrapolated from the last samples. So $i - i_0$ is small, and $Z$ does not amplify the error of a quantum solver.
 
@@ -244,8 +244,9 @@ The [tests](../tests/test_models.py) also compare
 - user-defined resistors, inductors and snubbers with the built-in elements, also next to lines, transformers and rectifiers and through switching,
 - the motor in steady state with its equivalent circuit,
 - a change of a model with an event that does the same,
-- one model for many devices with one model for each, and
-- HHL with sparse LU.
+- one model for many devices with one model for each,
+- random networks, in which every sample has to satisfy the equations of the models, and
+- HHL, QSVT and VQLS with sparse LU.
 
 There is no comparison with PSCAD yet. To repeat the study, run
 
@@ -273,6 +274,7 @@ Every model adds a few Python calls per step. So put many similar devices into o
 
 - **Initial conditions.** Every run starts with all voltages at zero. Choose initial states that fit, such as a motor without flux.
 - **Path to ground.** Every node needs one that does not lead through a user-defined model. Behind an open breaker add a large resistor to ground, as in the motor example.
+- **Constant-power loads.** Their current falls when the voltage rises. So they need a capacitor at their terminals, like the input filter of a real converter. Behind an inductor alone the voltage can jump, and the run may stop with an error.
 - **Fast states.** The time step has to resolve the time constants of the model. The trapezoidal rule does not damp much faster states, so they can cause numerical oscillation.
 - **Samples.** `update` and controls act once per sample. Their changes take effect in the next step.
 - **Studies.** Only `qt.simulate` accepts user-defined models, and without a voltage tolerance (`accuracy`).
