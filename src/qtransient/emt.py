@@ -125,7 +125,8 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
     if not events and any(el.kind == "D" for el in circuit.elements):
         raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
     if not events and circuit._controlled:
-        raise ValueError("a circuit with an inverter or a battery needs qtransient.simulate with its default solver")
+        raise ValueError("a circuit with an inverter, a battery or a user-defined model needs qtransient.simulate, "
+                         "without accuracy")
     if not lines and circuit._lines:
         raise ValueError("a circuit with transmission lines needs qtransient.simulate, without accuracy")
     nodes = circuit.nodes
@@ -351,6 +352,8 @@ def simulate(
     solver : str or LinearSolver
         ``"lu"`` (sparse LU, the classical reference), ``"hhl"``, ``"qsvt"``,
         ``"vqls"``, or a configured solver instance such as ``HHLSolver(clock_qubits=8)``.
+        Every solver but ``"lu"`` prepares the nodal matrix once, so no switch,
+        resistor or diode can change during its run.
     accuracy : VoltageTolerance, optional
         Derive an absolute nodal residual budget for one voltage using the
         fixed network's impulse response. Apply corrections only where
@@ -377,8 +380,8 @@ def simulate(
         therefore runs two extra solves.
     control : callable or sequence of callables, optional
         Called after every sample with a :class:`qtransient.control.Now`. It
-        reads voltages and currents and changes switches, resistors and
-        sources from then on.
+        reads voltages and currents and changes switches, resistors, sources
+        and attributes of models from then on.
     events : iterable of SwitchEvent and ResistanceEvent, optional
         Changes at times before ``t_end`` that are known before the run. They
         need not be on the grid.
@@ -388,7 +391,9 @@ def simulate(
     After t = 0 every step uses the trapezoidal companion models above. With
     ``control``, ``events`` or a diode in the circuit, a step in which
     something changes is split at that instant, see :mod:`qtransient._events`.
-    Such a run needs the default solver and has no ``accuracy`` bound. Neither
+    The equations of models of your own (:class:`qtransient.Model`) are solved
+    together with those of the network at every step, see
+    :mod:`qtransient._coupling`. All these runs have no ``accuracy`` bound. Neither
     has a circuit with transmission lines, whose travel times have to be at
     least ``dt``.
     """
@@ -396,13 +401,17 @@ def simulate(
     if start not in ("rest", "pscad"):
         raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
     events = tuple(events or ())
-    if control is not None or events or circuit._controlled or any(el.kind == "D" for el in circuit.elements):
-        if not (isinstance(solver, str) and solver.lower() == "lu") or accuracy is not None:
-            raise ValueError("controls, events, diodes, inverters and batteries need the default solver, "
-                             "without accuracy")
+    turning = bool(events) or any(el.kind == "D" for el in circuit.elements)  # whether the nodal matrix changes
+    if turning or control is not None or circuit._controlled:
+        given = None if isinstance(solver, str) and solver.lower() == "lu" else get_solver(solver)
+        if turning and given is not None:
+            raise ValueError("events and diodes need the default solver")
+        if accuracy is not None:
+            raise ValueError("accuracy needs the fixed linear network of a run without controls, events, diodes, "
+                             "inverters, batteries and user-defined models")
         from ._events import run_events
 
-        return run_events(circuit, dt, t_end, control, events, start)
+        return run_events(circuit, dt, t_end, control, events, start, given)
     if start == "pscad" and accuracy is not None:
         raise ValueError("the voltage accuracy bound assumes start='rest'")
     dt, n_steps = _time_grid(dt, t_end)

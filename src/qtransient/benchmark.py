@@ -16,7 +16,7 @@ from .accuracy import VoltageTolerance, _output_index
 from .circuit import Circuit
 from .comparison import _shared_sources
 from .emt import _compile, _time_grid, simulate
-from .linsolve import DiagonalScaling, DilationSolver, LinearSolver, SchurSolver, get_solver
+from .linsolve import DiagonalScaling, DilationSolver, LinearSolver, LUSolver, SchurSolver, get_solver
 
 
 @dataclass
@@ -78,7 +78,7 @@ def benchmark(
         if accuracy.node != node:
             raise ValueError("the voltage target must refer to the benchmark node")
     dt, steps = _time_grid(dt, t_end)
-    net = _compile(circuit, dt, lines=accuracy is None)
+    net = _compile(circuit, dt, events=accuracy is None, lines=accuracy is None)
     _output_index(net, node)
     matrix = net.g_uu
     # Bound diagnostic memory even for large classical sparse cases.
@@ -89,7 +89,7 @@ def benchmark(
         for el in sampled.elements:
             if el.waveform is not None:
                 el.waveform(t)
-    ref = simulate(sampled, dt, t_end)
+    ref = simulate(sampled, dt, t_end, LUSolver())  # an object, so that every run takes the same steps
     if current is not None:
         ref.i(current)  # fail before running expensive candidates
     rows = []

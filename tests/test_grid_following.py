@@ -304,18 +304,18 @@ def test_rejects_wrong_set_points():
             qt.simulate(net, 1e-5, 1e-4, control=call)
 
 
-def test_other_solvers_refuse_it():
+def test_other_solvers_and_studies():
+    """Every linear solver can run it, because the nodal matrix stays the same. Bounds for linear circuits cannot."""
     def build(angle=0.0):
         return grid(henry=1e-4).add_grid_following_inverter("PV", ABC, **DATA)
 
-    needs = "needs qtransient.simulate with its default solver"
-    with pytest.raises(ValueError, match="need the default solver"):
-        qt.simulate(build(), 1e-5, 1e-4, solver=qt.LUSolver())
-    with pytest.raises(ValueError, match="need the default solver"):
+    exact, run = (qt.simulate(build(), 1e-5, 1e-3, solver=solver) for solver in ("lu", qt.LUSolver()))
+    assert run.max_error(exact) < 1e-8
+    report = qt.benchmark(build(), 1e-5, 1e-3, "a", {"other": qt.LUSolver()})
+    assert report.rows[1]["max_error_v"] == 0
+    with pytest.raises(ValueError, match="accuracy needs the fixed linear network"):
         qt.simulate(build(), 1e-5, 1e-4, accuracy=qt.VoltageTolerance("a", 0.1))
-    with pytest.raises(ValueError, match=needs):
+    with pytest.raises(ValueError, match="needs qtransient.simulate, without accuracy"):
         qt.voltage_gain(build(), 1e-5, 1e-4, "a")
-    with pytest.raises(ValueError, match=needs):
-        qt.benchmark(build(), 1e-5, 1e-4, "a", {"other": qt.LUSolver()})
     with pytest.raises(ValueError, match="linear circuit"):
         qt.closing_angle_peaks(build, [0.0, 45.0], 1e-5, 1e-4, method="superposition")

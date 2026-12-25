@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Sequence, Union
 
-from . import battery, grid_following, line, rectifier, transformer
+from . import battery, grid_following, line, models, rectifier, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -77,7 +77,7 @@ class Circuit:
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
         self._models: dict[str, Assembly] = {}  # transformers, rectifiers, inverters and batteries
-        self._controlled: dict = {}  # data of the models that act after every sample: inverters and batteries
+        self._controlled: dict = {}  # data of what acts at every sample: inverters, batteries and models of users
         self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
@@ -358,6 +358,35 @@ class Circuit:
                  l_h_per_km=l_h_per_km, c_f_per_km=c_f_per_km)
         return self
 
+    def add_model(self, name: str, nodes: Union[str, Sequence[str]], model, *,
+                  reference: Union[str, Sequence[str]] = "0") -> "Circuit":
+        """Model of your own, see :class:`qtransient.Model`.
+
+        Parameters
+        ----------
+        nodes : str or sequence of str
+            Node of its terminal, or one node for each terminal.
+        model : Model or callable
+            An object of a class of yours, or a function ``f(t, v)`` that returns the
+            current for the voltage ``v`` at the time ``t``.
+        reference : str or sequence of str
+            Node against which the voltages are measured and through which the currents
+            leave, for all terminals or one for each. Ground by default.
+
+        :func:`qtransient.simulate` solves the equations of the model together with those
+        of the network at every step, also with another linear solver than sparse LU.
+        Every node needs a path to ground or to a voltage source that does not lead
+        through a model.
+
+        Results give the current from the node into the model as ``name``, or for several
+        terminals as ``name.a``, ``name.b`` and ``name.c`` with the names of
+        ``Model.terminals``. Without names three terminals are a, b and c, and other numbers
+        of them count from 1. ``run.signals`` has the states and outputs of the model
+        as ``name.state``. A control changes an attribute with ``now.set("name.attribute", value)``.
+        """
+        models.add(self, name, nodes, model, reference)
+        return self
+
     def add_capacitor(self, name: str, n1: str, n2: str, capacitance: float) -> "Circuit":
         """Capacitor in farads between ``n1`` and ``n2``."""
         val = _check_positive(name, "capacitance", capacitance)
@@ -408,7 +437,15 @@ class Circuit:
             for node in (el.n1, el.n2):
                 if not is_ground(node):
                     seen.setdefault(node, None)
+        for data in self._own():
+            for node in data.nodes + data.back:
+                if not is_ground(node):
+                    seen.setdefault(node, None)
         return list(seen)
+
+    def _own(self) -> list:
+        """The models of users."""
+        return [data for data in self._controlled.values() if isinstance(data, models.Placed)]
 
     def element(self, name: str) -> Element:
         for el in self.elements:
@@ -430,7 +467,7 @@ class Circuit:
     def summary(self) -> str:
         parts = set().union(*(model.parts for model in self._models.values()))
         shown = [el for el in self.elements if el.name not in parts and el.kind != "W"]
-        count = len(shown) + len(self._models) + len(self._lines)
+        count = len(shown) + len(self._models) + len(self._lines) + len(self._own())
         lines = [f"Circuit {self.name!r}: {count} elements, {len(self.nodes)} nodes"]
         units = {"R": "ohm", "L": "H", "C": "F"}
         for el in shown:
@@ -449,6 +486,7 @@ class Circuit:
             lines.append(f"  {model.label}")
         for model in self._lines.values():
             lines.append(f"  W {model.label}")
+        lines += [f"  {data.summary()}" for data in self._own()]
         for (first, second), m in self._mutual.items():
             if first not in parts or second not in parts:
                 lines.append(f"  M {first} <-> {second}  {m:g} H")

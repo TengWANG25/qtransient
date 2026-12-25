@@ -18,6 +18,7 @@ from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
+from .models import Model
 from .linsolve import (
     DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
@@ -39,6 +40,7 @@ __version__ = "1.0.0rc3"
 __all__ = [
     "Circuit",
     "Element",
+    "Model",
     "simulate",
     "SimulationResult",
     "SwitchEvent",
