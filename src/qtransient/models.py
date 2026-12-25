@@ -53,6 +53,7 @@ class Model:
     """
 
     #: Names of the states with their values at the start, for example ``{"speed": 0.0}``.
+    #: The results leave out a state whose name begins with an underscore.
     states: dict = {}
     #: Names of the terminals for the results, for example ``("a", "b", "c")``.
     terminals: tuple = ()
@@ -122,7 +123,8 @@ class Running:
         self.data, self.coupling = data, coupling
         _, self.model, self.place, _, self.at = next(part for part in coupling.parts if part[0] is data)
         self.names = tuple(self.outputs(0.0, *self.own(coupling.here)))
-        self.SIGNALS = (*data.model.states, *self.names)
+        self.shown = [k for k, state in enumerate(data.model.states) if not state.startswith("_")]
+        self.SIGNALS = (*(state for state in data.model.states if not state.startswith("_")), *self.names)
         if len(set(self.SIGNALS)) < len(self.SIGNALS):
             raise ValueError(f"{data.name}: a state and an output have the same name")
         self.samples = np.full((steps + 1, len(self.SIGNALS)), np.nan)
@@ -148,7 +150,7 @@ class Running:
         given = self.outputs(now.t, v, x)
         if given.keys() != set(self.names):
             raise ValueError(f"{self.data.name}: outputs() must return the same names at every sample")
-        self.samples[now.step] = [*x, *(np.asarray(given[name]).item() for name in self.names)]
+        self.samples[now.step] = [*x[self.shown], *(np.asarray(given[name]).item() for name in self.names)]
         if self.data.updates:
             self.model.update(now.t, v, x)
 

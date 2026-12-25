@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional, Sequence, Union
+from typing import Callable, Optional, Sequence, Union
 
-from . import battery, grid_following, line, models, rectifier, transformer
+from . import battery, grid_following, line, models, motor, rectifier, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -76,8 +76,8 @@ class Circuit:
         self._names: set[str] = set()
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
-        self._models: dict[str, Assembly] = {}  # transformers, rectifiers, inverters and batteries
-        self._controlled: dict = {}  # data of what acts at every sample: inverters, batteries, own models
+        self._models: dict[str, Assembly] = {}  # transformers, rectifiers, inverters, ...
+        self._controlled: dict = {}  # data of what acts at every sample: inverters, batteries, models
         self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
@@ -331,6 +331,64 @@ class Circuit:
                     r_ohm=r_ohm, rc=rc, rise_s=rise_s)
         return self
 
+    def add_induction_motor(self, name: str, nodes: Sequence[str], *, rated_va: float, rated_v: float,
+                            frequency_hz: float, poles: int, stator_r_pu: float, stator_x_pu: float,
+                            magnetizing_x_pu: float, rotor_r_pu: float, rotor_x_pu: float,
+                            second_cage_pu: Optional[tuple[float, float]] = None, inertia_s: float,
+                            load_pu: Union[float, Callable[[float, float], float]] = 0.0,
+                            running: Union[bool, float] = False, hold_s: float = 0.1) -> "Circuit":
+        """Three-phase squirrel-cage induction motor with one or two cages and a linear core.
+
+        Parameters
+        ----------
+        nodes : three node names
+            Phases a, b and c. The neutral is not connected.
+        rated_va, rated_v, frequency_hz, poles : float
+            Base power, voltage between phases (RMS), frequency and number of poles.
+        stator_r_pu, stator_x_pu : float
+            Resistance and leakage reactance of the stator.
+        magnetizing_x_pu : float
+            Magnetizing reactance.
+        rotor_r_pu, rotor_x_pu : float
+            Resistance and leakage reactance of the rotor, referred to the stator.
+        second_cage_pu : two floats, optional
+            Resistance and reactance of a second cage, for a motor with two cages or
+            deep bars. It is in parallel with ``rotor_r_pu``, and ``rotor_x_pu`` is
+            in series with both.
+        inertia_s : float
+            Inertia constant H of motor and load: the kinetic energy at synchronous
+            speed over ``rated_va``.
+        load_pu : float or callable
+            Torque of the load. A positive number resists the rotation, a negative one
+            drives the motor as a generator. For a pump or a fan give a function
+            ``f(t, speed)`` of the time in seconds and the speed in per unit, such as
+            ``lambda t, speed: 0.9 * speed ** 2``. A control can set another number
+            with ``now.set("name.load_pu", value)``.
+        running : bool or float
+            By default the motor stands still at the start. If ``running`` is True, it
+            turns with the speed at which it carries its load at rated voltage. A number
+            gives another speed in per unit.
+        hold_s : float
+            Time for which a running motor keeps this speed, while the voltages build up
+            from zero. With ``running=True`` the rotor flux of a large motor also settles
+            faster than in reality during this time, with a time constant of 10 ms. So the
+            motor is close to its steady state when it becomes free.
+
+        Per-unit values refer to ``rated_va`` and ``rated_v``. 1 per unit of torque is
+        ``rated_va`` over the synchronous speed of the shaft in rad/s.
+
+        Results give the currents into the motor as ``name.a``, ``name.b`` and
+        ``name.c``. ``run.signals`` has the speed ``name.rpm``, the torque of the motor
+        ``name.torque`` and of its load ``name.load`` in newton metres, and the active
+        and reactive power that it draws, ``name.p`` and ``name.q``. A motor works with
+        every linear solver.
+        """
+        motor.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz, poles=poles,
+                  stator_r_pu=stator_r_pu, stator_x_pu=stator_x_pu, magnetizing_x_pu=magnetizing_x_pu,
+                  rotor_r_pu=rotor_r_pu, rotor_x_pu=rotor_x_pu, second_cage_pu=second_cage_pu, inertia_s=inertia_s,
+                  load_pu=load_pu, running=running, hold_s=hold_s)
+        return self
+
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,
                  length_km: float, r_ohm_per_km: Union[float, Sequence[float]] = 0.0,
                  l_h_per_km: Union[float, Sequence[float]],
@@ -444,7 +502,7 @@ class Circuit:
         return list(seen)
 
     def _own(self) -> list:
-        """The user-defined models."""
+        """The motors and user-defined models."""
         return [data for data in self._controlled.values() if isinstance(data, models.Placed)]
 
     def element(self, name: str) -> Element:
@@ -467,7 +525,8 @@ class Circuit:
     def summary(self) -> str:
         parts = set().union(*(model.parts for model in self._models.values()))
         shown = [el for el in self.elements if el.name not in parts and el.kind != "W"]
-        count = len(shown) + len(self._models) + len(self._lines) + len(self._own())
+        own = [data for data in self._own() if data.name not in self._models]
+        count = len(shown) + len(self._models) + len(self._lines) + len(own)
         lines = [f"Circuit {self.name!r}: {count} elements, {len(self.nodes)} nodes"]
         units = {"R": "ohm", "L": "H", "C": "F"}
         for el in shown:
@@ -486,7 +545,7 @@ class Circuit:
             lines.append(f"  {model.label}")
         for model in self._lines.values():
             lines.append(f"  W {model.label}")
-        lines += [f"  {data.summary()}" for data in self._own()]
+        lines += [f"  {data.summary()}" for data in own]
         for (first, second), m in self._mutual.items():
             if first not in parts or second not in parts:
                 lines.append(f"  M {first} <-> {second}  {m:g} H")

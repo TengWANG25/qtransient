@@ -125,8 +125,8 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
     if not events and any(el.kind == "D" for el in circuit.elements):
         raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
     if not events and circuit._controlled:
-        raise ValueError("a circuit with an inverter, a battery or a user-defined model needs qtransient.simulate, "
-                         "without accuracy")
+        raise ValueError("a circuit with an inverter, a battery, a motor or a user-defined model needs "
+                         "qtransient.simulate, without accuracy")
     if not lines and circuit._lines:
         raise ValueError("a circuit with transmission lines needs qtransient.simulate, without accuracy")
     nodes = circuit.nodes
@@ -175,7 +175,8 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
     known = np.array(sorted(fixed), dtype=int)
     unknown = np.array([i for i in range(n) if i not in fixed], dtype=int)
     if unknown.size == 0:
-        raise ValueError("every node is fixed by a voltage source; there is nothing to solve")
+        raise ValueError("every node is fixed by a voltage source, so there is nothing to solve. "
+                         "Give the sources a series resistance r_series")
     # keep the source order for the known vector
     ideal_v.sort(key=lambda item: item[1])
 
@@ -391,8 +392,8 @@ def simulate(
     After t = 0 every step uses the trapezoidal companion models above. With
     ``control``, ``events`` or a diode in the circuit, a step in which
     something changes is split at that instant, see :mod:`qtransient._events`.
-    The equations of user-defined models (:class:`qtransient.Model`) are solved
-    together with those of the network at every step, see
+    The equations of motors and user-defined models (:class:`qtransient.Model`)
+    are solved together with those of the network at every step, see
     :mod:`qtransient._coupling`. All these runs have no ``accuracy`` bound. Neither
     has a circuit with transmission lines, whose travel times have to be at
     least ``dt``.
@@ -408,7 +409,7 @@ def simulate(
             raise ValueError("events and diodes need the default solver")
         if accuracy is not None:
             raise ValueError("accuracy needs the fixed linear network of a run without controls, events, diodes, "
-                             "inverters, batteries and user-defined models")
+                             "inverters, batteries, motors and user-defined models")
         from ._events import run_events
 
         return run_events(circuit, dt, t_end, control, events, start, given)
