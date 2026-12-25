@@ -67,6 +67,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Diode rectifiers for one or three phases | `add_rectifier` | [Example](#add-a-rectifier), [guide](docs/rectifier.md) |
 | Grid-following inverters of solar plants, with their controls | `add_grid_following_inverter` | [Example](#add-a-grid-following-inverter), [guide](docs/grid_following.md) |
 | Battery storage with its state of charge, on the DC side of such an inverter | `add_battery` | [Example](docs/battery.md#a-first-battery-storage), [guide](docs/battery.md) |
+| User-defined models, for example of a motor, a surge arrester or a constant-power load | `add_model` | [Example](#add-a-user-defined-model), [guide](docs/models.md) |
 | Transmission lines with travelling waves | `add_line` | [Example](#add-a-transmission-line), [guide](docs/line.md) |
 | Three-phase transformers from their nameplate | `add_transformer` | [Example](#add-a-transformer), [guide](docs/transformer.md) |
 | Three-phase PWM inverter with a delta or wye load | `three_phase_inverter` | [Example](#run-a-three-phase-inverter), [guide](docs/inverter.md), [tutorial 6](notebooks/06_inverter.ipynb) |
@@ -79,7 +80,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 ## What it cannot do yet
 
 - **More ready-made converters.** A grid-following inverter with an averaged bridge and a PI controller are included. There is no grid-forming inverter or thyristor bridge, so you write their controls yourself.
-- **Machines and nonlinear devices.** There are no generators, motors or surge arresters. The core of a transformer does not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
+- **Built-in machines and nonlinear devices.** There are no built-in generators, motors or surge arresters. Write them as [user-defined models](docs/models.md). The core of a transformer does not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
 - **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
 - **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow.
 - **Reactive limits.** AC power flow does not enforce the reactive power limits of generators.
@@ -92,7 +93,7 @@ The [roadmap](ROADMAP.md) lists planned work.
 | --- | --- |
 | PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)). In 24 runs with diode rectifiers both programs approach the exact solution as the step shrinks. At 20 µs their line currents are at most 0.38 A apart, with peaks of up to 1.54 kA ([study](docs/rectifier.md#against-pscad)). With a grid-following inverter PSCAD approaches the exact solution too, but its control blocks act one step late. During a sag its current is up to 29 A off at 20 µs, with a peak of 1.90 kA. On a weak grid the delay hides an instability at every step from 50 down to 5 µs ([study](docs/grid_following.md#against-pscad)). With an almost empty battery behind the inverter PSCAD's current is up to 34 A off at 20 µs, with a peak of 1.39 kA ([study](docs/battery.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and a rectifier during a voltage sag within 0.13 A of 2.40 kA ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and a rectifier during a voltage sag within 0.13 A of 2.40 kA ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), and an induction motor written as a user-defined model within 0.020 A of 559 A ([study](docs/models.md#checks)) |
 | PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
@@ -246,6 +247,37 @@ hz 60.0 Hz
 
 The [guide](docs/grid_following.md) runs a solar plant through a grid fault, lets a control move the set-points and shows how a fast loop goes unstable on a weak grid. The inverter can also take its power from a battery. The [battery guide](docs/battery.md) uses one to smooth the load of a data center.
 
+## Add a user-defined model
+
+Write the equations of a device in Python. The simulation solves them together with the network at every step. Here servers are a constant-power load, so their current rises when the voltage falls.
+
+```python
+import qtransient as qt
+
+def servers(t, v):
+    """20 kW at any voltage above 200 V. Below it a resistor."""
+    return 20e3 * v / max(v, 200) ** 2
+
+net = qt.Circuit("380 V DC feeder")
+net.add_voltage_source("V", "in", "0", 380, r_series=0.05)
+net.add_inductor("L", "in", "bus", 50e-6)
+net.add_capacitor("C", "bus", "0", 5e-3)
+net.add_model("servers", "bus", servers)
+
+run = qt.simulate(net, dt=10e-6, t_end=50e-3)
+print(round(run.v("bus")[-1], 2), "V,", round(run.i("servers")[-1], 2), "A")
+```
+
+```text
+377.35 V, 53.0 A
+```
+
+A device with state variables, such as the speed of a motor, is a Python class. The [motor example](examples/motor_start.py) starts an induction motor on a 480 V bus. It then rides through a fault.
+
+![Bus voltage, current, speed and torque of the motor](examples/motor_start.png)
+
+The [guide](docs/models.md) explains the interface and has more examples, such as a surge arrester. User-defined models also run with the [quantum solvers](docs/models.md#with-a-quantum-solver).
+
 ## Close a control loop
 
 A switch and a diode convert 48 V to 12 V. Every 10 µs a digital controller reads the output voltage and the inductor current and sets the next pulse. A second load connects at 2 ms.
@@ -345,12 +377,13 @@ Start with [line energization](notebooks/01_line.ipynb), [fault clearing](notebo
 - **Fixed circuits.** Dommel's trapezoidal companion models ([1969](https://doi.org/10.1109/TPAS.1969.292459)) replace inductors and capacitors by conductances and history currents. Each step solves `G_uu v_u = i_u − G_uk v_k` for the unknown node voltages. The matrix stays constant, so [SuperLU in SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.splu.html) factors it once.
 - **First sample.** By default sources act from the first step on, so a step at time zero enters as a ramp over the first interval. With `start="pscad"` the first sample is formed [as PSCAD/EMTDC does](docs/pscad.md#how-pscad-forms-the-first-sample).
 - **Changes during a run.** Events, controls and diodes cut a step at the instant of each change. Two short backward Euler steps and a two-stage Runge-Kutta step carry the run on. This avoids numerical oscillation and keeps second order ([guide](docs/control.md#how-a-change-is-computed)). The older `simulate_switched` uses backward Euler throughout and also accepts the quantum solvers ([guide](docs/switching.md)).
+- **User-defined models.** Their equations stay out of the nodal matrix. The compensation method ([Dommel, 1971](https://doi.org/10.1109/TPAS.1971.292905)) and Newton's method solve them together with the network ([guide](docs/models.md#how-the-equations-are-solved)).
 - **Sources.** An ideal voltage source needs a grounded terminal. With `r_series` a source can sit between any two nodes.
 - **Power flow.** AC power flow uses Newton's method or the fast decoupled method ([Stott and Alsac, 1974](https://doi.org/10.1109/TPAS.1974.293985)) in its XB form (van Amerongen, 1989). Each island in service needs a reference bus or a PV bus with an online generator.
 
 ## Quantum solver research
 
-The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum solvers: HHL, VQLS and the [QSVT solver of NWQLib](docs/qsvt.md). A voltage tolerance limits the error they add. This part of the project is research. Every quantum run is simulated on a classical computer, and none of the studies shows a speedup. In our count one line flow takes a quantum computer [at least 378 times as long](docs/one_line_flow.md) as sparse LU.
+The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum solvers: HHL, VQLS and the [QSVT solver of NWQLib](docs/qsvt.md). They work for circuits without switching or diodes, also with inverters, batteries, controls and user-defined models. In a fixed linear circuit a voltage tolerance limits the error they add. This part of the project is research. Every quantum run is simulated on a classical computer, and none of the studies shows a speedup. In our count one line flow takes a quantum computer [at least 378 times as long](docs/one_line_flow.md) as sparse LU.
 
 Do you have a quantum solver of your own? `qt.score` runs it on [14 linear systems](docs/linear_systems.md) from EMT and power flow runs. It says whether your solver is accurate enough for the simulation and whether it could save work for a classical solver.
 

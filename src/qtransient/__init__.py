@@ -22,6 +22,7 @@ from .linsolve import (
     DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
 )
+from .models import Model
 from .result import SimulationResult
 from .sources import constant, sine, step
 from .switching import ResistanceEvent, SwitchEvent
@@ -39,6 +40,7 @@ __version__ = "1.0.0rc3"
 __all__ = [
     "Circuit",
     "Element",
+    "Model",
     "simulate",
     "SimulationResult",
     "SwitchEvent",

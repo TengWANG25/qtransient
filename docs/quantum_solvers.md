@@ -365,7 +365,7 @@ The [front page](../README.md#how-it-works) describes the EMT and power flow met
 
 The tests cover signed-clock circuits, Schur reduction, nonsymmetric Newton steps, synthetic nodal balances and analytical RC, RL and RLC responses, phasors, convergence order, KCL, gain bounds, history replay, circuit equivalence, VQLS gradients, noisy estimator failure cases, DC angle invariance and PYPOWER reference solutions on IEEE 14 and 118. The original EMT benchmark used Python 3.11, NumPy 2.4.6, SciPy 1.17.1, Qiskit 2.6.3 and PYPOWER 5.1.21. Small numerical differences across environments are expected.
 
-Quantum solvers run on linear circuits, also with scheduled switching. [Controls and diodes](control.md) need the default solver. The front page lists [what it cannot do yet](../README.md#what-it-cannot-do-yet). The backward Euler simulator has its own [energy-based voltage bound](switched_accuracy.md). Quantum backends reject unsupported matrices.
+In `qt.simulate` the quantum solvers accept circuits whose nodal matrix stays the same, also with [inverters](grid_following.md), [batteries](battery.md), controls that set sources and [user-defined models](models.md#with-a-quantum-solver). `simulate_switched` also takes them through scheduled switching. [Diodes and controls that switch](control.md) need the default solver. The front page lists [what it cannot do yet](../README.md#what-it-cannot-do-yet). The backward Euler simulator has its own [energy-based voltage bound](switched_accuracy.md). Quantum backends reject unsupported matrices.
 
 ## Related work and next steps
 

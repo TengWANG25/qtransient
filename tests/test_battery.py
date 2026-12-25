@@ -263,10 +263,10 @@ def test_wrong_dc_sides():
         qt.simulate(net, 50e-6, 1e-3)
 
 
-def test_batteries_need_the_default_solver():
+def test_batteries_run_with_every_solver():
     net = qt.Circuit("x").add_battery("B", "p", "0", open_circuit_v=12.0, capacity_ah=50, r_ohm=0.01)
     net.add_resistor("R", "p", "0", 1.0)
-    with pytest.raises(ValueError, match="inverters and batteries need the default solver"):
-        qt.simulate(net, 1e-5, 1e-4, solver="cg")
+    exact, run = (qt.simulate(net, 1e-5, 1e-3, solver=solver) for solver in ("lu", "hhl"))
+    assert run.max_error(exact) < 1e-9  # one unknown voltage
     with pytest.raises(ValueError, match="is a signal of 'B' already"):
         qt.simulate(net, 1e-5, 1e-4, control=lambda now: now.record("B.soc", 1.0))

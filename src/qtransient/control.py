@@ -86,7 +86,7 @@ class Now:
         raise KeyError(f"no switch or diode named {name!r}")
 
     def signal(self, name: str) -> float:
-        """Present value of a signal of an inverter or a battery, such as ``"PV.hz"``.
+        """Present value of a signal of an inverter, a battery or a model, such as ``"PV.hz"``.
 
         The name of a value that :meth:`record` saved gives the last one.
         """
@@ -142,14 +142,21 @@ class Now:
         self._m.hold(name, float(value), self.t)
 
     def set(self, name: str, value: float) -> None:
-        """Change a set-point of an inverter, such as ``"PV.p"``. It keeps the value until it is set again."""
-        value = float(value)
-        if name not in self._m.orders:
-            known = ", ".join(self._m.orders) or "none"
-            raise KeyError(f"no set-point named {name!r}. Set-points of this circuit: {known}")
+        """Change a set-point of an inverter, such as ``"PV.p"``, or an attribute of a user-defined model.
+
+        It keeps the value until it is set again, or until the end of the run.
+        """
+        value, (owner, _, attribute) = float(value), name.rpartition(".")
+        own = {key: model for key, model in self._models.items() if hasattr(model, "settings")}
+        if name not in self._m.orders and not (owner in own and attribute in own[owner].settings()):
+            known = [*self._m.orders, *(f"{key}.{each}" for key, model in own.items() for each in model.settings())]
+            raise KeyError(f"no set-point named {name!r}. Set-points of this circuit: {', '.join(known) or 'none'}")
         if not math.isfinite(value):
             raise ValueError(f"{name}: a set-point needs a finite value")
-        self._m.orders[name] = constant(value)
+        if name in self._m.orders:
+            self._m.orders[name] = constant(value)
+        else:
+            own[owner].set(attribute, value)
 
     def record(self, name: str, value: float) -> None:
         """Save a value. ``run.signals[name]`` keeps it until the next one."""

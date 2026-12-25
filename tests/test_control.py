@@ -451,8 +451,8 @@ def test_mistakes_in_a_call():
         with pytest.raises(ValueError, match="before t_end"):
             qt.simulate(net, 1e-5, 1e-4, events=[qt.SwitchEvent(late, "R1", False)])
     with pytest.raises(ValueError, match="default solver"):
-        qt.simulate(net, 1e-5, 1e-4, qt.HHLSolver(4), control=nothing)
-    with pytest.raises(ValueError, match="default solver"):
+        qt.simulate(net, 1e-5, 1e-4, qt.HHLSolver(4), events=[qt.SwitchEvent(5e-5, "R1", False)])
+    with pytest.raises(ValueError, match="accuracy needs the fixed linear network"):
         qt.simulate(net, 1e-5, 1e-4, control=nothing, accuracy=qt.VoltageTolerance("n2", 1e-3))
 
 

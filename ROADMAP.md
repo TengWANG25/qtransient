@@ -24,6 +24,8 @@ The candidates of version 1.0 contain the six development milestones through 0.9
 
 The candidate 1.0.0rc3 also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible. [Three-phase transformers](docs/transformer.md) come from their nameplate in every vector group and match PSCAD's classical model. Their cores do not saturate yet. [Transmission lines](docs/line.md) carry travelling waves and match PSCAD's Bergeron model. Their data do not depend on the frequency yet. [Diode rectifiers](docs/rectifier.md) for one or three phases come in one call and were checked against exact solutions and PSCAD. A [grid-following inverter](docs/grid_following.md) brings its phase-locked loop, current control and filter. Its bridge is averaged. A [battery](docs/battery.md) or another source can feed its DC side, whose voltage then limits the bridge.
 
+The next version adds [user-defined models](docs/models.md). Their equations are solved together with the network, also with the simulated quantum solvers. An induction motor is the first example.
+
 ## Next studies
 
 | Research question | Proposed experiment | Evidence to report |
@@ -39,6 +41,8 @@ The candidate 1.0.0rc3 also simulates [events, controls and diodes](docs/control
 ## Longer-term directions
 
 **Converters and line models.** Add a grid-forming inverter, so that a battery can supply an island, and a thyristor bridge. Let the cores of transformers saturate and the data of a line depend on the frequency. Compare each with PSCAD.
+
+**Machines and arresters.** Compare the [induction motor](docs/models.md#an-induction-motor) with PSCAD's and make it a built-in element. Add a surge arrester with a measured characteristic and a synchronous generator.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 
