@@ -55,8 +55,8 @@ A control takes one argument. We call it `now`, because it stands for the circui
 | `now.cancel(name)` | Forget the changes of a switch or resistor that are still ahead |
 | `now.resistance(name, ohms, at=None)` | Change a resistor |
 | `now.source(name, value)` | Set a voltage or current source |
-| `now.set(name, value)` | Change a set-point of an [inverter](grid_following.md), such as `"PV.p"` |
-| `now.signal(name)` | Signal of an inverter or a [battery](battery.md) at this sample, such as `"PV.v"` or `"B.soc"`, or the last recorded value |
+| `now.set(name, value)` | Change a set-point of an [inverter](grid_following.md), such as `"PV.p"`, or an attribute of a [user-defined model](models.md), such as `"servers.watts"` |
+| `now.signal(name)` | Signal of an inverter, a [battery](battery.md) or a user-defined model at this sample, such as `"PV.v"`, `"B.soc"` or `"M1.speed"`, or the last recorded value |
 | `now.record(name, value)` | Keep a value in `run.signals[name]` |
 
 `control` also takes a list of functions, which are called in that order. `add_switch` makes a switch with an on-state resistance. Any resistor can be switched as well.
@@ -65,7 +65,7 @@ A control takes one argument. We call it `now`, because it stands for the circui
 
 **Order at a sample.** Changes set for this time come first, then the controls. The controls read the voltages and currents from just before the change, and the results store the same values. The next sample is the first to show the effect. At t = 0 every reading is zero.
 
-**Sources.** A source that a control sets moves in a straight line and reaches the value at the next sample. It therefore follows the control one time step late.
+**Sources.** A source that a control sets moves in a straight line and reaches the value at the next sample. It therefore follows the control one time step late. A [user-defined model](models.md) has no such delay.
 
 **Results.** `run.events` lists every change of a switch, resistor or diode with its exact time. `run.signals` holds the recorded values. Each one stays until the next.
 
@@ -200,7 +200,7 @@ These are medians of seven runs on one thread, in a virtual machine on a desktop
 
 ## Limits
 
-- **Solver.** Events, controls and diodes need the default sparse LU solver. [`simulate_switched`](switching.md) accepts the simulated quantum solvers and a voltage tolerance, but no controls.
+- **Solver.** Events, diodes and controls that change a switch or a resistor need the default sparse LU solver. A control that only sets sources and set-points runs with every solver, also with a simulated [quantum solver](quantum_solvers.md). None of these runs takes a voltage tolerance. [`simulate_switched`](switching.md) accepts the quantum solvers and a voltage tolerance for events, but no controls.
 - **Samples.** A control sees the samples only. It misses an overcurrent that comes and goes between two of them. A diode that would conduct for less than a step can be missed as well.
 - **Current chopping.** `now.switch` opens a switch even if it carries current. If this current flows through an inductor and has no other path, it is forced to zero at once. The voltage spike in the samples then depends on the time step. Give the current a path, such as a diode, or use `now.trip`.
 - **Jumps of a source.** A step in a waveform, such as `qt.step`, is not treated as a change. It enters as a ramp over one time step, and so do all sources at t = 0. Connect the source with a switch instead, which can also close at t = 0.

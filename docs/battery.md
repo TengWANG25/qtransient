@@ -235,4 +235,4 @@ The [script that drew the cases](../examples/pscad/run_battery_benchmark.py) run
 - **Fixed resistances.** They do not change with the state of charge or the temperature.
 - **One battery for all cells.** There is no balancing, no ageing, no self-discharge and no battery management.
 - **No protection.** Neither the battery nor the inverter trips. Connect them through switches and let a control open them.
-- **Default solver.** Circuits with a battery need the default solver, without a voltage tolerance.
+- **No voltage tolerance.** Circuits with a battery run with every linear solver, also with a simulated [quantum solver](quantum_solvers.md), but without `accuracy`.

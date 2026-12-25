@@ -276,4 +276,4 @@ The [script that built the cases](../examples/pscad/run_grid_following_benchmark
 - **No protection.** The inverter never trips. Connect it through switches and let a [control](control.md) open them.
 - **It needs a grid.** The inverter follows a voltage and does not form one, so it cannot supply an island.
 - **Start at rest.** Let the power rise after the voltage. The runs above wait for 100 ms.
-- **Default solver.** Circuits with an inverter need the default solver, without a voltage tolerance.
+- **No voltage tolerance.** Circuits with an inverter run with every linear solver, also with a simulated [quantum solver](quantum_solvers.md), but without `accuracy`.

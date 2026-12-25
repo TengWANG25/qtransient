@@ -73,8 +73,9 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](rectifier.md)), `add_grid_following_inverter`
 ([guide](grid_following.md)), `add_battery` ([guide](battery.md)),
 `QSVTSolver` ([guide](qsvt.md)), and `linear_systems`, `LinearSystem` and
-`score` ([guide](linear_systems.md)). Pin an exact version for experiments that
-depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
+`score` ([guide](linear_systems.md)). `Model` and `add_model`
+([guide](models.md)) came later and are experimental as well. Pin an exact
+version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
 solver configuration, inputs and seeds alongside the results.
