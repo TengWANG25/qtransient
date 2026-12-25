@@ -15,7 +15,7 @@ Users install qtransient from [PyPI](https://pypi.org/project/qtransient/). GitH
    | Workflow name | `publish.yml` |
    | Environment name | `pypi` |
 
-3. **Approval on GitHub (recommended).** In the repository open **Settings → Environments** and create `pypi`. Add yourself as a required reviewer and allow only tags that match `v*`. Every upload then waits for your approval. A single maintainer has to leave **Prevent self-review** off. Without this step GitHub [creates the environment without any protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) at the first upload.
+3. **Approval on GitHub (recommended).** In the repository open **Settings → Environments** and create `pypi`. Add yourself as a required reviewer, so that every upload waits for your approval. A single maintainer has to leave **Prevent self-review** off. Allow only tags that match `v*`. A rule for a single tag, such as `v0.3.0`, refuses every other version. Without this step GitHub [creates the environment without any protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) at the first upload.
 4. **DOI (optional).** [Enable the repository in Zenodo](https://help.zenodo.org/docs/vcs/enable-repository/) before you publish a GitHub release. Zenodo then archives every release and gives it a DOI. It reads the authors and the title from [CITATION.cff](../CITATION.cff).
 
 ## Each release
