@@ -25,6 +25,7 @@ from .linsolve import (
 from .result import SimulationResult
 from .sources import constant, sine, step
 from .switching import ResistanceEvent, SwitchEvent
+from .systems import LinearSystem, Score, linear_systems, score
 from . import control, qae, resources, statistical
 from .qae import qae_cost, qae_error_bound, qae_estimates, qae_probabilities, qae_run
 from .statistical import closing_angle_peaks, exceedance_probability, peak_voltage, two_percent_value
@@ -46,6 +47,10 @@ __all__ = [
     "VoltageGain",
     "BenchmarkReport",
     "benchmark",
+    "LinearSystem",
+    "linear_systems",
+    "Score",
+    "score",
     "VoltageReport",
     "VoltageTolerance",
     "voltage_gain",

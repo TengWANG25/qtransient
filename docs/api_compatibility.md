@@ -71,8 +71,9 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](control.md)), `add_transformer` ([guide](transformer.md)),
 `add_line` ([guide](line.md)), `add_rectifier`
 ([guide](rectifier.md)), `add_grid_following_inverter`
-([guide](grid_following.md)), `add_battery` ([guide](battery.md)) and
-`QSVTSolver` ([guide](qsvt.md)). Pin an exact version for experiments that
+([guide](grid_following.md)), `add_battery` ([guide](battery.md)),
+`QSVTSolver` ([guide](qsvt.md)), and `linear_systems`, `LinearSystem` and
+`score` ([guide](linear_systems.md)). Pin an exact version for experiments that
 depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,

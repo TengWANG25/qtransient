@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import csv
 import warnings
-from math import ceil
 from pathlib import Path
 
 import numpy as np
@@ -31,21 +30,9 @@ FIELDS = ("case", "scaled", "kappa", "solver", "setting", "met", "largest_error"
           "uses_per_run", "cx_per_run", "solves", "expected_runs", "uses_in_all")
 
 
-def uses(solver, info) -> int:
-    """How often one circuit uses the gate that holds the matrix. For HHL this is a lower bound.
-
-    Phase estimation and its inverse evolve under the matrix for ``2 (2^m - 1) t0`` in
-    units of 1 / norm. Half of it is enough for a circuit that switches between forwards
-    and backwards. An evolution for the time t takes about t uses or more.
-    """
-    if "matrix_uses" in info:
-        return info["matrix_uses"]
-    return ceil((2 ** solver.clock_qubits - 1) * solver.evolution_time)
-
-
 def cost(parts) -> dict:
     """Add up the matrices of one case. ``parts`` holds a solver and its statistics for each of them."""
-    each = [(uses(solver, info), info["expected_postselection_attempts"]) for solver, info in parts]
+    each = [(info["matrix_uses"], info["expected_postselection_attempts"]) for _, info in parts]
     return dict(kappa=max(solver.info()["kappa"] for solver, _ in parts),
                 qubits=max(info["total_qubits"] for _, info in parts), uses_per_run=max(n for n, _ in each),
                 solves=sum(info["quantum_calls"] for _, info in parts), expected_runs=round(sum(r for _, r in each)),

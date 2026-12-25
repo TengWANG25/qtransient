@@ -87,6 +87,30 @@ def test_polynomial_is_the_shortest_within_the_tolerance(kappa, tolerance):
     assert 0.99 < np.abs(solver.inverse_profile(np.linspace(-1, 1, 20001))).max() < 1
 
 
+def test_polynomial_that_leaves_out_the_smallest_eigenvalues():
+    Q, _ = np.linalg.qr(np.random.default_rng(3).normal(size=(4, 4)))
+    lam = np.array([1.0, 0.3, -0.1, 0.01])
+    A = 7 * (Q * lam) @ Q.T
+    A = (A + A.T) / 2
+    full, short = qt.QSVTSolver(0.1), qt.QSVTSolver(0.1, kappa=20)
+    for solver in (full, short):
+        solver.prepare(A)
+    assert full.info()["matrix_uses"] > 4 * short.info()["matrix_uses"]
+    assert full.total_qubits == short.total_qubits == 5
+    inverse = lam * short.inverse_profile(lam) * short.encoding.scale / short.inverse_gain  # 1 is the exact inverse
+    assert np.abs(inverse[:3] - 1).max() <= 0.1 and 0 < inverse[3] < 0.1
+    assert np.abs(short.inverse_profile(np.linspace(-1, 1, 20001))).max() < 1  # so a circuit for it exists
+    b = Q @ [1.0, 2.0, -1.0, 0.5]
+    refined = qt.QSVTSolver(0.1, kappa=20, refine_iters=200, refine_tol=1e-10)
+    refined.prepare(A)
+    np.testing.assert_allclose(refined.solve(b), np.linalg.solve(A, b), rtol=1e-6)
+    same = qt.QSVTSolver(0.1, kappa=100)  # covers all of them
+    same.prepare(A)
+    np.testing.assert_allclose(same.inverse_profile(lam), full.inverse_profile(lam), rtol=1e-6)
+    with pytest.raises(ValueError, match="kappa must be None"):
+        short.build_circuit(b)
+
+
 def test_voltage_tolerance_and_resources(study):
     line = study["build_circuit"]
     exact = qt.simulate(line(), 10e-6, 2e-3)
@@ -123,7 +147,8 @@ def test_solution_read_from_a_finite_number_of_copies():
 
 
 def test_wrong_settings_and_failed_setup(monkeypatch):
-    for bad in (dict(tolerance=0.0), dict(tolerance=1.0), dict(tolerance=float("nan")), dict(mode="noisy")):
+    for bad in (dict(tolerance=0.0), dict(tolerance=1.0), dict(tolerance=float("nan")), dict(mode="noisy"),
+                dict(kappa=0.5), dict(kappa=float("inf")), dict(kappa=float("nan")), dict(kappa=5, mode="circuit")):
         with pytest.raises(ValueError):
             qt.QSVTSolver(**bad)
     solver = qt.get_solver("qsvt", tolerance=0.1)
