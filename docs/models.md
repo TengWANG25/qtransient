@@ -1,6 +1,6 @@
 # User-defined models
 
-`add_model` connects a device whose equations you write in Python, such as a motor, a surge arrester or a load. The simulation solves these equations together with the network at every step, also with the simulated [quantum solvers](quantum_solvers.md). The interface is experimental and can still change.
+`add_model` connects a device whose equations you write in Python, such as a motor, a surge arrester or a load. The simulation solves these equations together with the network at every step, also with the simulated [quantum solvers](quantum_solvers.md). User-defined models need version 1.0.0rc4 or later. The interface is experimental and can still change.
 
 ## A model without states
 

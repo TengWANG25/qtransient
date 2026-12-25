@@ -14,7 +14,7 @@ keywords:
   - quantum simulation
   - numerical analysis
   - power flow
-version: 1.0.0rc3
+version: 1.0.0rc4
 license: MIT
 repository-code: "https://github.com/TengWANG25/qtransient"
 authors:

@@ -1,4 +1,4 @@
-# Unreleased
+# 1.0.0rc4 · Release candidate
 
 - Add user-defined models. `Circuit.add_model` takes a function `f(t, v)` or an object of a subclass of the new `Model`, which gives the currents of the device and the derivatives of its states. The simulation solves these equations together with the network at every step, so a nonlinear device acts without a delay and the result stays second order. At a 20 µs step the current of an induction motor, 559 A at its peak, is within 0.020 A of the exact solution. A model can change after a sample, for example to trip, and a control changes its attributes with `now.set`. An [example](examples/motor_start.py) starts a motor and takes it through a fault. See the [guide](docs/models.md).
 - Run controls, inverters, batteries and user-defined models with every linear solver, also with the simulated quantum solvers. They leave the nodal matrix as it is, so the solver prepares it once. Until now these runs needed the default solver. Diodes and changes of switches and resistors still do.
