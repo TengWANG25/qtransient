@@ -1,20 +1,20 @@
 case,reference,quantity,unit,dt_s,max_error,peak,solves
 motor,differential equations,current of the motor,A,5e-05,0.117685,559.142,6036
 motor,differential equations,voltage at the motor,V,5e-05,5.55893,340.331,6036
-motor,differential equations,torque,N m,5e-05,0.101152,1067.75,6036
-motor,differential equations,speed,rad/s,5e-05,0.00665526,69.9029,6036
+motor,differential equations,torque,N m,5e-05,0.101149,1067.75,6036
+motor,differential equations,speed,rad/s,5e-05,0.00665492,69.9029,6036
 motor,differential equations,current of the motor,A,2e-05,0.0197551,559.142,15032
 motor,differential equations,voltage at the motor,V,2e-05,0.945232,340.331,15032
 motor,differential equations,torque,N m,2e-05,0.0162502,1067.75,15032
 motor,differential equations,speed,rad/s,2e-05,0.00106559,69.9029,15032
-motor,differential equations,current of the motor,A,1e-05,0.00493213,559.142,30032
+motor,differential equations,current of the motor,A,1e-05,0.00493214,559.142,30032
 motor,differential equations,voltage at the motor,V,1e-05,0.236186,340.331,30032
 motor,differential equations,torque,N m,1e-05,0.0040641,1067.75,30032
 motor,differential equations,speed,rad/s,1e-05,0.000266389,69.9029,30032
-motor,differential equations,current of the motor,A,5e-06,0.00131458,559.142,60032
+motor,differential equations,current of the motor,A,5e-06,0.00131459,559.142,60032
 motor,differential equations,voltage at the motor,V,5e-06,0.0631876,340.331,60032
 motor,differential equations,torque,N m,5e-06,0.0010162,1067.75,60032
-motor,differential equations,speed,rad/s,5e-06,6.65959e-05,69.9029,60032
+motor,differential equations,speed,rad/s,5e-06,6.65967e-05,69.9029,60032
 servers,differential equations,voltage of the bus,V,5e-05,0.357752,484.886,820
 servers,differential equations,current of the servers,A,5e-05,0.142781,141.493,820
 servers,differential equations,voltage of the bus,V,2e-05,0.0582257,484.886,2020
@@ -33,16 +33,16 @@ servers,differential equations,current of the servers,A,5e-06,0.00158505,141.493
 "servers, one step late",differential equations,current of the servers,A,5e-06,1.14624,141.493,8008
 arrester,differential equations,voltage at the open end,V,5e-05,15725,320863,409
 arrester,differential equations,current of the arrester,A,5e-05,9.97001,271.72,409
-arrester,differential equations,energy in the arrester,J,5e-05,421.538,27620.2,409
+arrester,differential equations,energy in the arrester,J,5e-05,421.539,27620.2,409
 arrester,differential equations,voltage at the open end,V,2e-05,2648.02,320863,1009
 arrester,differential equations,current of the arrester,A,2e-05,2.17068,271.72,1009
-arrester,differential equations,energy in the arrester,J,2e-05,68.2472,27620.2,1009
-arrester,differential equations,voltage at the open end,V,1e-05,654.479,320863,2009
+arrester,differential equations,energy in the arrester,J,2e-05,68.2471,27620.2,1009
+arrester,differential equations,voltage at the open end,V,1e-05,654.472,320863,2009
 arrester,differential equations,current of the arrester,A,1e-05,0.526536,271.72,2009
-arrester,differential equations,energy in the arrester,J,1e-05,17.0966,27620.2,2009
+arrester,differential equations,energy in the arrester,J,1e-05,17.0964,27620.2,2009
 arrester,differential equations,voltage at the open end,V,5e-06,163.061,320863,4009
 arrester,differential equations,current of the arrester,A,5e-06,0.130637,271.72,4009
-arrester,differential equations,energy in the arrester,J,5e-06,4.28,27620.2,4009
+arrester,differential equations,energy in the arrester,J,5e-06,4.28002,27620.2,4009
 "motor, HHL with 0 corrections",sparse LU,current of the motor,A,5e-05,0.701074,559.13,1003
 "motor, HHL with 0 corrections",sparse LU,voltage at the motor,V,5e-05,0.461157,327.41,1003
 "motor, HHL with 0 corrections",sparse LU,torque,N m,5e-05,1.13338,1067.76,1003
@@ -51,7 +51,7 @@ arrester,differential equations,energy in the arrester,J,5e-06,4.28,27620.2,4009
 "motor, HHL with 1 correction",sparse LU,voltage at the motor,V,5e-05,2.33022e-05,327.41,2006
 "motor, HHL with 1 correction",sparse LU,torque,N m,5e-05,0.000150695,1067.76,2006
 "motor, HHL with 1 correction",sparse LU,speed,rad/s,5e-05,1.59413e-06,11.706,2006
-"motor, HHL with 2 corrections",sparse LU,current of the motor,A,5e-05,4.71316e-08,559.13,3009
-"motor, HHL with 2 corrections",sparse LU,voltage at the motor,V,5e-05,3.13729e-08,327.41,3009
-"motor, HHL with 2 corrections",sparse LU,torque,N m,5e-05,7.57187e-08,1067.76,3009
-"motor, HHL with 2 corrections",sparse LU,speed,rad/s,5e-05,6.67445e-10,11.706,3009
+"motor, HHL with 2 corrections",sparse LU,current of the motor,A,5e-05,4.71296e-08,559.13,3009
+"motor, HHL with 2 corrections",sparse LU,voltage at the motor,V,5e-05,3.13734e-08,327.41,3009
+"motor, HHL with 2 corrections",sparse LU,torque,N m,5e-05,7.57177e-08,1067.76,3009
+"motor, HHL with 2 corrections",sparse LU,speed,rad/s,5e-05,6.66843e-10,11.706,3009

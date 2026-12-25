@@ -260,11 +260,11 @@ python examples/validate_models.py --out benchmark-run
 | Run | Time per step |
 | --- | ---: |
 | DC feeder with a resistor | 14 µs |
-| The same feeder with the servers | 75 µs |
-| One motor | 0.16 ms |
-| 20 motors | 1.2 ms |
-| 100 server racks, one model for each | 0.58 ms |
-| 100 server racks in one model | 0.14 ms |
+| The same feeder with the servers | 82 µs |
+| One motor | 0.21 ms |
+| 20 motors | 1.5 ms |
+| 100 server racks, one model for each | 0.64 ms |
+| 100 server racks in one model | 0.18 ms |
 
 These are medians of seven runs on one thread of a cloud machine with an Intel Xeon processor at 2.1 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. The first row has a control that does nothing, so that it uses the same time loop.
 
