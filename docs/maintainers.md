@@ -20,12 +20,12 @@ Users install qtransient from [PyPI](https://pypi.org/project/qtransient/). GitH
 
 ## Each release
 
-The commands use version 1.0.0rc3 as the example.
+The commands use version 1.0.0rc4 as the example.
 
 1. **Prepare a pull request.** Set the version in `pyproject.toml`, `src/qtransient/__init__.py` and `CITATION.cff`, and make it the first heading of the [changelog](../CHANGELOG.md). This command says which of them differs:
 
    ```bash
-   python tools/check_release.py --tag v1.0.0rc3
+   python tools/check_release.py --tag v1.0.0rc4
    ```
 
 2. **Rehearse the upload.** Run the workflow on the branch with `publish` off. It builds the wheel and the source archive, installs each of them alone, runs the test suite on the wheel and uploads nothing.
@@ -39,20 +39,20 @@ The commands use version 1.0.0rc3 as the example.
    ```bash
    git switch main
    git pull
-   git tag -a v1.0.0rc3 -m "qtransient 1.0.0rc3"
-   git push origin v1.0.0rc3
+   git tag -a v1.0.0rc4 -m "qtransient 1.0.0rc4"
+   git push origin v1.0.0rc4
    ```
 
 4. **Upload.** Run the workflow on the tag with `publish` on. It repeats every check and stops if the tag does not match the version. If the environment has a reviewer, approve the job `publish` after the job `build` has passed.
 
    ```bash
-   gh workflow run publish.yml -R TengWANG25/qtransient --ref v1.0.0rc3 -f publish=true
+   gh workflow run publish.yml -R TengWANG25/qtransient --ref v1.0.0rc4 -f publish=true
    ```
 
 5. **Check the result.** The summary of the run lists the SHA-256 hashes of both files. Compare them with the hashes on PyPI. Then install the version in a new environment, away from the source code.
 
    ```bash
-   python -m pip install --no-cache-dir qtransient==1.0.0rc3
+   python -m pip install --no-cache-dir qtransient==1.0.0rc4
    python -c "import qtransient as qt; print(qt.__version__)"
    ```
 
