@@ -1,12 +1,8 @@
-"""An induction motor, written as a user-defined model, starts and rides through a fault.
+"""An induction motor starts and rides through a fault.
 
 Run python examples/motor_start.py from the checkout. The simulation needs only NumPy
 and SciPy. If Matplotlib is installed, the waveforms are also saved as motor_start.png.
 Use --out DIR to save them elsewhere.
-
-qtransient has no built-in motor. The class InductionMotor below is all that it takes:
-one function for the currents and one for the derivatives of the states. The simulation
-solves them together with the network.
 
 The motor drives a pump on a 480 V bus behind a 225 kVA transformer. It starts at 50 ms
 by closing its breaker. At 1 s a fault on the 13.8 kV side pulls the voltage down for
@@ -35,57 +31,18 @@ START_AT, FAULT_AT, CLEAR_AT = 50e-3, 1.0, 1.1  # s
 DT, END = 50e-6, 1.6  # s
 W = 2 * pi * 60
 PHASES = "abc"
-TURN = np.exp(2j * pi / 3 * np.arange(3))  # directions of the phases a, b and c
 
-#: 50 hp, 460 V, 1705 rpm at rated load. The rotor values refer to the stator.
-MOTOR = dict(poles=4, r_s=0.087, r_r=0.228, l_s=(0.302 + 13.08) / W, l_r=(0.302 + 13.08) / W, l_m=13.08 / W,
-             inertia=1.662)
-BASE_NM, RATED_SPEED = 198.0, 1705 * pi / 30  # N m, rad/s
-
-
-class InductionMotor(qt.Model):
-    """Squirrel-cage motor with a linear core, in stationary coordinates.
-
-    With the flux linkages and currents of both windings as space vectors
-
-        d(flux_s)/dt = v - r_s i_s
-        d(flux_r)/dt = j p w flux_r - r_r i_r
-        J dw/dt = 3/2 p Im(conj(flux_s) i_s) - load(w)
-
-    where p is the number of pole pairs and w the speed of the shaft in rad/s.
-    """
-
-    terminals = "a", "b", "c"
-
-    def __init__(self, *, poles, r_s, r_r, l_s, l_r, l_m, inertia, load):
-        self.pairs, self.inertia, self.load = poles / 2, inertia, load
-        self.ohm = np.array([r_s, r_r])
-        self.per_henry = np.linalg.inv([[l_s, l_m], [l_m, l_r]])
-        self.states = dict(stator_alpha=0.0, rotor_alpha=0.0, stator_beta=0.0, rotor_beta=0.0, speed=0.0)
-
-    def windings(self, x):
-        """Flux linkages, currents and torque from the states."""
-        flux = x[:2] + 1j * x[2:4]
-        amps = self.per_henry @ flux
-        return flux, amps, 1.5 * self.pairs * (flux[0].conjugate() * amps[0]).imag
-
-    def currents(self, t, v, x):
-        _, amps, _ = self.windings(x)
-        return (amps[0] / TURN).real
-
-    def derivatives(self, t, v, x):
-        flux, amps, torque = self.windings(x)
-        volts = np.array([2 / 3 * (v @ TURN), 1j * self.pairs * x[4] * flux[1]])
-        slope = volts - self.ohm * amps
-        return [*slope.real, *slope.imag, (torque - self.load(x[4])) / self.inertia]
-
-    def outputs(self, t, v, x):
-        return {"torque": self.windings(x)[2], "rpm": x[4] * 30 / pi}
+#: 50 hp, 460 V, 1705 rpm at rated load. The source gives ohms at 60 Hz, with the rotor referred to the stator.
+VA, VOLTS, SYNCHRONOUS = 37.3e3, 460.0, 1800.0  # VA, V, rpm
+OHM = VOLTS ** 2 / VA  # 1 per unit
+MOTOR = dict(rated_va=VA, rated_v=VOLTS, frequency_hz=60, poles=4, stator_r_pu=0.087 / OHM, stator_x_pu=0.302 / OHM,
+             magnetizing_x_pu=13.08 / OHM, rotor_r_pu=0.228 / OHM, rotor_x_pu=0.302 / OHM,
+             inertia_s=1.662 * (SYNCHRONOUS * pi / 30) ** 2 / 2 / VA)  # from 1.662 kg m2
 
 
-def pump(speed):
-    """Torque of a pump. It grows with the square of the speed and has 198 N m at 1705 rpm."""
-    return BASE_NM * (speed / RATED_SPEED) ** 2
+def pump(t, speed):
+    """Torque of a pump in per unit. It grows with the square of the speed and has 198 N m at 1705 rpm."""
+    return 198.0 * (SYNCHRONOUS * pi / 30) / VA * (speed * SYNCHRONOUS / 1705) ** 2
 
 
 def build_circuit() -> qt.Circuit:
@@ -100,12 +57,10 @@ def build_circuit() -> qt.Circuit:
         net.add_switch(f"fault {phase}", f"high {phase}", "0", on_ohm=2.0, closed=False)
         net.add_resistor(f"load {phase}", f"bus {phase}", "0", LOW ** 2 / OTHER_LOAD)
         net.add_switch(f"breaker {phase}", f"bus {phase}", f"motor {phase}", closed=False)
-        net.add_resistor(f"leak {phase}", f"motor {phase}", "0", 1e6)  # a path to ground while the breaker is open
     net.add_transformer("T1", [f"high {p}" for p in PHASES], [f"bus {p}" for p in PHASES], "Dyn1",
                         rated_va=TRANSFORMER, hv_v=HIGH, lv_v=LOW, frequency_hz=60, reactance_pu=0.045,
                         resistance_pu=0.01)
-    net.add_model("M1", [f"motor {p}" for p in PHASES], InductionMotor(**MOTOR, load=pump))
-    return net
+    return net.add_induction_motor("M1", [f"motor {p}" for p in PHASES], **MOTOR, load_pu=pump)
 
 
 def clear(now):

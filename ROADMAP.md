@@ -24,7 +24,7 @@ The candidates of version 1.0 contain the six development milestones through 0.9
 
 The candidate 1.0.0rc4 also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible. [Three-phase transformers](docs/transformer.md) come from their nameplate in every vector group and match PSCAD's classical model. Their cores do not saturate yet. [Transmission lines](docs/line.md) carry travelling waves and match PSCAD's Bergeron model. Their data do not depend on the frequency yet. [Diode rectifiers](docs/rectifier.md) for one or three phases come in one call and were checked against exact solutions and PSCAD. A [grid-following inverter](docs/grid_following.md) brings its phase-locked loop, current control and filter. Its bridge is averaged. A [battery](docs/battery.md) or another source can feed its DC side, whose voltage then limits the bridge.
 
-New in 1.0.0rc4 are [user-defined models](docs/models.md). Their equations are solved together with the network, also with the simulated quantum solvers. An induction motor is the first example.
+New in 1.0.0rc4 are [user-defined models](docs/models.md). Their equations are solved together with the network, also with the simulated quantum solvers. The next version adds an [induction motor](docs/induction_motor.md) with one or two cages, which was checked against exact solutions and PSCAD.
 
 ## Next studies
 
@@ -42,7 +42,7 @@ New in 1.0.0rc4 are [user-defined models](docs/models.md). Their equations are s
 
 **Converters and line models.** Add a grid-forming inverter, so that a battery can supply an island, and a thyristor bridge. Let the cores of transformers saturate and the data of a line depend on the frequency. Compare each with PSCAD.
 
-**Machines and arresters.** Compare the [induction motor](docs/models.md#an-induction-motor) with PSCAD's and make it a built-in element. Add a surge arrester with a measured characteristic and a synchronous generator.
+**Machines and arresters.** Add a synchronous generator, the single-phase motor of an air conditioner and a surge arrester with a measured characteristic. Let the core and the leakage paths of the [induction motor](docs/induction_motor.md) saturate.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 

@@ -1,4 +1,4 @@
-"""Solve user-defined models together with the network.
+"""Solve motors and user-defined models together with the network.
 
 As long as the currents of the models are given, the network is linear. Let v0 be the
 voltages at their terminals while they draw the currents i0. Other currents i give
@@ -58,7 +58,7 @@ class Response:
 
 
 class Coupling:
-    """All user-defined models of a circuit during one run.
+    """All motors and user-defined models of a circuit during one run.
 
     A vector u holds the states of all models and then the voltages at all
     terminals. The vector y holds the slopes of the states and the currents into the
@@ -102,6 +102,7 @@ class Coupling:
         self.sizes = np.zeros(size), np.full(size, TINY)  # largest values so far, and what counts as large
         self.kept = [(data.model, dict(vars(data.model))) for data in models]
         self.updated = any(data.updates for data in models)
+        self.told = False  # whether a model said that it changed after the present sample
         self.rough = []  # time, model and error where a jump in its equations prevented an exact solution
         self.start()
 
@@ -160,6 +161,11 @@ class Coupling:
                 change = np.where(np.abs(other) < np.abs(change), other, change)
             self.derivatives[rows, columns[which]] = np.where(np.isfinite(change), change, 0.0)
         self.reach = self.dt / 2 * np.abs(self.derivatives[:self.count])
+
+    def renewed(self, controlled):
+        """Whether a model changed since the last solution. With ``controlled`` a control could have done it."""
+        told, self.told = self.told, False
+        return told or (controlled or self.updated) and self.changed()
 
     def changed(self):
         """Whether the models give new values at the last solution, because something changed them since."""
