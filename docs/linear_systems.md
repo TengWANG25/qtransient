@@ -2,7 +2,7 @@
 
 Every time step of an EMT run and every iteration of a power flow solves a linear system A x = b. Here are 14 of these systems, with 2 to 299 unknowns. Each comes with the accuracy that the simulation needs. `qt.score` runs any solver on them, quantum or classical.
 
-**No quantum solver here comes close to a classical one yet.** For the DC power flow of the IEEE 14-bus network, GMRES uses the matrix 11 times. The best quantum solver needs 2,000 uses, or 5 million with the measurements of the solution ([first results](#first-results)). Can you do better?
+**No quantum solver here comes close to a classical one yet.** For the DC power flow of the IEEE 14-bus network, the classical solver GMRES needs 11 products with the matrix. To save half of them, the best quantum solver uses the matrix 720 times, or 21 million times with the measurements of the solution ([first results](#first-results)). Can you do better?
 
 ## Score your solver
 
@@ -17,32 +17,34 @@ print(qt.score(my_solver))
 ```
 
 ```text
-system      unknowns  solved  calls  imbalance      limit
-emt-rlc            2     yes      1  2.6e-05 A  6.3e-05 A
-emt-line           4     yes      7  1.8e-06 A  4.7e-06 A
-emt-9bus          12     yes     29   0.0055 A   0.0077 A
-dc-14bus          13     yes     35   0.086 MW     0.1 MW
-ac-14bus          22     yes     33   0.097 MW     0.1 MW
-emt-230kv         22     yes    283  9.2e-05 A  9.9e-05 A
-dc-30bus          29     yes     68   0.099 MW     0.1 MW
-ac-30bus          53     yes     91   0.099 MW     0.1 MW
-dc-57bus          56     yes     83     0.1 MW     0.1 MW
-emt-39bus         71      no   1000     0.93 A  0.00076 A
-dc-118bus        117     yes    132   0.096 MW     0.1 MW
-ac-118bus        181     yes      3   0.082 MW     0.1 MW
-emt-118bus       188      no   1000    0.041 A   0.0012 A
-dc-300bus        299      no   1000     2.4 MW     0.1 MW
-11 of 14 systems solved
+system      unknowns  solved  calls  GMRES  imbalance      limit
+emt-rlc            2     yes      1      1  2.6e-05 A  6.3e-05 A
+emt-line           4     yes      3      3  4.5e-10 A  4.7e-06 A
+emt-9bus          12     yes     12     11  1.3e-13 A   0.0077 A
+dc-14bus          13     yes     11     11    0.08 MW     0.1 MW
+ac-14bus          22     yes     15     14   0.095 MW     0.1 MW
+emt-230kv         22     yes     12     11  8.3e-06 A  9.9e-05 A
+dc-30bus          29     yes     19     19   0.074 MW     0.1 MW
+ac-30bus          53     yes     20     19   0.079 MW     0.1 MW
+dc-57bus          56     yes     33     33   0.081 MW     0.1 MW
+emt-39bus         71     yes     55     55  0.00031 A  0.00076 A
+dc-118bus        117     yes     52     52   0.069 MW     0.1 MW
+ac-118bus        181     yes      3      3   0.068 MW     0.1 MW
+emt-118bus       188     yes     78     78   0.0011 A   0.0012 A
+dc-300bus        299     yes    123    123   0.097 MW     0.1 MW
+14 of 14 systems solved, 0 with fewer calls than GMRES needs products
 ```
+
+This division is no quantum solver. The score turns it into GMRES with diagonal scaling, so it shows what a classical computer does alone.
 
 Your function gets a matrix and a vector and returns x. It can also return what this cost, as in the [next example](#a-solver-from-another-library).
 
 | Question | Answer |
 | --- | --- |
 | When is a system solved? | When no entry of \|b − A x\| is above the limit. This is the imbalance of current or power at a node. |
-| What if my solver is not accurate? | It is called again for the part of b that is left, up to 1000 times. |
-| How many calls are fine? | Fewer than GMRES needs products with A, which is [1 to 125](#first-results). Each call also takes one product on the classical computer, to find out what is left. |
-| Does the length of x matter? | No. A quantum state has length 1, so each step takes the length that leaves the smallest residual. The sign and a global phase do not matter either. |
+| What if my solver is not accurate? | It is called again for the part of b that is left. The score combines all answers so that the smallest residual is left, as [flexible GMRES](https://doi.org/10.1137/0914028) does. |
+| When can my solver help? | Only if it needs fewer calls than GMRES needs products with A. Each call also takes one product on the classical computer, to find out what is left. |
+| Does the length of x matter? | No. A quantum state has length 1. The sign and a global phase do not matter either. |
 | Which costs should I report? | `qubits`, `runs` and `uses`. `runs` counts all runs of a circuit, also those that fail. `uses` counts how often these runs use the gate that holds the matrix. |
 | How are costs added? | `qubits` and `depth` count with their largest value. Everything else is added up over the calls. |
 | May I change the matrix first? | Yes, for example scale it. Say what you compute on a classical computer. |
@@ -69,12 +71,12 @@ print(qt.score(nwqlib_solver, qt.linear_systems(max_unknowns=13)))
 ```
 
 ```text
-system    unknowns  solved  calls  imbalance      limit  qubits  runs    uses
-emt-rlc          2     yes      1  1.2e-08 A  6.3e-05 A       4   391  23,092
-emt-line         4     yes      4  7.9e-07 A  4.7e-06 A       5   156   4,850
-emt-9bus        12     yes      4   0.0063 A   0.0077 A       7  15.9   1,380
-dc-14bus        13     yes      3   0.031 MW     0.1 MW       7  15.3   5,478
-4 of 4 systems solved
+system    unknowns  solved  calls  GMRES  imbalance      limit  qubits  runs    uses
+emt-rlc          2     yes      1      1  1.2e-08 A  6.3e-05 A       4   391  23,092
+emt-line         4     yes      2      3  6.6e-08 A  4.7e-06 A       5  78.3   2,427
+emt-9bus        12     yes      4     11   0.0009 A   0.0077 A       7  13.3   1,160
+dc-14bus        13     yes      3     11  0.0068 MW     0.1 MW       7  18.8   6,725
+4 of 4 systems solved, 3 with fewer calls than GMRES needs products
 ```
 
 Scaling the matrix by its diagonal first helps. On `emt-rlc` one use is then enough ([first results](#first-results)).
@@ -100,7 +102,7 @@ Scaling the matrix by its diagonal first helps. On `emt-rlc` one use is then eno
 
 κ is the condition number. "Accuracy" is a relative residual ‖b − A x‖ / ‖b‖ that is always enough. "Solves" counts the systems of this kind in the whole simulation. The networks are [MATPOWER](https://doi.org/10.1109/TPWRS.2010.2051168) cases from PYPOWER, whose files name the original sources.
 
-`qt.linear_systems()` returns all systems, `qt.linear_systems("dc-14bus")` this one and `qt.linear_systems(max_unknowns=32)` the small ones. Each has `A`, `b`, `limit` and `unit`. Without Python, take the [JSON files](../src/qtransient/data). They hold the entries of A by row and column, counted from 0, with b and the limit.
+`qt.linear_systems()` returns all systems, `qt.linear_systems("dc-14bus")` this one and `qt.linear_systems(max_unknowns=32)` the small ones. Each has `A`, `b`, `limit`, `unit` and `gmres`, the number of products that GMRES needs. Without Python, take the [JSON files](../src/qtransient/data). They hold the same data, with the entries of A by row and column, counted from 0.
 
 ## Where the accuracy comes from
 
@@ -116,32 +118,34 @@ In the EMT systems x is the change of the voltages since the last time step. A s
 
 ## First results
 
-![Uses of the matrix by GMRES and by the best quantum solver on 14 linear systems](../benchmarks/linear_systems.png)
+How often does a quantum solver use the matrix to save half of the products that [GMRES](https://doi.org/10.1137/0907058) needs? It may be called at most half as often. The numbers are products with A for GMRES and uses of the gate that holds A for the quantum solvers.
 
-The numbers are uses of the matrix until the system is solved. For [GMRES](https://doi.org/10.1137/0907058) these are products with A.
+![Products with the matrix in GMRES and uses of the matrix by the best quantum solver on 14 linear systems](../benchmarks/linear_systems.png)
 
-| System | GMRES | QSVT, exact | HHL, exact | QSVT, measured | HHL, measured | Calls of QSVT, measured |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `emt-rlc` | 1 | 1 | 5 | 4 | 20 | 2 |
-| `emt-line` | 3 | 25 | 170 | 350 | 3,300 | 19 |
-| `emt-9bus` | 11 | 1,200 | 3,000 | 58,000 | 370,000 | 240 |
-| `dc-14bus` | 11 | 2,000 | 6,500 | 5.1e6 | 1.9e7 | 80 |
-| `ac-14bus` | 14 | 1,100 | 6,900 | 1.5e6 | 1.6e7 | 130 |
-| `emt-230kv` | 11 | 160,000 | 420,000 | 2.3e7 | 1.4e9 | 380 |
-| `dc-30bus` | 19 | 23,000 | 260,000 | 2.4e8 | 1.5e9 | 180 |
-| `ac-30bus` | 19 | 5,400 | 38,000 | 9.3e7 | 1.2e9 | 39 |
-| `dc-57bus` | 33 | 44,000 | 120,000 | 1.6e9 | 8.1e9 | 120 |
-| `emt-39bus` | 55 | 1.1e7 | 2.6e8 | 6.0e14 | 3.6e15 | 810 |
-| `dc-118bus` | 52 | 140,000 | 1.5e6 | 5.8e10 | 4.1e11 | 420 |
-| `ac-118bus` | 3 | 19 | 330 | 5,700 | 58,000 | 200 |
-| `emt-118bus` | 78 | 510,000 | 7.0e6 | 2.8e11 | 5.2e12 | 780 |
-| `dc-300bus` | 125 | 5.4e7 | 2.7e8 | 2.6e14 | 2.7e15 | 530 |
+| System | GMRES | QSVT, exact | HHL, exact | QSVT, measured | HHL, measured |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `emt-rlc` | 1 | 1 | 5 | 1.9e6 | 5.2e6 |
+| `emt-line` | 3 | 40 | 6,200 | 2.7e9 | 8.3e11 |
+| `emt-9bus` | 11 | 620 | 1,400 | 6.8e7 | 3.7e8 |
+| `dc-14bus` | 11 | 720 | 3,500 | 2.1e7 | 4.1e8 |
+| `ac-14bus` | 14 | 650 | 6,900 | 6.6e6 | 6.1e7 |
+| `emt-230kv` | 11 | 200,000 | 1.5e6 | 1.3e14 | 4.4e14 |
+| `dc-30bus` | 19 | 1,100 | 24,000 | 7.7e7 | 2.5e9 |
+| `ac-30bus` | 19 | 2,800 | 38,000 | 6.7e7 | 1.3e9 |
+| `dc-57bus` | 33 | 3,500 | 47,000 | 3.3e8 | 4.5e9 |
+| `emt-39bus` | 55 | 650,000 | 4.8e7 | 2.2e13 | 1.8e15 |
+| `dc-118bus` | 52 | 8,400 | 120,000 | 3.5e9 | 1.6e11 |
+| `ac-118bus` | 3 | 52 | 330 | 3.7e7 | 8.7e7 |
+| `emt-118bus` | 78 | 57,000 | 1.1e6 | 1.5e11 | 2.7e12 |
+| `dc-300bus` | 123 | 14,000 | 110,000 | 7.7e11 | 2.2e13 |
 
-- **Exact or measured.** "Exact" reads the solution state without error and counts the runs until one succeeds. "Measured" estimates the state from a finite number of copies ([tomography](feedback.md#readout-and-the-refinement-loop)). It is the mean of 20 random runs.
-- **QSVT beats HHL in every system.** HHL needs 2.6 to 23 times as many uses with the exact state and 3.8 to 62 times as many with measurements. HHL's numbers are [low estimates](qsvt.md#against-hhl).
-- **Short circuits win.** The best polynomial of QSVT [leaves out the smallest eigenvalues](qsvt.md#how-it-works) in 10 of the 14 systems with the exact state and in 12 with measurements. A solution is then less accurate, but its circuit is much shorter.
-- **With measurements QSVT is called too often.** In all 14 systems it needs more calls than GMRES needs products. So these settings do not even save products on the classical computer.
-- **Settings.** The script tried up to 78 settings of QSVT and 30 of HHL per system, each with 2, 4, 8 and more copies. The quantum solvers got the matrix scaled by its diagonal. GMRES ran with and without this scaling, and the better one counts. The [results](../benchmarks/linear_systems.csv) list the best settings with their qubits, calls and runs.
+GMRES needs only one product for `emt-rlc`, so nothing can be saved there. One call was allowed.
+
+- **Exact or measured.** "Exact" reads the solution state without error and counts the runs until one succeeds. "Measured" estimates the state from a finite number of copies ([tomography](feedback.md#readout-and-the-refinement-loop)). The number is the mean of 30 random runs, which all had to solve the system.
+- **Reading out the solution costs most.** With measurements QSVT needs 10,000 to 640 million times as many uses.
+- **QSVT beats HHL in every system.** HHL needs 2.2 to 150 times as many uses with the exact state and 2.4 to 310 times as many with measurements. HHL's numbers are [low estimates](qsvt.md#against-hhl).
+- **Short circuits win.** The best polynomial of QSVT [leaves out the smallest eigenvalues](qsvt.md#how-it-works) in 12 of the 14 systems with the exact state and in 11 with measurements. More calls make up for it.
+- **Settings.** The script tried up to 104 settings of QSVT and 30 of HHL per system, each with 2, 4, 8 and more copies. The quantum solvers got the matrix scaled by its diagonal. The [results](../benchmarks/linear_systems.csv) list the best settings with their qubits, calls and runs.
 - **Sparse LU.** The default solver of qtransient solves every system in one call.
 
 ## Share your result
@@ -160,7 +164,7 @@ Paste your score into a [benchmark result](https://github.com/TengWANG25/qtransi
 ```bash
 python -m pip install -e ".[dev,nwqlib]"
 python examples/make_linear_systems.py --out benchmark-run/systems   # half a minute
-python examples/score_solvers.py --out benchmark-run                 # about ten minutes
+python examples/score_solvers.py --out benchmark-run                 # about five minutes
 ```
 
 The archive was made with Python 3.13, NumPy 2.5.5, SciPy 1.18.1, NWQLib 1.0.6.post1 and PYPOWER 5.1.21.

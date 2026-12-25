@@ -87,7 +87,7 @@ Each solver had to keep the error of the line above below 1 mV over 20 ms, or to
 - **Runs.** A run can fail, which a measurement tells. This is the expected number until every solve has succeeded once. Reading out the solution takes many more runs with either solver ([shot budgets](feedback.md)).
 - **Coarse polynomials cost least.** With a tolerance of 0.5 or 0.7 a solve needs more corrections, but each circuit is short.
 - **Gates.** On the line, the smallest case, both circuits take about the same number of CX gates in all: 26 million for QSVT and 27 million for HHL. Here qtransient builds each evolution of HHL directly from the 4 × 4 matrix, so its duration does not matter. That needs a number of gates which grows with the square of the matrix size ([Shende et al., 2006](https://arxiv.org/abs/quant-ph/0406176)), so it only works for small matrices.
-- **Other systems.** On [14 more systems](linear_systems.md#first-results) with up to 299 unknowns, HHL needed 2.6 to 62 times as many uses as QSVT.
+- **Other systems.** On [14 more systems](linear_systems.md#first-results) with up to 299 unknowns, HHL needed 2.2 to 310 times as many uses as QSVT.
 - **Sparse LU.** It solves the line with [37 operations and IEEE 14 with 246](hhl_krylov.md#thirteen-networks). Both quantum solvers are far from that.
 
 ## How it works

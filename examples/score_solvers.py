@@ -1,10 +1,11 @@
-"""Score GMRES, HHL and QSVT on the linear systems, with and without the measurements of the solution.
+"""Score HHL and QSVT on the linear systems, with and without the measurements of the solution.
 
 Run python examples/score_solvers.py --out benchmark-run from the checkout. It needs
-Python 3.12 or later, the extra nwqlib and Matplotlib, and takes about ten minutes.
-The quantum solvers are simulated. For each system the script looks for the setting
-and the number of copies that use the matrix least, and then repeats this one with new
-random numbers. docs/linear_systems.md explains the results.
+Python 3.12 or later, the extra nwqlib and Matplotlib, and takes about five minutes.
+The quantum solvers are simulated. They may be called at most half as often as GMRES
+needs products with the matrix. For each system the script looks for the setting and the
+number of copies that use the matrix least under this rule, and then repeats this one
+with new random numbers. docs/linear_systems.md explains the results.
 """
 from __future__ import annotations
 
@@ -19,9 +20,14 @@ import numpy as np
 import qtransient as qt
 from qtransient.linsolve.feedback import solver_state
 
-SEARCH, CHECK = range(5), range(5, 25)  # seeds of the measurements
-FIELDS = ("system", "unknowns", "kappa", "scaled_kappa", "accuracy", "solver", "readout", "setting", "copies",
-          "qubits", "calls", "runs", "uses")
+SEARCH, CHECK = range(30), range(30, 60)  # seeds of the measurements
+FIELDS = ("system", "unknowns", "kappa", "scaled_kappa", "accuracy", "gmres", "solver", "readout", "setting",
+          "copies", "qubits", "calls", "runs", "uses")
+
+
+def most_calls(system) -> int:
+    """Half as many as GMRES needs products, so that half of the work on the classical computer is saved."""
+    return max(1, system.gmres // 2)
 
 
 def scaling(A):
@@ -80,7 +86,7 @@ class Simulated:
         rows = []
         for seed in seeds:
             try:
-                rows += qt.score(self.reading(copies, seed, budget), [system]).rows
+                rows += qt.score(self.reading(copies, seed, budget), [system], max_calls=most_calls(system)).rows
             except Dearer:
                 return None
             if not rows[-1]["solved"]:
@@ -94,10 +100,10 @@ def settings(name, kappa, positive):
         ranges = [None, *(kappa / 2**k for k in range(1, 20) if kappa / 2**k > 1.5)]
         return [(f"tolerance {tol}" + (f" kappa {covered:.4g}" if covered else ""),
                  lambda tol=tol, covered=covered: qt.QSVTSolver(tol, max_qubits=10, kappa=covered))
-                for covered in ranges for tol in (0.9, 0.7, 0.5, 0.3, 0.1, 0.01)]
+                for covered in ranges for tol in (0.9, 0.7, 0.5, 0.3, 0.1, 1e-2, 1e-3, 1e-4)]
     kinds = [("signed clock", qt.SignedHHLSolver)] + ([("clock", qt.HHLSolver)] if positive else [])
     return [(f"{label} with {m} qubits", lambda kind=kind, m=m: kind(m, max_qubits=10))
-            for label, kind in kinds for m in range(2, min(math.ceil(math.log2(kappa)) + 4, 16) + 1)]
+            for label, kind in kinds for m in range(2, 17)]
 
 
 def fewest_uses(system, name, kappa, positive):
@@ -114,39 +120,19 @@ def fewest_uses(system, name, kappa, positive):
         solver = Simulated(make(), system.A)
         one_copy = solver.solution(system.b)[1] * solver.uses
         for copies in (2**k for k in range(1, 60)):
-            if copies * one_copy > fewest:  # the first call alone costs more
+            if copies * one_copy > 4 * fewest:  # the first call alone costs too much
                 break
-            cost = solver.mean_cost(system, copies, SEARCH, 2 * fewest)
+            cost = solver.mean_cost(system, copies, SEARCH, 4 * fewest)
             if cost:
                 solved.append((cost["uses"], row["setting"], make, copies))
                 fewest = min(fewest, cost["uses"])
     for _, setting, make, copies in sorted(solved, key=lambda found: found[0]):
         solver = Simulated(make(), system.A)
         cost = solver.mean_cost(system, copies, CHECK)
-        if cost:  # the new runs solve the system too
-            break
-    measured = dict(readout="measured", setting=setting, copies=copies, qubits=solver.qubits, **cost)
-    return [dict(solver=name, **row) for row in (exact[0][0], measured)]
-
-
-def gmres_products(A, b, limit):
-    """Products with A that GMRES needs until no entry of the residual is above the limit."""
-    V, H = [b / np.linalg.norm(b)], np.zeros((len(b) + 1, len(b)))
-    for k in range(len(b)):
-        w = A @ V[k]
-        for _ in range(2):  # Gram-Schmidt, twice
-            for i, v in enumerate(V):
-                h = v @ w
-                H[i, k] += h
-                w = w - h * v
-        H[k + 1, k] = np.linalg.norm(w)
-        start = np.zeros(k + 2)
-        start[0] = np.linalg.norm(b)
-        y = np.linalg.lstsq(H[:k + 2, :k + 1], start, rcond=None)[0]
-        if np.abs(b - A @ (np.array(V).T @ y)).max() <= limit:
-            return k + 1
-        V.append(w / H[k + 1, k])
-    raise RuntimeError("GMRES did not converge")
+        if cost:  # all new runs solve the system too
+            measured = dict(readout="measured", setting=setting, copies=copies, qubits=solver.qubits, **cost)
+            return [dict(solver=name, **row) for row in (exact[0][0], measured)]
+    raise RuntimeError(f"no setting of {name} solves {system.name} every time")
 
 
 def draw(rows, path):
@@ -166,15 +152,16 @@ def draw(rows, path):
     fig, ax = plt.subplots(figsize=(7.2, 4.4), layout="constrained")
     y = np.arange(len(names))
     ax.hlines(y, uses.min(axis=1), uses.max(axis=1), color="#C8C8C8", lw=1.2, zorder=1)
-    for k, (_, label, marker, color, area) in enumerate(kinds):  # both are 1 for the first system, so GMRES is larger
+    for k, (_, label, marker, color, area) in enumerate(kinds):  # two may be equal, so GMRES is larger
         ax.scatter(uses[:, k], y, marker=marker, color=color, s=area, label=label, zorder=2 + k)
     size = {row["system"]: row["unknowns"] for row in rows}
     ax.set_yticks(y, [f"{name}  ({size[name]})" for name in names])
     ax.tick_params(axis="y", length=0)
     ax.invert_yaxis()
-    ax.set(xscale="log", xlim=(0.4, 3e16), xlabel="Uses of the matrix until the system is solved",
+    top = math.ceil(math.log10(uses.max()) + 0.3)
+    ax.set(xscale="log", xlim=(0.4, 10.0**top), xlabel="Uses of the matrix until the system is solved",
            ylabel="Linear system (unknowns)")
-    ax.set_xticks([10.0**k for k in range(0, 17, 2)])
+    ax.set_xticks([10.0**k for k in range(0, top + 1, 2)])
     ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
     ax.grid(axis="x", color="#E6E6E6", lw=0.8, zorder=0)
     ax.set_axisbelow(True)
@@ -192,13 +179,13 @@ def main(out: Path) -> list:
         kappa = np.linalg.cond(scaled)
         positive = symmetric and np.linalg.eigvalsh(scaled)[0] > 0
         about = dict(system=system.name, unknowns=system.unknowns, kappa=system.kappa, scaled_kappa=kappa,
-                     accuracy=system.accuracy)
-        products = min(gmres_products(A, system.b, system.limit), gmres_products(A * d**2, system.b, system.limit))
-        rows.append(about | dict(solver="GMRES", calls=1, uses=products))
+                     accuracy=system.accuracy, gmres=system.gmres)
+        rows.append(about | dict(solver="GMRES", uses=system.gmres))
         for name in ("QSVT", "HHL"):
             rows += [about | row for row in fewest_uses(system, name, kappa, positive)]
         print(f"{system.name:10s} {system.unknowns:4d} unknowns, uses of the matrix: "
-              + ", ".join(f"{row['solver']} {row.get('readout', '')} {row['uses']:.2g}" for row in rows[-5:]), flush=True)
+              + ", ".join(f"{row['solver']} {row.get('readout', '')} {row['uses']:.2g}" for row in rows[-5:]),
+              flush=True)
     out.mkdir(parents=True, exist_ok=True)
     with (out / "linear_systems.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, FIELDS, lineterminator="\n")

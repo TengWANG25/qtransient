@@ -164,18 +164,30 @@ def build():
         yield f"ac-{number}bus", f"{title(number)}, last Newton step", *last_newton_step(ppc)
 
 
+def gmres_products(A, b, limit) -> int:
+    """Products with A that GMRES needs, with or without diagonal scaling, whichever is better.
+
+    qt.score combines all answers of a solver, so it turns these two into GMRES.
+    """
+    system = qt.LinearSystem("", "", A, b, limit)
+    return min(qt.score(solver, [system]).rows[0]["calls"] for solver in (lambda A, b: b, lambda A, b: b / np.diag(A)))
+
+
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name, title, A, b, limit, unit, solves in build():
+        products = gmres_products(A.toarray(), b, limit)
         A = sp.coo_matrix(A)
         A.sum_duplicates()
         keep = A.data != 0
         digits = lambda values, n: [float(f"{v:.{n}g}") for v in values]  # rounding errors of the platform end here
-        data = dict(title=title, unit=unit, limit=float(f"{limit:.6g}"), solves=solves, rows=A.row[keep].tolist(),
-                    columns=A.col[keep].tolist(), values=digits(A.data[keep], 12), b=digits(b, 10))
+        data = dict(title=title, unit=unit, limit=float(f"{limit:.6g}"), solves=solves, gmres=products,
+                    rows=A.row[keep].tolist(), columns=A.col[keep].tolist(), values=digits(A.data[keep], 12),
+                    b=digits(b, 10))
         text = ",\n".join(f" {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}" for key, value in data.items())
         (out / f"{name}.json").write_text("{\n" + text + "\n}\n", encoding="utf-8")
-        print(f"{name:10s} {len(b):4d} unknowns, at most {limit:.3g} {unit}, {limit / np.linalg.norm(b):.1e} of b")
+        print(f"{name:10s} {len(b):4d} unknowns, at most {limit:.3g} {unit}, {limit / np.linalg.norm(b):.1e} of b, "
+              f"{products} products with GMRES")
 
 
 if __name__ == "__main__":

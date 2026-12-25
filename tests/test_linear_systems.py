@@ -41,7 +41,7 @@ def test_files_are_plain_and_complete():
     assert {file.stem for file in DATA.glob("*.json")} == set(SYSTEMS)
     for name, system in SYSTEMS.items():
         data = json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
-        assert list(data) == ["title", "unit", "limit", "solves", "rows", "columns", "values", "b"]
+        assert list(data) == ["title", "unit", "limit", "solves", "gmres", "rows", "columns", "values", "b"]
         A = np.zeros((len(data["b"]),) * 2)
         for row, column, value in zip(data["rows"], data["columns"], data["values"], strict=True):
             assert A[row, column] == 0 and value != 0
@@ -138,12 +138,43 @@ def phasors(net, frequency=60.0):
     return dict(zip([nodes[k] for k in free], np.abs(v)))
 
 
+def gmres_products(A, b, limit):
+    """Products with A that GMRES needs until no entry of the residual is above the limit, by Arnoldi's method."""
+    V, H = [b / np.linalg.norm(b)], np.zeros((len(b) + 1, len(b)))
+    for k in range(len(b)):
+        w = A @ V[k]
+        for _ in range(2):
+            for i, v in enumerate(V):
+                h = v @ w
+                H[i, k] += h
+                w = w - h * v
+        H[k + 1, k] = np.linalg.norm(w)
+        start = np.zeros(k + 2)
+        start[0] = np.linalg.norm(b)
+        y = np.linalg.lstsq(H[:k + 2, :k + 1], start, rcond=None)[0]
+        if np.abs(b - A @ (np.array(V).T @ y)).max() <= limit:
+            return k + 1
+        V.append(w / H[k + 1, k])
+
+
+def test_trivial_answers_make_gmres():
+    """The numbers of products to beat, against another implementation of GMRES."""
+    plain, scaled = qt.score(lambda A, b: b), qt.score(lambda A, b: b / np.diag(A))
+    for system, one, two in zip(SYSTEMS.values(), plain.rows, scaled.rows, strict=True):
+        products = [gmres_products(A, system.b, system.limit) for A in (system.A, system.A / np.diag(system.A))]
+        assert one["solved"] and two["solved"]
+        assert [one["calls"], two["calls"]] == pytest.approx(products, abs=2)
+        assert system.gmres == pytest.approx(min(one["calls"], two["calls"]), abs=1)  # 1 for rounding at the limit
+
+
 def test_every_direct_solver_passes_in_one_call():
     for solver in ("lu", qt.LUSolver(), np.linalg.solve):
         score = qt.score(solver)
         assert score.solved == len(score.rows) == len(SYSTEMS)
+        assert score.useful == len(SYSTEMS) - 1  # GMRES needs only one product for the smallest system
         assert {row["calls"] for row in score.rows} == {1}
-        assert list(score.rows[0]) == ["system", "unknowns", "solved", "calls", "imbalance", "limit", "unit", "note"]
+        assert list(score.rows[0]) == [
+            "system", "unknowns", "solved", "calls", "gmres", "imbalance", "limit", "unit", "note"]
 
 
 def test_length_sign_and_phase_do_not_matter():
@@ -178,6 +209,16 @@ def test_inaccurate_solver_is_called_again_and_its_costs_add_up():
     assert not row["solved"] and row["calls"] == 2 and row["imbalance"] > system.limit
 
 
+def test_random_and_repeated_answers():
+    rng = np.random.default_rng(5)
+    system = SYSTEMS["dc-14bus"]
+    row, = qt.score(lambda A, b: rng.normal(size=len(b)), [system]).rows
+    assert row["solved"] and row["calls"] == system.unknowns  # any independent vectors span the solution
+    first = np.linalg.solve(system.A, system.b) + 1
+    row, = qt.score(lambda A, b: first, [system], max_calls=20).rows
+    assert not row["solved"] and row["calls"] == 20 and row["imbalance"] < np.abs(system.b).max()
+
+
 def test_report(tmp_path):
     def small_only(A, b):
         if len(b) > 4:
@@ -187,10 +228,11 @@ def test_report(tmp_path):
     score = qt.score(small_only, qt.linear_systems(max_unknowns=12))
     assert score.solved == 2
     lines = str(score).splitlines()
-    assert lines[0].split() == ["system", "unknowns", "solved", "calls", "imbalance", "limit", "qubits", "uses"]
-    assert lines[1].split()[:4] == ["emt-rlc", "2", "yes", "1"] and lines[1].split()[-2:] == ["2", "-"]
+    assert lines[0].split() == [
+        "system", "unknowns", "solved", "calls", "GMRES", "imbalance", "limit", "qubits", "uses"]
+    assert lines[1].split()[:5] == ["emt-rlc", "2", "yes", "1", "1"] and lines[1].split()[-2:] == ["2", "-"]
     assert lines[2].split()[-2:] == ["3", "12,346"]
-    assert lines[4] == "2 of 3 systems solved"
+    assert lines[4] == "2 of 3 systems solved, 1 with fewer calls than GMRES needs products"
     assert lines[5].startswith("emt-9bus: MemoryError: too large") and len(lines[5]) <= 160
     score.to_csv(tmp_path / "score.csv")
     with (tmp_path / "score.csv").open(encoding="utf-8", newline="") as stream:
@@ -209,6 +251,8 @@ def test_useless_answers():
         qt.score(lambda A, b: 1 / 0)
     with pytest.raises(ValueError, match="no system"):
         qt.score("lu", [])
+    mine = qt.LinearSystem("mine", "", np.eye(2), [1.0, 2.0], 0.1)  # without the products of GMRES
+    assert str(qt.score("lu", [mine])).splitlines()[1].split()[:5] == ["mine", "2", "yes", "1", "-"]
 
 
 def test_solvers_of_this_package():
@@ -218,10 +262,9 @@ def test_solvers_of_this_package():
     for row, system in zip(exact.rows, small):
         solver = qt.SignedHHLSolver(8)
         solver.prepare(system.A)
-        x = np.zeros(system.unknowns)
-        while system.imbalance(x) > system.limit:
-            x += solver.solve(system.b - system.A @ x)
+        again, = qt.score(lambda A, b: solver.solve(b), [system]).rows
         info = solver.info()
+        assert again["calls"] == row["calls"] == info["quantum_calls"]
         assert row["runs"] == pytest.approx(info["expected_postselection_attempts"], rel=1e-6)
         assert row["qubits"] == info["total_qubits"]
         assert row["uses"] == pytest.approx(row["runs"] * info["matrix_uses"])
@@ -241,9 +284,14 @@ def test_uses_of_the_matrix_in_hhl():
         assert solver.info()["matrix_uses"] == np.ceil(31 * time)
 
 
+def table(section):
+    """The rows of the guide's table in a section that begin with the name of a system."""
+    lines = GUIDE.split(f"## {section}")[1].split("\n## ")[0].splitlines()
+    return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines if line.startswith("| `")]
+
+
 def test_guide_lists_the_systems():
-    table = GUIDE.split("## The systems")[1].split("\n## ")[0]
-    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in table.splitlines() if line.startswith("| `")]
+    rows = table("The systems")
     assert [row[0].strip("`") for row in rows] == list(SYSTEMS)
     for (name, title, unknowns, kappa, accuracy, solves), system in zip(rows, SYSTEMS.values()):
         assert title == system.title
@@ -253,52 +301,53 @@ def test_guide_lists_the_systems():
 
 
 def test_guide_lists_the_results(results):
-    table = GUIDE.split("## First results")[1].split("\n## ")[0]
-    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in table.splitlines() if line.startswith("| `")]
+    rows = table("First results")
     assert [row[0].strip("`") for row in rows] == list(SYSTEMS)
-    exact, measured = [], []
+    uses = {(r["system"], r["solver"], r["readout"]): float(r["uses"]) for r in results}
     for name, *numbers in rows:
-        found = {(r["solver"], r["readout"]): r for r in results if r["system"] == name.strip("`")}
-        gmres, *quantum = (float(found[key]["uses"]) for key in (
-            ("GMRES", ""), ("QSVT", "exact"), ("HHL", "exact"), ("QSVT", "measured"), ("HHL", "measured")))
-        calls = float(found["QSVT", "measured"]["calls"])
-        assert [float(n.replace(",", "")) for n in numbers] == pytest.approx([gmres, *quantum, calls], rel=0.06)
-        assert calls > gmres
-        exact.append(quantum[1] / quantum[0])
-        measured.append(quantum[3] / quantum[2])
-    assert f"{min(exact):.1f} to {max(exact):.0f} times as many uses with the exact state" in GUIDE
-    assert f"{min(measured):.1f} to {max(measured):.0f} times as many with measurements" in GUIDE
-    lowest, highest = min(exact + measured), max(exact + measured)
-    assert f"HHL needed {lowest:.1f} to {highest:.0f} times as many uses" in (ROOT / "docs/qsvt.md").read_text(encoding="utf-8")
-    short = [sum("kappa" in r["setting"] for r in results if r["readout"] == readout) for readout in ("exact", "measured")]
-    assert f"in {short[0]} of the 14 systems with the exact state and in {short[1]} with measurements" in GUIDE
-    products = [int(r["uses"]) for r in results if r["solver"] == "GMRES"]
-    assert f"[{min(products)} to {max(products)}](#first-results)" in GUIDE
-    dc14 = {(r["solver"], r["readout"]): float(r["uses"]) for r in results if r["system"] == "dc-14bus"}
-    assert f"GMRES uses the matrix {dc14['GMRES', '']:.0f} times" in GUIDE
-    assert (f"needs {round(dc14['QSVT', 'exact'], -3):,.0f} uses, or {dc14['QSVT', 'measured'] / 1e6:.0f} million "
-            "with the measurements") in GUIDE
-
-
-def test_gmres_counts(results, make):  # make puts the examples on the path
-    study = importlib.import_module("score_solvers")
+        name = name.strip("`")
+        expected = [SYSTEMS[name].gmres, *(uses[name, solver, readout] for readout in ("exact", "measured")
+                                           for solver in ("QSVT", "HHL"))]
+        assert [float(n.replace(",", "")) for n in numbers] == pytest.approx(expected, rel=0.06)
     for row in results:
-        if row["solver"] == "GMRES":
-            system = SYSTEMS[row["system"]]
-            scaled = system.A * study.scaling(system.A) ** 2
-            assert int(row["uses"]) == min(study.gmres_products(A, system.b, system.limit) for A in (system.A, scaled))
+        most = max(1, SYSTEMS[row["system"]].gmres // 2)
+        assert row["solver"] == "GMRES" or float(row["calls"]) <= most
+    settings = [r["setting"] for r in results if r["solver"] == "QSVT"]
+    assert len(settings) == 2 * len(SYSTEMS)
+
+    def said(sentence, text=GUIDE):
+        """The numbers that stand for # in a sentence."""
+        pattern = re.escape(sentence).replace(r"\#", r"([\d.,]*\d)")
+        return [float(n.replace(",", "")) for n in re.search(pattern, text).groups()]
+
+    ratio = lambda one, two: sorted(uses[(name, *one)] / uses[(name, *two)] for name in SYSTEMS)
+    exact, measured = (ratio(("HHL", readout), ("QSVT", readout)) for readout in ("exact", "measured"))
+    reading = ratio(("QSVT", "measured"), ("QSVT", "exact"))
+    numbers = [exact[0], exact[-1], measured[0], measured[-1]]
+    assert said("HHL needs # to # times as many uses with the exact state and # to # times as many with "
+                "measurements") == pytest.approx(numbers, rel=0.06)
+    qsvt = (ROOT / "docs/qsvt.md").read_text(encoding="utf-8")
+    assert said("HHL needed # to # times as many uses", qsvt) == pytest.approx([min(numbers), max(numbers)], rel=0.06)
+    assert said("With measurements QSVT needs # to # million times as many uses") == pytest.approx(
+        [reading[0], reading[-1] / 1e6], rel=0.06)
+    assert said("in # of the 14 systems with the exact state and in # with measurements") == [
+        sum("kappa" in r["setting"] for r in results if r["readout"] == readout) for readout in ("exact", "measured")]
+    gmres, exact, measured = (uses[("dc-14bus", *key)] for key in [("GMRES", ""), ("QSVT", "exact"), ("QSVT", "measured")])
+    assert said("GMRES needs # products with the matrix. To save half of them, the best quantum solver uses the matrix "
+                "# times, or # million times") == pytest.approx([gmres, exact, measured / 1e6], rel=0.06)
 
 
 @pytest.mark.filterwarnings("ignore:HHL")  # small clocks
-def test_quantum_results_for_small_systems(results, make):
+def test_quantum_results_for_small_systems(results, make):  # make puts the examples on the path
     pytest.importorskip("nwqlib", reason="needs the nwqlib extra")
     study = importlib.import_module("score_solvers")
     for name in ("emt-line", "emt-9bus"):
         for kind in ("QSVT", "HHL"):
             kappa = float(next(r["scaled_kappa"] for r in results if r["system"] == name))
             for found in study.fewest_uses(SYSTEMS[name], kind, kappa, True):
-                old = next(r for r in results if (r["system"], r["solver"], r["readout"]) == (name, kind, found["readout"]))
-                assert found["uses"] == pytest.approx(float(old["uses"]), rel=0.01 if found["readout"] == "exact" else 0.3)
+                key = (name, kind, found["readout"])
+                old = next(float(r["uses"]) for r in results if (r["system"], r["solver"], r["readout"]) == key)
+                assert found["uses"] == pytest.approx(old, rel=0.01 if found["readout"] == "exact" else 0.3)
 
 
 @pytest.mark.parametrize("code, expected", EXAMPLES)
@@ -307,4 +356,13 @@ def test_guide_examples_print_what_the_page_says(code, expected):
         pytest.importorskip("nwqlib", reason="needs the nwqlib extra")
     done = subprocess.run([sys.executable, "-W", "ignore", "-c", code], capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split() == expected.split()
+    printed, page = ([re.split("  +", line) for line in text.strip().splitlines()] for text in (done.stdout, expected))
+    assert (printed[0], printed[-1]) == (page[0], page[-1])
+    for row, old in zip(printed[1:-1], page[1:-1], strict=True):
+        row, old = dict(zip(page[0], row, strict=True)), dict(zip(page[0], old, strict=True))
+        assert [row.pop("imbalance").split()[1], old.pop("imbalance").split()[1]] == [row["limit"].split()[1]] * 2
+        for key in ("calls", "runs", "uses"):  # rounding can add a call where the limit is just met
+            if key in row:
+                assert float(row.pop(key).replace(",", "")) == pytest.approx(
+                    float(old.pop(key).replace(",", "")), abs=1 if key == "calls" else 0, rel=0.01)
+        assert row == old

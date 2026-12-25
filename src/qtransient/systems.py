@@ -30,7 +30,8 @@ class LinearSystem:
     """One system ``A x = b``. It is solved if ``max |b - A x| <= limit``.
 
     ``unit`` is the unit of ``b`` and ``limit``. ``solves`` counts how many systems
-    of this kind the whole simulation solves.
+    of this kind the whole simulation solves. ``gmres`` is the number of products
+    with ``A`` that the classical solver GMRES needs to get within the limit.
     """
 
     name: str
@@ -40,6 +41,7 @@ class LinearSystem:
     limit: float
     unit: str = ""
     solves: int = 1
+    gmres: int | None = None
 
     def __post_init__(self):
         A, b = np.array(self.A, dtype=float), np.array(self.b, dtype=float)
@@ -82,7 +84,8 @@ def linear_systems(*names: str, max_unknowns: int | None = None) -> list[LinearS
         data = json.loads(known[name].read_text(encoding="utf-8"))
         A = np.zeros((len(data["b"]), len(data["b"])))
         A[data["rows"], data["columns"]] = data["values"]
-        systems.append(LinearSystem(name, data["title"], A, data["b"], data["limit"], data["unit"], data["solves"]))
+        systems.append(LinearSystem(name, data["title"], A, data["b"], data["limit"], data["unit"], data["solves"],
+                                    data["gmres"]))
     if not names:
         systems.sort(key=lambda system: (system.unknowns, system.name))
     return [system for system in systems if max_unknowns is None or system.unknowns <= max_unknowns]
@@ -96,22 +99,28 @@ class Score(BenchmarkReport):
         """Number of systems that were solved within their limit."""
         return sum(row["solved"] for row in self.rows)
 
+    @property
+    def useful(self) -> int:
+        """Number of systems that were solved with fewer calls than GMRES needs products."""
+        return sum(row["solved"] and row["gmres"] is not None and row["calls"] < row["gmres"] for row in self.rows)
+
     def __str__(self) -> str:
         costs = [key for key in self.rows[0] if key not in _FIXED]
-        lines = [["system", "unknowns", "solved", "calls", "imbalance", "limit", *costs]]
+        lines = [["system", "unknowns", "solved", "calls", "GMRES", "imbalance", "limit", *costs]]
         for row in self.rows:
             unit = f" {row['unit']}".rstrip()
             lines.append([row["system"], str(row["unknowns"]), "yes" if row["solved"] else "no", str(row["calls"]),
-                          f"{row['imbalance']:.2g}{unit}", f"{row['limit']:.2g}{unit}",
+                          _number(row["gmres"]), f"{row['imbalance']:.2g}{unit}", f"{row['limit']:.2g}{unit}",
                           *(_number(row[key]) for key in costs)])
         widths = [max(map(len, column)) for column in zip(*lines)]
         text = ["  ".join([line[0].ljust(widths[0]), *(cell.rjust(w) for cell, w in zip(line[1:], widths[1:]))])
                 for line in lines]
-        text.append(f"{self.solved} of {len(self.rows)} systems solved")
+        text.append(f"{self.solved} of {len(self.rows)} systems solved, "
+                    f"{self.useful} with fewer calls than GMRES needs products")
         return "\n".join(text + [shorten(f"{row['system']}: {row['note']}", 160) for row in self.rows if row["note"]])
 
 
-_FIXED = ("system", "unknowns", "solved", "calls", "imbalance", "limit", "unit", "note")
+_FIXED = ("system", "unknowns", "solved", "calls", "gmres", "imbalance", "limit", "unit", "note")
 
 
 def _number(value) -> str:
@@ -131,8 +140,13 @@ def score(solver: Callable | LinearSolver | str, systems: list[LinearSystem] | N
 
     The solver may be inaccurate. It is called again for the part of ``b`` that is
     left, until the largest imbalance is within the limit of the system or
-    ``max_calls`` is reached. Each step takes the length of x that leaves the smallest
-    residual, so the length, the sign and a global phase of x do not matter.
+    ``max_calls`` is reached. The score always takes the combination of all answers
+    that leaves the smallest residual, as flexible GMRES does (Saad, 1993). So the
+    length, the sign and a global phase of an answer do not matter.
+
+    Each call takes one product with the matrix on the classical computer. GMRES
+    solves a system without a quantum computer and needs ``system.gmres`` products.
+    So a solver that is called more often than that saves nothing.
 
     Solvers of this package report ``runs``, the expected number of circuit runs, and
     ``uses``, how often these runs use the gate that holds the matrix. They read x out
@@ -147,6 +161,7 @@ def score(solver: Callable | LinearSolver | str, systems: list[LinearSystem] | N
     rows, costs, errors = [], [], []
     for system in systems:
         x, left, calls, cost, note = np.zeros(system.unknowns), system.b, 0, {}, ""
+        answers = images = np.zeros((0, system.unknowns))  # the images A x of the answers are orthogonal
         try:
             if own is not None:
                 own.prepare(sp.csc_matrix(system.A))
@@ -154,9 +169,16 @@ def score(solver: Callable | LinearSolver | str, systems: list[LinearSystem] | N
                 result = own.solve(left.copy()) if own is not None else solver(system.A, left.copy())
                 direction, spent = result if isinstance(result, tuple) else (result, {})
                 direction = _checked(direction, system.unknowns)
-                change = system.A @ direction
-                x = x + (np.vdot(change, left) / np.vdot(change, change) * direction).real
-                left = system.b - system.A @ x
+                image = system.A @ direction
+                size = np.linalg.norm(image)
+                for _ in range(2):  # Gram-Schmidt, twice
+                    known = images.conj() @ image
+                    direction, image = direction - known @ answers, image - known @ images
+                new = np.linalg.norm(image)
+                if new > 1e-12 * size:  # else the answer is a combination of the last ones
+                    answers, images = np.vstack([answers, direction / new]), np.vstack([images, image / new])
+                    x = x + (np.vdot(images[-1], left) * answers[-1]).real
+                    left = system.b - system.A @ x
                 calls += 1
                 for key, value in spent.items():
                     cost[key] = max(cost.get(key, 0), value) if key in LARGEST else cost.get(key, 0) + value
@@ -167,7 +189,7 @@ def score(solver: Callable | LinearSolver | str, systems: list[LinearSystem] | N
             errors.append(exc)
         imbalance = float(np.abs(left).max())
         rows.append(dict(system=system.name, unknowns=system.unknowns, solved=imbalance <= system.limit, calls=calls,
-                         imbalance=imbalance, limit=system.limit, unit=system.unit, note=note))
+                         gmres=system.gmres, imbalance=imbalance, limit=system.limit, unit=system.unit, note=note))
         costs.append(cost)
     if len(errors) == len(systems):
         raise errors[0]
