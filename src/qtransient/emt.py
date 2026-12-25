@@ -391,7 +391,7 @@ def simulate(
     After t = 0 every step uses the trapezoidal companion models above. With
     ``control``, ``events`` or a diode in the circuit, a step in which
     something changes is split at that instant, see :mod:`qtransient._events`.
-    The equations of models of your own (:class:`qtransient.Model`) are solved
+    The equations of user-defined models (:class:`qtransient.Model`) are solved
     together with those of the network at every step, see
     :mod:`qtransient._coupling`. All these runs have no ``accuracy`` bound. Neither
     has a circuit with transmission lines, whose travel times have to be at

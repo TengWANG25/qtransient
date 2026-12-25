@@ -18,11 +18,11 @@ from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
-from .models import Model
 from .linsolve import (
     DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
 )
+from .models import Model
 from .result import SimulationResult
 from .sources import constant, sine, step
 from .switching import ResistanceEvent, SwitchEvent

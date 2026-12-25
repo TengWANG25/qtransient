@@ -7,7 +7,9 @@ network and model into one system of differential equations, which SciPy solves 
 a tolerance of 1e-11 and without a fixed time step. It shares no code with the
 package. It describes the motor by its currents in a rotating frame, while the model
 uses flux linkages in a fixed one. The servers also run as a control that sets a
-current source, which acts one step late. docs/models.md explains the cases.
+current source, which acts one step late. The first 50 ms of the motor start run
+with HHL as well, whose quantum computer is simulated. Sparse LU is the reference
+there. docs/models.md explains the cases.
 """
 from __future__ import annotations
 
@@ -252,19 +254,35 @@ CASES = {"motor": (Motor(), {}), "servers": (DataCentre(), {}), "servers, one st
          "arrester": (Line(), {})}
 
 
+def errors(name, reference, case, run, ours, exact, solves):
+    """One row for each quantity with the largest error of a run."""
+    return [dict(case=name, reference=reference, quantity=quantity, unit=unit, dt_s=float(run.t[1]),
+                 max_error=float(np.abs(ours[key] - exact[key]).max()), peak=float(np.abs(exact[key]).max()),
+                 solves=solves) for key, (quantity, unit) in case.quantities.items()]
+
+
 def rows(steps=STEPS, cases=CASES, end=None):
-    """Largest errors of the package against the differential equations."""
+    """Errors of the package against the differential equations."""
     out = []
     for name, (case, options) in cases.items():
         times = GRID * np.arange(1, round((end or case.end) / GRID) + 1)
         exact = case.exact(times)
         for dt in steps:
             run = case.run(dt, end, **options)
-            at, ours = np.rint(times / dt).astype(int), case.found(run)
-            for key, (quantity, unit) in case.quantities.items():
-                out.append(dict(case=name, reference="differential equations", quantity=quantity, unit=unit, dt_s=dt,
-                                max_error=float(np.abs(ours[key][..., at] - exact[key]).max()),
-                                peak=float(np.abs(exact[key]).max()), solves=run.solver["solves"]))
+            at = np.rint(times / dt).astype(int)
+            ours = {key: wave[..., at] for key, wave in case.found(run).items()}
+            out += errors(name, "differential equations", case, run, ours, exact, run.solver["solves"])
+    return out
+
+
+def quantum(corrections=(0, 1, 2), dt=50e-6, end=50e-3):
+    """Differences between the motor start with HHL and with sparse LU. A correction solves for what is left."""
+    case, out = CASES["motor"][0], []
+    exact = case.found(case.run(dt, end))
+    for count in corrections:
+        run = case.run(dt, end, solver=qt.HHLSolver(clock_qubits=8, refine_iters=count))
+        name = f"motor, HHL with {count} correction{'s' * (count != 1)}"
+        out += errors(name, "sparse LU", case, run, case.found(run), exact, run.solver["quantum_calls"])
     return out
 
 
@@ -277,7 +295,7 @@ def study():
         if "late" not in key[0] and last["max_error"] > first["max_error"] / (first["dt_s"] / last["dt_s"]) ** 1.5:
             raise ArithmeticError(f"{', '.join(key)}: error {first['max_error']:.3g} at {first['dt_s']:g} s, "
                                   f"but still {last['max_error']:.3g} at {last['dt_s']:g} s")
-    return found
+    return found + quantum()
 
 
 def main():
@@ -291,7 +309,7 @@ def main():
         writer.writeheader()
         writer.writerows({k: f"{v:.6g}" if isinstance(v, float) else v for k, v in r.items()} for r in found)
     for r in found:
-        print(f"{r['case']:23s} {r['quantity']:24s} dt {r['dt_s'] * 1e6:3g} us  "
+        print(f"{r['case']:30s} {r['quantity']:24s} dt {r['dt_s'] * 1e6:3g} us  "
               f"error {r['max_error']:9.3g} of {r['peak']:.4g} {r['unit']}")
     print(f"Saved {args.out / 'models.csv'}")
 

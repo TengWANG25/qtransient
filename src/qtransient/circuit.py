@@ -77,7 +77,7 @@ class Circuit:
         self._mutual: dict[tuple[str, str], float] = {}
         self._open: set[str] = set()  # switches that are open at the start
         self._models: dict[str, Assembly] = {}  # transformers, rectifiers, inverters and batteries
-        self._controlled: dict = {}  # data of what acts at every sample: inverters, batteries and models of users
+        self._controlled: dict = {}  # data of what acts at every sample: inverters, batteries, own models
         self._lines: dict[str, line.Line] = {}
 
     # ------------------------------------------------------------------ helpers
@@ -360,7 +360,7 @@ class Circuit:
 
     def add_model(self, name: str, nodes: Union[str, Sequence[str]], model, *,
                   reference: Union[str, Sequence[str]] = "0") -> "Circuit":
-        """Model of your own, see :class:`qtransient.Model`.
+        """User-defined model, see :class:`qtransient.Model`.
 
         Parameters
         ----------
@@ -444,7 +444,7 @@ class Circuit:
         return list(seen)
 
     def _own(self) -> list:
-        """The models of users."""
+        """The user-defined models."""
         return [data for data in self._controlled.values() if isinstance(data, models.Placed)]
 
     def element(self, name: str) -> Element:

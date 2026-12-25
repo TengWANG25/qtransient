@@ -1,12 +1,12 @@
-"""An induction motor, written as a model of your own, starts and rides through a fault.
+"""An induction motor, written as a user-defined model, starts and rides through a fault.
 
 Run python examples/motor_start.py from the checkout. The simulation needs only NumPy
 and SciPy. If Matplotlib is installed, the waveforms are also saved as motor_start.png.
 Use --out DIR to save them elsewhere.
 
 qtransient has no built-in motor. The class InductionMotor below is all that it takes:
-one function for the currents, one for the slopes of the states. The simulation solves
-them together with the network.
+one function for the currents and one for the derivatives of the states. The simulation
+solves them together with the network.
 
 The motor drives a pump on a 480 V bus behind a 225 kVA transformer. It starts at 50 ms
 by closing its breaker. At 1 s a fault on the 13.8 kV side pulls the voltage down for
@@ -162,7 +162,7 @@ def draw(run):
         ax.axvspan(FAULT_AT, cleared, color="#ececec", lw=0, zorder=0)
         ax.spines[["top", "right"]].set_visible(False)
     axes[2].axhline(1800, color=grey, lw=0.8, ls=(0, (5, 1.6)), zorder=0.5)
-    axes[2].text(0.01, 1800, "Synchronous speed", va="bottom", color=grey, fontsize=8.5)
+    axes[2].annotate("Synchronous speed", (0.01, 1800), (0, 3), textcoords="offset points", color=grey, fontsize=8.5)
     axes[3].axhline(0, color=grey, lw=0.8, zorder=0.5)
     axes[1].text((FAULT_AT + cleared) / 2, 0.95, "Fault", transform=axes[1].get_xaxis_transform(),
                  ha="center", va="top", color=grey, fontsize=8.5)

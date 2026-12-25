@@ -281,12 +281,14 @@ def test_a_control_with_a_source_acts_one_step_late(study):
 def test_recorded_errors_match_the_script(study):
     with (ROOT / "benchmarks/models.csv").open(encoding="utf-8") as stream:
         recorded = {(r["case"], r["quantity"], round(1e6 * float(r["dt_s"]))): r for r in csv.DictReader(stream)}
-    assert len(recorded) == 4 * sum(len(case.quantities) for case, _ in study.CASES.values())
+    motor = study.CASES["motor"][0]
+    assert len(recorded) == 4 * sum(len(case.quantities) for case, _ in study.CASES.values()) + 3 * len(motor.quantities)
     few = {name: study.CASES[name] for name in ("servers", "servers, one step late", "arrester")}
-    for r in study.rows((20e-6,), few):
-        kept = recorded[r["case"], r["quantity"], 20]
+    for r in study.rows((20e-6,), few) + study.quantum((0, 1)):
+        kept = recorded[r["case"], r["quantity"], round(1e6 * r["dt_s"])]
         assert float(kept["max_error"]) == pytest.approx(r["max_error"], rel=1e-3)
         assert float(kept["peak"]) == pytest.approx(r["peak"], rel=1e-4)
+        assert int(kept["solves"]) == r["solves"]
 
 
 def test_the_motor_reaches_its_equivalent_circuit(study):
@@ -459,6 +461,11 @@ def test_a_quantum_solver_solves_one_system_per_step(study):
     run = qt.simulate(small_motor(study), 50e-6, 20e-3, solver=better)
     assert abs(run.i("M.a") - exact.i("M.a")).max() < 1e-6
     assert run.residual_inf_a.max() < 1e-5
+
+
+def test_vqls_runs_a_model():
+    exact, run = (qt.simulate(dc_bus(servers), 10e-6, 1e-3, solver=solver) for solver in ("lu", qt.VQLSSolver(seed=1)))
+    assert run.solver["quantum_calls"] == 100 + 1 and run.max_error(exact) < 0.01
 
 
 def test_a_model_does_not_magnify_the_error_of_a_solver():

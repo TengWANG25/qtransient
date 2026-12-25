@@ -40,7 +40,7 @@ from .sources import constant
 
 
 class Model:
-    """Base class for a model of your own. Connect it with :meth:`qtransient.Circuit.add_model`.
+    """Base class of user-defined models. Connect them with :meth:`qtransient.Circuit.add_model`.
 
     Write a subclass with :meth:`currents` and, if the model has states, with
     :meth:`derivatives`. Both get the time ``t`` in seconds, the voltages ``v`` at

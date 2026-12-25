@@ -126,6 +126,20 @@ def test_voltage_tolerance_and_resources(study):
     assert report.metadata["dependencies"]["nwqlib"]
 
 
+def test_a_user_defined_model_runs_with_qsvt():
+    """The load stays out of the nodal matrix, so one polynomial serves the whole run."""
+    net = qt.Circuit("DC feeder")
+    net.add_voltage_source("V", "in", "0", 380, r_series=0.05)
+    net.add_inductor("L", "in", "bus", 50e-6).add_capacitor("C", "bus", "0", 5e-3)
+    net.add_resistor("cable", "bus", "rack", 0.02).add_capacitor("Cr", "rack", "0", 1e-3)
+    net.add_model("servers", "rack", lambda t, v: 20e3 * v / max(v, 200) ** 2)
+    exact = qt.simulate(net, 10e-6, 5e-3)
+    plain, refined = (qt.simulate(net, 10e-6, 5e-3, solver=qt.QSVTSolver(tolerance=1e-4, refine_iters=count))
+                      for count in (0, 2))
+    assert plain.solver["quantum_calls"] == 500 + 1  # one per step and one for the terminal of the model
+    assert plain.max_error(exact) < 5 and refined.max_error(exact) < 1e-6
+
+
 def test_power_flow_with_both_signs_and_a_nonsymmetric_matrix():
     case = pf.grid_case(4, 4)
     exact = pf.newton_power_flow(case)
