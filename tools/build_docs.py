@@ -47,6 +47,8 @@ DOWNLOADS = (
     "docs/battery.md",
     "benchmarks/battery.csv",
     "benchmarks/battery_stability.csv",
+    "docs/induction_motor.md",
+    "benchmarks/motor.csv",
     "docs/models.md",
     "benchmarks/models.csv",
     "docs/api_compatibility.md",

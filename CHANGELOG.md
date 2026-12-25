@@ -1,3 +1,8 @@
+# Unreleased
+
+- Add induction motors. `Circuit.add_induction_motor` takes the per-unit data of a squirrel-cage motor with one or two cages, its inertia and the torque of its load. The motor starts from standstill, or it turns from the beginning with `running=True`. Results give its currents, speed, torque and power, and a control changes the load with `now.set`. The simulation solves its equations together with the network, also with the simulated quantum solvers. At a 20 µs step the current of a motor start, 449 A at its peak, is within 0.013 A of the exact solution. PSCAD ran [two cases](docs/induction_motor.md#against-pscad) with four time steps each, and both programs approach the same solution. The [motor example](examples/motor_start.py) uses the new element. See the [guide](docs/induction_motor.md).
+- Leave states of a user-defined model whose names begin with an underscore out of the results.
+
 # 1.0.0rc4 · Release candidate
 
 - Add user-defined models. `Circuit.add_model` takes a function `f(t, v)` or an object of a subclass of the new `Model`, which gives the currents of the device and the derivatives of its states. The simulation solves these equations together with the network at every step, so a nonlinear device acts without a delay and the result stays second order. At a 20 µs step the current of an induction motor, 559 A at its peak, is within 0.020 A of the exact solution. A model can change after a sample, for example to trip, and a control changes its attributes with `now.set`. An [example](examples/motor_start.py) starts a motor and takes it through a fault. See the [guide](docs/models.md).

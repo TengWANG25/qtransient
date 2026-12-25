@@ -1,15 +1,16 @@
 """Check user-defined models against differential equations.
 
-Run python examples/validate_models.py --out benchmark-run from the checkout. The
-package contains no induction motor, no servers that draw constant power and no surge
-arrester. Here they are models written with its public interface. The reference puts
-network and model into one system of differential equations, which SciPy solves with
-a tolerance of 1e-11 and without a fixed time step. It shares no code with the
-package. It describes the motor by its currents in a rotating frame, while the model
-uses flux linkages in a fixed one. The servers also run as a control that sets a
-current source, which acts one step late. The first 50 ms of the motor start run
-with HHL as well, whose quantum computer is simulated. Sparse LU is the reference
-there. docs/models.md explains the cases.
+Run python examples/validate_models.py --out benchmark-run from the checkout. An
+induction motor, servers that draw constant power and a surge arrester are written
+here with the public interface for models. The reference puts network and model into
+one system of differential equations, which SciPy solves with a tolerance of 1e-11
+and without a fixed time step. It shares no code with the package. It describes the
+motor by its currents in a rotating frame, while the model uses flux linkages in a
+fixed one. The servers also run as a control that sets a current source, which acts
+one step late. The first 50 ms of the motor start run with HHL as well, whose quantum
+computer is simulated. Sparse LU is the reference there. docs/models.md explains the
+cases. The motor that comes with the package has a script of its own,
+validate_motor.py.
 """
 from __future__ import annotations
 
@@ -24,7 +25,6 @@ from scipy.integrate import solve_ivp
 
 import qtransient as qt
 from first_simulation import FARAD, HENRY, LENGTH_KM, OHM, PEAK, SOURCE_HENRY, SOURCE_OHM, pi_section
-from motor_start import MOTOR, InductionMotor, pump
 
 STEPS = (50e-6, 20e-6, 10e-6, 5e-6)
 GRID = 100e-6  # results are compared at instants that all steps share
@@ -51,8 +51,58 @@ def solve(slopes, start, pieces, times, scale):
     return out
 
 
+#: The 50 hp motor of examples/motor_start.py in ohms, henries and kg m2. The rotor values refer to the stator.
+MOTOR = dict(poles=4, r_s=0.087, r_r=0.228, l_s=(0.302 + 13.08) / W, l_r=(0.302 + 13.08) / W, l_m=13.08 / W,
+             inertia=1.662)
+
+
+def pump(speed):
+    """Torque of a pump. It grows with the square of the speed and has 198 N m at 1705 rpm."""
+    return 198.0 * (speed / (1705 * pi / 30)) ** 2
+
+
+class InductionMotor(qt.Model):
+    """Squirrel-cage motor with a linear core, in stationary coordinates.
+
+    With the flux linkages and currents of both windings as space vectors
+
+        d(flux_s)/dt = v - r_s i_s
+        d(flux_r)/dt = j p w flux_r - r_r i_r
+        J dw/dt = 3/2 p Im(conj(flux_s) i_s) - load(w)
+
+    where p is the number of pole pairs and w the speed of the shaft in rad/s.
+    """
+
+    terminals = "a", "b", "c"
+
+    def __init__(self, *, poles, r_s, r_r, l_s, l_r, l_m, inertia, load):
+        self.pairs, self.inertia, self.load = poles / 2, inertia, load
+        self.ohm = np.array([r_s, r_r])
+        self.per_henry = np.linalg.inv([[l_s, l_m], [l_m, l_r]])
+        self.states = dict(stator_alpha=0.0, rotor_alpha=0.0, stator_beta=0.0, rotor_beta=0.0, speed=0.0)
+
+    def windings(self, x):
+        """Flux linkages, currents and torque from the states."""
+        flux = x[:2] + 1j * x[2:4]
+        amps = self.per_henry @ flux
+        return flux, amps, 1.5 * self.pairs * (flux[0].conjugate() * amps[0]).imag
+
+    def currents(self, t, v, x):
+        _, amps, _ = self.windings(x)
+        return (amps[0] / TURN).real
+
+    def derivatives(self, t, v, x):
+        flux, amps, torque = self.windings(x)
+        volts = np.array([2 / 3 * (v @ TURN), 1j * self.pairs * x[4] * flux[1]])
+        slope = volts - self.ohm * amps
+        return [*slope.real, *slope.imag, (torque - self.load(x[4])) / self.inertia]
+
+    def outputs(self, t, v, x):
+        return {"torque": self.windings(x)[2], "rpm": x[4] * 30 / pi}
+
+
 class Motor:
-    """The motor of examples/motor_start.py starts on a feeder. During the start phase a touches ground."""
+    """The motor starts on a feeder. During the start phase a touches ground."""
 
     end = 0.3
     volts, ohm, henry, load = 460 * sqrt(2 / 3), 0.02, 0.1 / W, 5.0  # of each phase

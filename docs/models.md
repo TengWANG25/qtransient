@@ -1,6 +1,6 @@
 # User-defined models
 
-`add_model` connects a device whose equations you write in Python, such as a motor, a surge arrester or a load. The simulation solves these equations together with the network at every step, also with the simulated [quantum solvers](quantum_solvers.md). User-defined models need version 1.0.0rc4 or later. The interface is experimental and can still change.
+`add_model` connects a device whose equations you write in Python, such as a surge arrester, a load or a special machine. The simulation solves these equations together with the network at every step, also with the simulated [quantum solvers](quantum_solvers.md). User-defined models need version 1.0.0rc4 or later. The interface is experimental and can still change.
 
 ## A model without states
 
@@ -31,7 +31,7 @@ The function returns the current that flows from the node into the model. In ste
 
 ## A model with states
 
-A device with state variables, such as the speed of a motor, is a class. The state of this surge arrester is the energy that it has absorbed. Three arresters limit the overvoltage at the open end of the [line on the front page](../README.md#add-a-transmission-line).
+A device with state variables is a class. The state of this surge arrester is the energy that it has absorbed. Three arresters limit the overvoltage at the open end of the [line on the front page](../README.md#add-a-transmission-line).
 
 ```python
 import numpy as np
@@ -124,11 +124,7 @@ A [control](control.md) can change a model as well. For example, `now.set("serve
 
 ## An induction motor
 
-The [motor example](../examples/motor_start.py) connects a 50 hp squirrel-cage motor to a 480 V bus behind a 225 kVA transformer. The model has five states: the stator and rotor flux linkages in two axes, and the speed. The motor drives a pump. It starts across the line at 50 ms, and at 1 s a three-phase fault on the 13.8 kV side lasts for about six cycles.
-
-![Bus voltage, current, speed and torque of the motor](../examples/motor_start.png)
-
-The starting current reaches 409 A, and the bus voltage dips from 479 V to 446 V. After 0.53 s the motor has 95 % of its final speed. At steady state it draws 54 A. During the fault the voltage falls to 211 V and the motor slows down to 1,617 rpm. After clearing it reaccelerates and draws up to 209 A. Voltages and currents are RMS values over one cycle. The script names the source of the motor data. The network, the pump and the fault are our choice.
+The package has an [induction motor](induction_motor.md) of its own, which uses the same interface. The class `InductionMotor` in the [validation script](../examples/validate_models.py) is a simpler one with a single cage, in 40 lines. It has five states: the stator and rotor flux linkages in two axes, and the speed. Start from it if you need a machine with other equations.
 
 ## The class
 
@@ -136,7 +132,7 @@ The starting current reaches 409 A, and the bus voltage dips from 479 V to 446 V
 | --- | --- |
 | `currents(self, t, v, x)` | Current from the node into each terminal, in amperes |
 | `derivatives(self, t, v, x)` | Time derivative of each state. Only for models with states |
-| `states` | Dictionary of the states and their initial values, such as `{"speed": 0.0}` |
+| `states` | Dictionary of the states and their initial values, such as `{"speed": 0.0}`. The results leave out a state whose name begins with an underscore |
 | `update(self, t, v, x)` | Optional. Runs once after every sample and may change attributes |
 | `outputs(self, t, v, x)` | Optional. Dictionary of further values to record, such as `{"torque": 12.0}` |
 | `terminals` | Optional. Names of the terminals, such as `("a", "b", "c")` |
@@ -248,7 +244,7 @@ The [tests](../tests/test_models.py) also compare
 - random networks, in which every sample has to satisfy the equations of the models, and
 - HHL, QSVT and VQLS with sparse LU.
 
-There is no comparison with PSCAD yet. To repeat the study, run
+The built-in motor is a model of this kind too. It was [compared with PSCAD](induction_motor.md#against-pscad). To repeat the study, run
 
 ```sh
 python -m pip install -e ".[test]"
@@ -261,8 +257,8 @@ python examples/validate_models.py --out benchmark-run
 | --- | ---: |
 | DC feeder with a resistor | 14 µs |
 | The same feeder with the servers | 82 µs |
-| One motor | 0.21 ms |
-| 20 motors | 1.5 ms |
+| One motor of the class `InductionMotor` | 0.21 ms |
+| 20 motors of this class | 1.5 ms |
 | 100 server racks, one model for each | 0.64 ms |
 | 100 server racks in one model | 0.18 ms |
 
@@ -273,7 +269,7 @@ Every model adds a few Python calls per step. So put many similar devices into o
 ## Limits
 
 - **Initial conditions.** Every run starts with all voltages at zero. Choose initial states that fit, such as a motor without flux.
-- **Path to ground.** Every node needs one that does not lead through a user-defined model. Behind an open breaker add a large resistor to ground, as in the motor example.
+- **Path to ground.** Every node needs one that does not lead through a user-defined model. Behind an open breaker add a large resistor to ground. The built-in motor has one at each terminal.
 - **Constant-power loads.** Their current falls when the voltage rises. So they need a capacitor at their terminals, like the input filter of a real converter. Behind an inductor alone the voltage can jump, and the run may stop with an error.
 - **Fast states.** The time step has to resolve the time constants of the model. The trapezoidal rule does not damp much faster states, so they can cause numerical oscillation.
 - **Samples.** `update` and controls act once per sample. Their changes take effect in the next step.
