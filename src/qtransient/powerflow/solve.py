@@ -120,9 +120,11 @@ def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult
 def _independent_solver(solver):
     """Clone the configuration for B-double-prime without copying SuperLU."""
     if isinstance(solver, LUSolver):
-        # A subclass can carry user settings. Exclude only the previous
-        # unpickleable factor, which prepare() replaces for B-double-prime.
-        return copy.deepcopy(solver, {id(getattr(solver, "_lu", None)): None})
+        # A subclass can carry user settings. Leave out only the previous factor,
+        # which cannot be copied. prepare() replaces it for B-double-prime.
+        clone = copy.copy(solver)
+        clone._lu = None
+        return copy.deepcopy(clone)
     if type(solver) in (DiagonalScaling, SchurSolver, DilationSolver):
         # prepare() replaces the wrapper's matrix-dependent state.
         clone = copy.copy(solver)
