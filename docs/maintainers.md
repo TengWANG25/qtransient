@@ -1,87 +1,73 @@
-# Reviewing the 1.0 candidate
+# Release a new version
 
-The six development branches through 0.9 were merged in order into [main at 646d24e](https://github.com/TengWANG25/qtransient/commit/646d24ecaba97dfa3e7f45fd12e04463befd13e8). Their final tree matches the tested 0.9 preview. The 1.0.0rc2 candidate and the additions in [#8](https://github.com/TengWANG25/qtransient/pull/8) followed in [main at de763b3](https://github.com/TengWANG25/qtransient/commit/de763b3abfa82331dd1aba9c3f2357fce4ce08a2). The published tag remains `v0.3.0`.
-
-## Review checklist
-
-- Compare the [public API](api_compatibility.md) with earlier applications. In a clean environment, build both distributions and run the tests against the installed wheel. The extended CI job checks the original [0.3.0 tests](https://github.com/TengWANG25/qtransient/tree/v0.3.0/tests) and the candidate contract.
-- Run the [replication protocol](replication.md) with `--require-ngspice`, execute the notebooks, check the offline downloads and compare against the [archived data](../benchmarks). Keep failed or skipped cases visible.
-- Rehearse the [two-polarity experiment](hardware.md#rehearse-a-physical-trial-locally) and replay it in a fresh process. The rehearsal only validates local operation. Record any physical trial separately, with explicit approval and a resource budget.
-- Review unresolved defects and [external replication reports](../CONTRIBUTING.md#reproduce-a-study). Report independent research use only when supported by evidence.
-
-The manual publishing workflow is pinned to the historical 0.3.0 tag. Review the workflow, environment and release metadata separately before publishing any later tag. Do not move the existing tag.
-
-## Original 0.3.0 release procedure
-
-GitHub hosts the reviewed source. Zenodo archives the GitHub release and assigns a DOI. PyPI distributes the wheel and source distribution. These are separate actions. Neither a push nor a GitHub release starts the PyPI upload.
+Users install qtransient from [PyPI](https://pypi.org/project/qtransient/). GitHub holds the source code, the tag and the release notes. Every upload to PyPI is started by hand. A push, a tag or a GitHub release alone uploads nothing.
 
 ## One-time setup
 
-1. **GitHub.** Use the public repository `TengWANG25/qtransient`. If it already exists, preserve its history and review changes against its default branch. If it is new, create an empty repository before pushing the reviewed sources. Confirm the [MIT license](../LICENSE), authors, package URLs and [citation metadata](../CITATION.cff). Check that the repository contains no credentials, private data, notebook secrets or local paths.
-2. **Release protection.** Under **Settings → Environments**, create `pypi`. Select **Selected branches and tags**, add a **Tag** rule for `v0.3.0` and leave branches unlisted. Designate a required reviewer. Prevent self-review when another reviewer is available. Protect the default branch and restrict modifications to release tags. The workflow names an environment, but its [protection rules](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) must be configured in the repository.
-3. **Zenodo.** Link the GitHub account authorized for this public repository. In the Zenodo profile menu choose **GitHub**, find the repository and [enable it](https://help.zenodo.org/docs/vcs/enable-repository/) **before publishing the GitHub release**. Zenodo reads [CITATION.cff](https://help.zenodo.org/docs/vcs/describe-software/citation-file/) unless a `.zenodo.json` file overrides it.
-4. **PyPI.** Check the project name and account ownership. For a new project, sign in to PyPI and open **Account settings → Publishing**. Add a [pending GitHub publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) with the values below. A pending publisher does not reserve the name. If the project already belongs to you, use [the project's Publishing settings](https://docs.pypi.org/trusted-publishers/adding-a-publisher/). If someone else owns it, stop and resolve the package name before tagging.
+1. **PyPI account.** [Register on PyPI](https://pypi.org/account/register/) and turn on two-factor authentication, which PyPI [requires of every user](https://blog.pypi.org/posts/2024-01-01-2fa-enforced/).
+2. **Publisher.** Open **Publishing** in the sidebar of the account and add a GitHub publisher with the values below. PyPI then accepts uploads from this workflow without a password or a token. It [does not reserve the name](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) `qtransient`. Only the first upload does, so make that upload soon afterwards.
 
-| PyPI field | Value |
-| --- | --- |
-| Project name | `qtransient` |
-| Owner | `TengWANG25` |
-| Repository | `qtransient` |
-| Workflow filename | `publish.yml` |
-| Environment | `pypi` |
+   | Field on PyPI | Value |
+   | --- | --- |
+   | PyPI project name | `qtransient` |
+   | Owner | `TengWANG25` |
+   | Repository name | `qtransient` |
+   | Workflow name | `publish.yml` |
+   | Environment name | `pypi` |
 
-Only the final job has `id-token: write`. [Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/) exchanges the GitHub identity for short-lived authorization. No PyPI token or password belongs in repository files or GitHub secrets.
+3. **Approval on GitHub (recommended).** In the repository open **Settings → Environments** and create `pypi`. Add yourself as a required reviewer and allow only tags that match `v*`. Every upload then waits for your approval. A single maintainer has to leave **Prevent self-review** off. Without this step GitHub [creates the environment without any protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) at the first upload.
+4. **DOI (optional).** [Enable the repository in Zenodo](https://help.zenodo.org/docs/vcs/enable-repository/) before you publish a GitHub release. Zenodo then archives every release and gives it a DOI. It reads the authors and the title from [CITATION.cff](../CITATION.cff).
 
-## Verify and tag the release
+## Each release
 
-Start with a clean checkout. Compare `pyproject.toml`, `src/qtransient/__init__.py` and `CITATION.cff` against 0.3.0. Review the [changelog](../CHANGELOG.md), examples and benchmark data.
+The commands use version 1.0.0rc3 as the example.
 
-```bash
-python -m pip install -e ".[dev]" build twine
-python -m pytest -q
-python examples/emt_accuracy.py --no-plot --check-circuits --out benchmark-run
-python -m build
-python -m twine check --strict dist/*
-```
+1. **Prepare a pull request.** Set the version in `pyproject.toml`, `src/qtransient/__init__.py` and `CITATION.cff`, and make it the first heading of the [changelog](../CHANGELOG.md). This command says which of them differs:
 
-Review test and benchmark output. Confirm the default branch includes `.github/workflows/publish.yml`. GitHub requires this for [manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). Record the reviewed commit SHA and check for an existing tag, GitHub release, Zenodo record and PyPI files before proceeding.
+   ```bash
+   python tools/check_release.py --tag v1.0.0rc3
+   ```
 
-If `v0.3.0` already exists, compare its commit with the reviewed SHA. Never move or recreate a published tag. For a new tag, run the following from the reviewed commit after verifying that `origin` points to the correct repository.
+2. **Rehearse the upload.** Run the workflow on the branch with `publish` off. It builds the wheel and the source archive, installs each of them alone, runs the test suite on the wheel and uploads nothing.
 
-```bash
-git tag -a v0.3.0 -m "qtransient 0.3.0"
-git push origin refs/tags/v0.3.0
-```
+   ```bash
+   gh workflow run publish.yml -R TengWANG25/qtransient --ref my-branch -f publish=false
+   ```
 
-## Check the tagged build
+3. **Merge and tag.** Merge the pull request when all checks have passed. Then tag the merge commit.
 
-With GitHub CLI authenticated to the correct account, [select the tag explicitly](https://cli.github.com/manual/gh_workflow_run). This check skips PyPI.
+   ```bash
+   git switch main
+   git pull
+   git tag -a v1.0.0rc3 -m "qtransient 1.0.0rc3"
+   git push origin v1.0.0rc3
+   ```
 
-```bash
-gh workflow run publish.yml -R TengWANG25/qtransient --ref v0.3.0 -f publish=false
-```
+4. **Upload.** Run the workflow on the tag with `publish` on. It repeats every check and stops if the tag does not match the version. If the environment has a reviewer, approve the job `publish` after the job `build` has passed.
 
-Verify the run's commit SHA, tests and benchmark. The build checks the archive names and embedded metadata, installs the wheel, reruns the tests and lists SHA-256 hashes in the job summary. Check the two files in the `distributions` artifact.
+   ```bash
+   gh workflow run publish.yml -R TengWANG25/qtransient --ref v1.0.0rc3 -f publish=true
+   ```
 
-## Publish and confirm
+5. **Check the result.** The summary of the run lists the SHA-256 hashes of both files. Compare them with the hashes on PyPI. Then install the version in a new environment, away from the source code.
 
-1. **GitHub and Zenodo.** [Draft a GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) against the existing tag. Include the verified changes, benchmark conditions and ideal-readout limitations. Publish once. [Follow the archive status](https://help.zenodo.org/docs/vcs/archive-software/vcs-upload/) in Zenodo. Open the DOI and check the archive, title, authors, license and version. Use the [version DOI](https://zenodo.org/help/versioning) for studies using 0.3.0. Reserve the concept DOI for citations covering all releases. Add the verified DOI to documentation on the default branch without moving the tag.
-2. **PyPI.** Dispatch the live run only after the reviewer and publisher are configured. It creates a fresh build of the same tag. Inspect this run's SHA, file hashes and tests before approving the `pypi` job. This job uploads both files to the production index.
+   ```bash
+   python -m pip install --no-cache-dir qtransient==1.0.0rc3
+   python -c "import qtransient as qt; print(qt.__version__)"
+   ```
 
-```bash
-gh workflow run publish.yml -R TengWANG25/qtransient --ref v0.3.0 -f publish=true
-```
+6. **Publish the release notes.** [Create a GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) for the tag with the entry of the changelog. Mark a candidate as a pre-release.
+7. **Update the documentation.** Run **Publish documentation** on `main`, so that the site names the new version.
 
-Check the PyPI project owner, release metadata and both file hashes against the **live** build summary. In a fresh environment away from the source tree, check installation.
+## If something goes wrong
 
-```bash
-python -m pip install --no-cache-dir qtransient==0.3.0
-python -m pip check
-python -c "import qtransient as qt; print(qt.__version__)"
-```
+- **The upload failed.** Look at PyPI for files of this version. If there are none, correct the cause and run step 4 again. If one file is there, raise the version and start again.
+- **The release has a defect.** Raise the version. PyPI [never accepts a file name twice](https://docs.pypi.org/publishing/troubleshooting/), even after the file was deleted. [Yank](https://docs.pypi.org/project-management/yanking/) the defective version, so that pip no longer picks it by itself.
+- Never move or reuse a tag that was published.
 
-## Recovery and later releases
+## Before the final 1.0
 
-- For a failed Zenodo import, inspect the failed release in Zenodo and check the metadata before retrying. Avoid a second independent upload of the same release.
-- For a failed PyPI run, inspect which files actually arrived. Retry after correcting configuration if no files were published. For a partial upload, verify the existing hash and recover the missing file from that same build before deciding how to proceed. [PyPI does not allow filename reuse](https://docs.pypi.org/publishing/troubleshooting/).
-- For a new release, update the package, citation, changelog, documentation, workflow identity and exact filename checks together. Update the environment's allowed tag and repeat verification on the new commit. Keep earlier versions intact. A successful first PyPI publication converts the pending publisher into a regular publisher.
+- Compare the [public interface](api_compatibility.md) with earlier applications. The checks on GitHub run the original [0.3.0 tests](https://github.com/TengWANG25/qtransient/tree/v0.3.0/tests) on the installed wheel.
+- Run the [replication protocol](replication.md) with `--require-ngspice`, run the notebooks and compare the results with the [archived data](../benchmarks). Report failed and skipped cases.
+- Rehearse the [two-polarity experiment](hardware.md#rehearse-a-physical-trial-locally) and replay it in a new process. Record a trial on a physical device separately, with an approval and a budget.
+- Resolve the open defects and collect [results from other researchers](../CONTRIBUTING.md#reproduce-a-study). Say that others use the package only with evidence.
