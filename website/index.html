@@ -12,7 +12,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar"><a class="brand" href="#main"><img src="mark.svg" width="34" height="34" alt="">qtransient</a>
 <nav aria-label="Documentation"><a href="#start">Quick start</a><a href="#models">Models</a><a href="#tutorials">Tutorials</a><a href="#api">API</a><a href="#quantum">Quantum research</a></nav>
-<a class="download" href="files/qtransient-1.0.0rc2.zip" download>Get 1.0.0rc2</a></div></header>
+<a class="download" href="files/qtransient-{{version}}.zip" download>Get {{version}}</a></div></header>
 <main id="main">
 <section class="intro"><div class="wrap split">
 <div><div class="label">Python library &nbsp; / &nbsp; Release candidate</div>
@@ -32,7 +32,7 @@
 <section id="start">
 <div class="label">Getting started</div><h2>Energize a line</h2>
 <p>Install the release candidate in a fresh Python environment. It needs only NumPy and SciPy.</p>
-<pre><code>python -m pip install https://github.com/TengWANG25/qtransient/archive/refs/heads/main.zip</code></pre>
+<pre><code>python -m pip install qtransient</code></pre>
 <p>Then close a 230 kV source onto a 100 km line whose far end is open. The three breaker poles close together at the voltage peak of phase a.</p>
 <pre id="first-example"><code><b>import</b> qtransient <b>as</b> qt
 
@@ -55,7 +55,7 @@ run = qt.simulate(net, dt=10e-6, t_end=50e-3)
 <b>for</b> phase <b>in</b> "abc":
     print(phase, round(abs(run.v(f"{phase}10")).max() / peak, 2), "pu")</code></pre>
 <p class="result"><strong>Expected output</strong> &nbsp; <code>a 2.31 pu</code>, <code>b 1.55 pu</code>, <code>c 1.59 pu</code>. A quarter of the time step and four times as many sections give 2.27 pu in phase a. The <a href="files/examples/first_simulation.py" download>script behind the plot</a> names the source of the line data.</p>
-<p>To run the tests, notebooks and studies, extract the <a href="files/qtransient-1.0.0rc2.zip" download>candidate ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. This also installs the test and plotting tools.</p>
+<p>To run the tests, notebooks and studies, extract the <a href="files/qtransient-{{version}}.zip" download>candidate ZIP</a> and open a terminal in the folder containing <code>pyproject.toml</code>. This also installs the test and plotting tools.</p>
 <pre><code>python -m pip install -e ".[dev]"
 python -m pytest -q</code></pre>
 </section>
@@ -383,5 +383,5 @@ report.to_json("results.json")</code></pre>
 <p>qtransient is MIT-licensed research software by Teng Wang. Cite the software version and the algorithms you use. The source archive contains the test suite, contribution guide and development roadmap.</p>
 <p class="links"><a href="files/CITATION.cff" download>Citation file</a><a href="files/CONTRIBUTING.md" download>Contributing</a><a href="files/ROADMAP.md" download>Roadmap</a><a href="files/LICENSE" download>MIT license</a></p>
 </section></div></div>
-</main><footer><div class="wrap"><strong>qtransient</strong><span>v1.0.0rc2 &nbsp; / &nbsp; Release candidate</span><a href="#main">Back to top</a></div></footer>
+</main><footer><div class="wrap"><strong>qtransient</strong><span>v{{version}} &nbsp; / &nbsp; Release candidate</span><a href="#main">Back to top</a></div></footer>
 </body></html>

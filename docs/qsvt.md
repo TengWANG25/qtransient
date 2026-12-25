@@ -9,7 +9,7 @@
 NWQLib needs Python 3.12 or later. The `nwqlib` extra installs it together with Qiskit.
 
 ```bash
-python -m pip install "qtransient[nwqlib] @ https://github.com/TengWANG25/qtransient/archive/refs/heads/main.zip"
+python -m pip install "qtransient[nwqlib]"
 ```
 
 ## Energize a line

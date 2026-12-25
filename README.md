@@ -1,6 +1,7 @@
 # qtransient
 
 [![tests](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml/badge.svg)](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/qtransient)](https://pypi.org/project/qtransient/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [Documentation](https://tengwang25.github.io/qtransient/) · [Tutorials](notebooks/README.md) · [What it simulates](#what-you-can-simulate) · [Validation](#how-it-was-checked) · [Quantum solver research](docs/quantum_solvers.md)
@@ -14,10 +15,10 @@ qtransient simulates electromagnetic transients (EMT) and power flow in Python. 
 Use Python 3.10 or later in a virtual environment.
 
 ```bash
-python -m pip install https://github.com/TengWANG25/qtransient/archive/refs/heads/main.zip
+python -m pip install qtransient
 ```
 
-The package needs only NumPy and SciPy. It is not on PyPI yet. This command installs the release candidate 1.0.0rc2. The latest official release is [0.3.0](https://github.com/TengWANG25/qtransient/releases/tag/v0.3.0), and the [migration guide](docs/api_compatibility.md) lists what changed since then.
+The package needs only NumPy and SciPy. Version 1.0 is a release candidate for now. The [changelog](CHANGELOG.md) says what is new, and the [migration guide](docs/api_compatibility.md) lists what changed since 0.3.0.
 
 ## First simulation
 

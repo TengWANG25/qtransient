@@ -61,7 +61,7 @@ change results within a major version.
 
 The import `qt.inverter` remains available. Its contents and the switching,
 probe, measurement, noise, hardware and validation modules remain
-experimental. So do the additions after 1.0.0rc2: `FeedbackSolver`, the
+experimental. So do the additions in 1.0.0rc3: `FeedbackSolver`, the
 shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](feedback.md)), the `statistical`, `qae` and `resources` modules
 ([guide](statistical_switching.md)), `powerflow.write_psse_raw`
@@ -82,8 +82,8 @@ solver configuration, inputs and seeds alongside the results.
 ## Migration notes
 
 - **Qiskit is optional.** The package installs with NumPy and SciPy alone.
-  Install the `quantum` extra, for example with
-  `python -m pip install ".[quantum]"` in a source checkout, for scripts that
+  Install the `quantum` extra with
+  `python -m pip install "qtransient[quantum]"` for scripts that
   build a circuit, use `mode="circuit"`, count gates, pass an `estimator` to
   `VQLSSolver`, or import `qtransient.measurement`, `qtransient.noise` or
   `qtransient.hardware`. Without Qiskit they raise an `ImportError` that says
