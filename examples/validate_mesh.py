@@ -13,6 +13,7 @@ from pypower.idx_brch import (
 )
 from pypower.idx_bus import BS, BUS_I, BUS_TYPE, GS, PD, PQ, PV, QD, VA, VM
 from pypower.idx_gen import GEN_BUS, GEN_STATUS, PG, QG
+from pypower_dc import rundcpf
 
 import qtransient as qt
 from qtransient import powerflow as pf
@@ -87,7 +88,7 @@ def compare(name, ppc, ac):
     else:
         run = pf.dc_power_flow(case, solver=solver, tol=TOL)
     options = pp.ppoption(VERBOSE=0, OUT_ALL=0, PF_ALG=1, PF_TOL=1e-10, ENFORCE_Q_LIMS=False)
-    ref, ok = (pp.runpf if ac else pp.rundcpf)(ppc, options)
+    ref, ok = (pp.runpf if ac else rundcpf)(ppc, options)
     if not (ok and run.converged):
         raise ArithmeticError(f"{name} {run.method} convergence failure, PYPOWER={ok}, "
                               f"qtransient={run.converged}")

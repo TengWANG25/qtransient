@@ -1,9 +1,14 @@
+import sys
 from importlib.util import find_spec
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 import qtransient as qt
+
+# Scripts in examples import each other, so they have to find their neighbors
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
 
 # Qiskit is optional. Mark a test with this if it builds or runs a circuit.
 needs_qiskit = pytest.mark.skipif(find_spec("qiskit") is None, reason="needs the quantum extra")
