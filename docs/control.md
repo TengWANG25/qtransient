@@ -55,7 +55,7 @@ A control takes one argument. We call it `now`, because it stands for the circui
 | `now.cancel(name)` | Forget the changes of a switch or resistor that are still ahead |
 | `now.resistance(name, ohms, at=None)` | Change a resistor |
 | `now.source(name, value)` | Set a voltage or current source |
-| `now.set(name, value)` | Change a set-point of a [grid-following](grid_following.md) or [grid-forming](grid_forming.md) inverter, such as `"PV.p"` or `"BESS.v_pu"`, or of a [generator](synchronous_generator.md), such as `"G1.p_w"`, the load of a [motor](induction_motor.md), such as `"M1.load_pu"`, or an attribute of a [user-defined model](models.md), such as `"servers.watts"` |
+| `now.set(name, value)` | Change a set-point of a [grid-following](grid_following.md) or [grid-forming](grid_forming.md) inverter, such as `"PV.p"` or `"BESS.v_pu"`, or of a [generator](synchronous_generator.md), such as `"G1.p_w"`, the load of a [motor](induction_motor.md), such as `"M1.load_pu"`, the number of [single-phase motors](single_phase_motor.md), such as `"AC.units"`, or an attribute of a [user-defined model](models.md), such as `"servers.watts"` |
 | `now.signal(name)` | Signal of an inverter, a [battery](battery.md), a motor, a generator or a user-defined model at this sample, such as `"PV.v"`, `"B.soc"` or `"M1.rpm"`, or the last recorded value |
 | `now.record(name, value)` | Keep a value in `run.signals[name]` |
 

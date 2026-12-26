@@ -78,7 +78,9 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 `add_induction_motor` ([guide](induction_motor.md)) and
 `add_synchronous_generator` with `SEXS` and `TGOV1`
 ([guide](synchronous_generator.md)), which came with 1.0.0rc5, and for
-`add_grid_forming_inverter` ([guide](grid_forming.md)), which is new. Pin an exact
+`add_grid_forming_inverter` ([guide](grid_forming.md)) and
+`add_single_phase_motor` with `compressor_load`
+([guide](single_phase_motor.md)), which are new. Pin an exact
 version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,

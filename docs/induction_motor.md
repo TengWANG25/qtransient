@@ -73,7 +73,7 @@ sag of 100 ms: 1768 rpm and 62 A at the end
 sag of 150 ms: 1 rpm and 203 A at the end
 ```
 
-After 150 ms the motor is too slow to carry its load, so it stalls. It then draws more than three times its normal current until something disconnects it. When a fault makes many motors stall, the voltage of the distribution grid does not recover promptly. This is known as [fault-induced delayed voltage recovery](https://selinc.com/api/download/114667). Mainly motors of air conditioners are behind it. The single-phase ones among them need another model.
+After 150 ms the motor is too slow to carry its load, so it stalls. It then draws more than three times its normal current until something disconnects it. When a fault makes many motors stall, the voltage of the distribution grid does not recover promptly. This is known as [fault-induced delayed voltage recovery](https://selinc.com/api/download/114667). Mainly motors of air conditioners are behind it. The single-phase ones among them have [their own element](single_phase_motor.md).
 
 ## Trip the motor or change its load
 
@@ -243,7 +243,7 @@ These are medians of seven runs with 2,000 steps each, on one thread of a cloud 
 ## Limits
 
 - **No saturation.** The core and the leakage paths are linear. So a motor that is cut off together with large capacitors can excite itself without limit. In a real motor the saturation of the core limits the voltage.
-- **Squirrel cages and three phases only.** There are no terminals for a wound rotor and no single-phase motors.
+- **Squirrel cages and three phases only.** There are no terminals for a wound rotor. For one phase use [`add_single_phase_motor`](single_phase_motor.md).
 - **Losses.** There are no core losses and no friction. Add friction to the load.
 - **One mass.** The shaft does not twist. Motor and load turn together.
 - **No neutral.** The star point is not connected, so no zero-sequence current flows into the motor.

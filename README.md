@@ -69,6 +69,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Grid-forming inverters, for example of a battery that supplies an island | `add_grid_forming_inverter` | [Example](#add-a-grid-forming-inverter), [guide](docs/grid_forming.md) |
 | Battery storage with its state of charge, on the DC side of an inverter | `add_battery` | [Example](docs/battery.md#a-first-battery-storage), [guide](docs/battery.md) |
 | Induction motors with one or two cages, their shaft and load | `add_induction_motor` | [Example](#start-an-induction-motor), [guide](docs/induction_motor.md) |
+| Single-phase motors of air conditioners, one or many at once | `add_single_phase_motor` | [Example](#stall-an-air-conditioner), [guide](docs/single_phase_motor.md) |
 | Synchronous generators with their exciter, governor and turbine | `add_synchronous_generator` | [Example](#add-a-synchronous-generator), [guide](docs/synchronous_generator.md) |
 | User-defined models, for example of a surge arrester or a constant-power load | `add_model` | [Example](#add-a-user-defined-model), [guide](docs/models.md) |
 | Transmission lines with travelling waves | `add_line` | [Example](#add-a-transmission-line), [guide](docs/line.md) |
@@ -83,7 +84,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 ## What it cannot do yet
 
 - **More ready-made converters.** Grid-following and grid-forming inverters with an averaged bridge and a PI controller are included. There is no thyristor bridge, so you write its control yourself.
-- **Nonlinear devices.** There are no built-in single-phase motors or surge arresters. Write them as [user-defined models](docs/models.md). The cores of transformers and machines do not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
+- **Nonlinear devices.** There is no built-in surge arrester. Write it as a [user-defined model](docs/models.md). The cores of transformers and machines do not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
 - **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
 - **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow. Motors and generators can [settle at their load](docs/synchronous_generator.md#start-with-a-load) first.
 - **Reactive limits.** AC power flow does not enforce the reactive power limits of generators.
@@ -96,7 +97,7 @@ The [roadmap](ROADMAP.md) lists planned work.
 | --- | --- |
 | PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)). In 24 runs with diode rectifiers both programs approach the exact solution as the step shrinks. At 20 µs their line currents are at most 0.38 A apart, with peaks of up to 1.54 kA ([study](docs/rectifier.md#against-pscad)). With a grid-following inverter PSCAD approaches the exact solution too, but its control blocks act one step late. During a sag its current is up to 29 A off at 20 µs, with a peak of 1.90 kA. On a weak grid the delay hides an instability at every step from 50 down to 5 µs ([study](docs/grid_following.md#against-pscad)). With an almost empty battery behind the inverter PSCAD's current is up to 34 A off at 20 µs, with a peak of 1.39 kA ([study](docs/battery.md#against-pscad)). PSCAD's induction motors use the voltage of the step before. During a start its current is up to 2.4 A off at 20 µs, with a peak of 445 A ([study](docs/induction_motor.md#against-pscad)). So do its synchronous generators. When one of them feeds an island, its current is up to 59 A off at 20 µs, with a peak of 3.60 kA ([study](docs/synchronous_generator.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and a rectifier during a voltage sag within 0.13 A of 2.40 kA ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and a rectifier during a voltage sag within 0.13 A of 2.40 kA ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a single-phase motor that rides through a sag within 0.036 A of 220 A ([study](docs/single_phase_motor.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)) |
 | PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
@@ -309,6 +310,41 @@ The [motor example](examples/motor_start.py) puts this motor behind a transforme
 ![Bus voltage, current, speed and torque of the motor](examples/motor_start.png)
 
 The [guide](docs/induction_motor.md) shows a running motor that stalls after a voltage sag, covers motors with two cages and lists example data. Induction motors need version 1.0.0rc5 or later.
+
+## Stall an air conditioner
+
+A fault in a street lasts for about five cycles. Behind it run the motors of a hundred air conditioners.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("hot afternoon")
+net.add_voltage_source("V", "grid", "0", qt.sine(240 * 2**0.5, 60), r_series=4e-3)
+net.add_inductor("L", "grid", "homes", 24e-6)
+net.add_switch("fault", "homes", "0", on_ohm=5e-3, closed=False)
+net.add_single_phase_motor("AC", ["homes", "0"], rated_va=3500, rated_v=240, frequency_hz=60,
+                           load_pu=1.0448, units=100, running=True)
+
+def clear(now):
+    if now.t > 0.2 + 5 / 60:
+        now.trip("fault")
+
+run = qt.simulate(net, dt=100e-6, t_end=1, control=clear, events=[qt.SwitchEvent(0.2, "fault", True)])
+for t in (0.19, 0.99):
+    speed, volts = (run.signals[name][round(t / 100e-6)] for name in ("AC.rpm", "AC.v"))
+    print(f"{t} s: {speed:.0f} rpm at {volts:.0f} V")
+```
+
+```text
+0.19 s: 3508 rpm at 233 V
+0.99 s: 0 rpm at 169 V
+```
+
+After the fault the motors stand still. They draw almost five times their normal current and keep the voltage low until something disconnects them. A [larger example](examples/delayed_voltage_recovery.py) has 1,260 air conditioners with their thermal protection. After a sag to 60 % the voltage passes 90 % only 11.8 s later.
+
+![Voltage of the homes, speed and reactive power of the motors after two voltage sags](examples/delayed_voltage_recovery.png)
+
+The [guide](docs/single_phase_motor.md) shows how the instant of a sag can decide, gives the data of two motors and compares the typical one with laboratory tests. Version 1.0.0rc5 on PyPI does not have this motor yet, so it needs the [development version](docs/single_phase_motor.md).
 
 ## Add a synchronous generator
 

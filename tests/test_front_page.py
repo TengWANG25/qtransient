@@ -21,7 +21,8 @@ BLOCK = re.compile(r"```python\n(.*?)```\n\n```text\n(.*?)```", re.S)
 PAGES = {name: (ROOT / name).read_text(encoding="utf-8")
          for name in ("README.md", "PYPI.md", "docs/control.md", "docs/transformer.md", "docs/line.md",
                       "docs/rectifier.md", "docs/grid_following.md", "docs/battery.md", "docs/models.md",
-                      "docs/induction_motor.md", "docs/synchronous_generator.md", "docs/grid_forming.md")}
+                      "docs/induction_motor.md", "docs/synchronous_generator.md", "docs/grid_forming.md",
+                      "docs/single_phase_motor.md")}
 EXAMPLES = [(name, *pair) for name, text in PAGES.items() for pair in BLOCK.findall(text)]
 
 
