@@ -1,0 +1,73 @@
+case,reference,quantity,unit,dt_s,max_error,peak,solves
+island with a short circuit,differential equations,phase current,A,5e-05,19.1173,2291.58,7253
+island with a short circuit,differential equations,voltage,V,5e-05,2.08081,418.776,7253
+island with a short circuit,differential equations,frequency,Hz,5e-05,5.60268e-05,60,7253
+island with a short circuit,differential equations,bridge voltage,V,5e-05,1.50983,507.689,7253
+island with a short circuit,differential equations,phase current,A,2e-05,4.53523,2291.58,18056
+island with a short circuit,differential equations,voltage,V,2e-05,0.20756,418.776,18056
+island with a short circuit,differential equations,frequency,Hz,2e-05,8.9432e-06,60,18056
+island with a short circuit,differential equations,bridge voltage,V,2e-05,0.13081,507.689,18056
+island with a short circuit,differential equations,phase current,A,1e-05,1.1382,2291.58,36053
+island with a short circuit,differential equations,voltage,V,1e-05,0.0631959,418.776,36053
+island with a short circuit,differential equations,frequency,Hz,1e-05,2.51839e-06,60,36053
+island with a short circuit,differential equations,bridge voltage,V,1e-05,0.0422673,507.689,36053
+island with a short circuit,differential equations,phase current,A,5e-06,0.300571,2291.58,72054
+island with a short circuit,differential equations,voltage,V,5e-06,0.0167597,418.776,72054
+island with a short circuit,differential equations,frequency,Hz,5e-06,6.23955e-07,60,72054
+island with a short circuit,differential equations,bridge voltage,V,5e-06,0.0114334,507.689,72054
+sag with a phase jump,differential equations,phase current,A,5e-05,0.285536,2077.24,8012
+sag with a phase jump,differential equations,voltage,V,5e-05,0.15379,406.972,8012
+sag with a phase jump,differential equations,frequency,Hz,5e-05,3.87023e-05,61.2656,8012
+sag with a phase jump,differential equations,bridge voltage,V,5e-05,0.153446,530.048,8012
+sag with a phase jump,differential equations,phase current,A,2e-05,0.0451622,2077.24,20012
+sag with a phase jump,differential equations,voltage,V,2e-05,0.0249025,406.972,20012
+sag with a phase jump,differential equations,frequency,Hz,2e-05,6.09448e-06,61.2656,20012
+sag with a phase jump,differential equations,bridge voltage,V,2e-05,0.0249411,530.048,20012
+sag with a phase jump,differential equations,phase current,A,1e-05,0.0112023,2077.24,40012
+sag with a phase jump,differential equations,voltage,V,1e-05,0.00620395,406.972,40012
+sag with a phase jump,differential equations,frequency,Hz,1e-05,1.54461e-06,61.2656,40012
+sag with a phase jump,differential equations,bridge voltage,V,1e-05,0.00615716,530.048,40012
+sag with a phase jump,differential equations,phase current,A,5e-06,0.00326639,2077.24,80012
+sag with a phase jump,differential equations,voltage,V,5e-06,0.00157421,406.972,80012
+sag with a phase jump,differential equations,frequency,Hz,5e-06,3.86363e-07,61.2656,80012
+sag with a phase jump,differential equations,bridge voltage,V,5e-06,0.00153233,530.048,80012
+sag of one phase,differential equations,phase current,A,5e-05,0.797676,2031.29,8012
+sag of one phase,differential equations,voltage,V,5e-05,0.336206,397.4,8012
+sag of one phase,differential equations,frequency,Hz,5e-05,7.44206e-05,61.2656,8012
+sag of one phase,differential equations,bridge voltage,V,5e-05,0.405029,496.471,8012
+sag of one phase,differential equations,phase current,A,2e-05,0.13117,2031.29,20012
+sag of one phase,differential equations,voltage,V,2e-05,0.0540509,397.4,20012
+sag of one phase,differential equations,frequency,Hz,2e-05,1.13066e-05,61.2656,20012
+sag of one phase,differential equations,bridge voltage,V,2e-05,0.0652384,496.471,20012
+sag of one phase,differential equations,phase current,A,1e-05,0.0295689,2031.29,40012
+sag of one phase,differential equations,voltage,V,1e-05,0.0134675,397.4,40012
+sag of one phase,differential equations,frequency,Hz,1e-05,2.81057e-06,61.2656,40012
+sag of one phase,differential equations,bridge voltage,V,1e-05,0.0163072,496.471,40012
+sag of one phase,differential equations,phase current,A,5e-06,0.00776383,2031.29,80012
+sag of one phase,differential equations,voltage,V,5e-06,0.00337137,397.4,80012
+sag of one phase,differential equations,frequency,Hz,5e-06,7.02467e-07,61.2656,80012
+sag of one phase,differential equations,bridge voltage,V,5e-06,0.00408832,496.471,80012
+island with an almost empty battery,differential equations,phase current,A,5e-05,0.171624,1454.65,6033
+island with an almost empty battery,differential equations,voltage,V,5e-05,0.108321,397.212,6033
+island with an almost empty battery,differential equations,frequency,Hz,5e-05,5.74248e-06,60,6033
+island with an almost empty battery,differential equations,bridge voltage,V,5e-05,0.00295859,488.408,6033
+island with an almost empty battery,differential equations,battery current,A,5e-05,6.78921,2550.82,6033
+island with an almost empty battery,differential equations,DC voltage,V,5e-05,0.369794,831.438,6033
+island with an almost empty battery,differential equations,phase current,A,2e-05,0.0281533,1454.65,15033
+island with an almost empty battery,differential equations,voltage,V,2e-05,0.0177481,397.212,15033
+island with an almost empty battery,differential equations,frequency,Hz,2e-05,9.19146e-07,60,15033
+island with an almost empty battery,differential equations,bridge voltage,V,2e-05,0.00047348,488.408,15033
+island with an almost empty battery,differential equations,battery current,A,2e-05,1.08645,2550.82,15033
+island with an almost empty battery,differential equations,DC voltage,V,2e-05,0.0591812,831.438,15033
+island with an almost empty battery,differential equations,phase current,A,1e-05,0.00709714,1454.65,30033
+island with an almost empty battery,differential equations,voltage,V,1e-05,0.00447335,397.212,30033
+island with an almost empty battery,differential equations,frequency,Hz,1e-05,2.29816e-07,60,30033
+island with an almost empty battery,differential equations,bridge voltage,V,1e-05,0.000118397,488.408,30033
+island with an almost empty battery,differential equations,battery current,A,1e-05,0.271618,2550.82,30033
+island with an almost empty battery,differential equations,DC voltage,V,1e-05,0.0147958,831.438,30033
+island with an almost empty battery,differential equations,phase current,A,5e-06,0.00178171,1454.65,60033
+island with an almost empty battery,differential equations,voltage,V,5e-06,0.00112297,397.212,60033
+island with an almost empty battery,differential equations,frequency,Hz,5e-06,5.7458e-08,60,60033
+island with an almost empty battery,differential equations,bridge voltage,V,5e-06,2.96032e-05,488.408,60033
+island with an almost empty battery,differential equations,battery current,A,5e-06,0.0679049,2550.82,60033
+island with an almost empty battery,differential equations,DC voltage,V,5e-06,0.00369897,831.438,60033

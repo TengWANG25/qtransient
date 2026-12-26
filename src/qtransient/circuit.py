@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, Union
 
-from . import battery, generator, grid_following, line, models, motor, rectifier, transformer
+from . import battery, generator, grid_following, grid_forming, line, models, motor, rectifier, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -295,6 +295,80 @@ class Circuit:
                            capacitor_pu=capacitor_pu, damping_pu=damping_pu, current_loop_s=current_loop_s,
                            pll_hz=pll_hz, voltage_filter_s=voltage_filter_s, current_limit_pu=current_limit_pu,
                            priority=priority)
+        return self
+
+    def add_grid_forming_inverter(self, name: str, nodes: Sequence[str], *, rated_va: float, rated_v: float,
+                                  frequency_hz: float, p_w: WaveformLike = 0.0, q_var: WaveformLike = 0.0,
+                                  v_pu: WaveformLike = 1.0, dc: Optional[Sequence[str]] = None,
+                                  filter_x_pu: float = 0.15, filter_r_pu: float = 0.005,
+                                  capacitor_pu: float = 0.05, damping_pu: float = 0.5,
+                                  p_droop_pu: float = 0.01, q_droop_pu: float = 0.05,
+                                  p_filter_s: float = 0.01, q_filter_s: float = 0.01,
+                                  voltage_filter_s: float = 0.01, voltage_loop_s: float = 0.17,
+                                  current_limit_pu: float = 1.2, current_loop_s: float = 1e-3,
+                                  start_s: float = 0.05, rise_s: float = 0.1, angle_deg: float = 0.0) -> "Circuit":
+        """Three-phase grid-forming inverter with an averaged bridge, an LC filter and its controls.
+
+        The bridge is a voltage source behind the inductor of the filter. Its frequency falls
+        with the active power that it delivers and its voltage with the reactive power, as in
+        the model REGFM_A1. So it can supply an island alone, share the load with other
+        sources, or work on a grid. The current stays below a limit.
+
+        Parameters
+        ----------
+        nodes : three node names
+            Phases a, b and c.
+        rated_va, rated_v, frequency_hz : float
+            Rated power of all phases, voltage between phases (RMS) and frequency.
+        p_w, q_var, v_pu : float or callable
+            Set-points: the frequency is the rated one when the inverter delivers ``p_w``, and
+            the voltage at the terminals is ``v_pu`` when it delivers ``q_var``. They can be
+            functions of time. A control changes them with ``now.set("name.p_w", watts)``.
+        dc : two node names, optional
+            Plus and minus of the DC side. The bridge takes its power from there, and the
+            voltage between them limits what it can give. It starts when this voltage
+            reaches the peak of the voltage between two phases. Put a capacitor between
+            the two nodes and connect one of them to ground.
+        filter_x_pu, filter_r_pu : float
+            Reactance and resistance between the bridge and the terminals.
+        capacitor_pu, damping_pu : float
+            Susceptance of the capacitors at the terminals and the resistor in
+            series with each of them.
+        p_droop_pu, q_droop_pu : float
+            How far the frequency falls between no load and rated active power, and the
+            voltage between no load and rated reactive power, as shares of the rated values.
+        p_filter_s, q_filter_s, voltage_filter_s : float
+            Time constants with which the controls measure the active power, the reactive
+            power and the voltage. A larger ``p_filter_s`` acts like inertia.
+        voltage_loop_s : float
+            Time constant with which the control corrects the voltage at the terminals.
+        current_limit_pu, current_loop_s : float
+            Largest current of the bridge, and the time constant with which a current
+            controller keeps it at this limit.
+        start_s, rise_s, angle_deg : float
+            Time at which the bridge starts. If there is a voltage at its terminals then, it
+            takes over its magnitude and angle. Otherwise its own voltage rises to the
+            set-point within ``rise_s``, with an angle like that of :func:`qtransient.sine`.
+
+        Per-unit values refer to ``rated_va`` and ``rated_v``. Results give the
+        currents out of the terminals as ``name.a``, ``name.b`` and ``name.c``.
+        ``run.signals`` has ``name.p`` and ``name.q``, the voltage between phases
+        ``name.v`` (RMS), the frequency ``name.hz`` and the angle ``name.delta`` of the
+        inverter in degrees, the current of the bridge along its voltage and across it,
+        ``name.id`` and ``name.iq`` (peak values), and the voltage between phases that the
+        bridge gives, ``name.e`` (RMS).
+
+        With ``dc`` there is also the current that the inverter takes at plus,
+        ``name.dc``. The signal ``name.m`` is the share that ``name.e`` has of the
+        largest voltage that the DC side allows. The inverter works with every linear solver.
+        """
+        grid_forming.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz, p_w=p_w,
+                         q_var=q_var, v_pu=v_pu, dc=dc, filter_x_pu=filter_x_pu, filter_r_pu=filter_r_pu,
+                         capacitor_pu=capacitor_pu, damping_pu=damping_pu, p_droop_pu=p_droop_pu,
+                         q_droop_pu=q_droop_pu, p_filter_s=p_filter_s, q_filter_s=q_filter_s,
+                         voltage_filter_s=voltage_filter_s, voltage_loop_s=voltage_loop_s,
+                         current_limit_pu=current_limit_pu, current_loop_s=current_loop_s, start_s=start_s,
+                         rise_s=rise_s, angle_deg=angle_deg)
         return self
 
     def add_battery(self, name: str, plus: str, minus: str, *, open_circuit_v, capacity_ah: float,
