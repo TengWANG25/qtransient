@@ -1,10 +1,6 @@
 # Induction motors
 
-`add_induction_motor` adds a three-phase squirrel-cage motor with its shaft and load. The motor has one or two cages. The interface is experimental and can still change. Version 1.0.0rc4 on PyPI does not have it yet. Until the next release, install the development version:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
+`add_induction_motor` adds a three-phase squirrel-cage motor with its shaft and load. The motor has one or two cages. Induction motors need version 1.0.0rc5 or later. The interface is experimental and can still change.
 
 ## A first motor start
 

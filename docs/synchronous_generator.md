@@ -1,10 +1,6 @@
 # Synchronous generators
 
-`add_synchronous_generator` adds a three-phase synchronous machine with its turbine or engine, such as a standby generator or a turbine generator. It has a field winding and two or three damper windings. An exciter can control its voltage and a governor its power. The interface is experimental and can still change. Version 1.0.0rc4 on PyPI does not have it yet. Until the next release, install the development version:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
+`add_synchronous_generator` adds a three-phase synchronous machine with its turbine or engine, such as a standby generator or a turbine generator. It has a field winding and two or three damper windings. An exciter can control its voltage and a governor its power. Synchronous generators need version 1.0.0rc5 or later. The interface is experimental and can still change.
 
 ## How far does the voltage dip?
 

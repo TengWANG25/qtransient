@@ -278,7 +278,7 @@ The [motor example](examples/motor_start.py) puts this motor behind a transforme
 
 ![Bus voltage, current, speed and torque of the motor](examples/motor_start.png)
 
-The [guide](docs/induction_motor.md) shows a running motor that stalls after a voltage sag, covers motors with two cages and lists example data. Version 1.0.0rc4 on PyPI does not have the motor yet, so it needs the [development version](docs/induction_motor.md).
+The [guide](docs/induction_motor.md) shows a running motor that stalls after a voltage sag, covers motors with two cages and lists example data. Induction motors need version 1.0.0rc5 or later.
 
 ## Add a synchronous generator
 
@@ -310,7 +310,7 @@ The [standby generator example](examples/standby_generator.py) also starts the m
 
 ![Voltage and frequency of the bus, power and field of the generator](examples/standby_generator.png)
 
-The [guide](docs/synchronous_generator.md) compares the voltage dips with the data sheet of this generator. It also shows how long a fault near a turbine generator may last, and how to replace the governor by a control of your own. Version 1.0.0rc4 on PyPI does not have the generator yet, so it needs the [development version](docs/synchronous_generator.md).
+The [guide](docs/synchronous_generator.md) compares the voltage dips with the data sheet of this generator. It also shows how long a fault near a turbine generator may last, and how to replace the governor by a control of your own. Synchronous generators need version 1.0.0rc5 or later.
 
 ## Add a user-defined model
 
