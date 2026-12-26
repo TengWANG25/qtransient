@@ -1,0 +1,81 @@
+case,reference,quantity,unit,dt_s,max_error,peak,solves
+start with a small load,differential equations,current,A,5e-05,0.0323491,121.793,10001
+start with a small load,differential equations,voltage,V,5e-05,0.0188123,338.017,10001
+start with a small load,differential equations,capacitor voltage,V,5e-05,0.142872,565.719,10001
+start with a small load,differential equations,torque,N m,5e-05,0.0237299,29.5734,10001
+start with a small load,differential equations,speed,rpm,5e-05,0.472829,3743.51,10001
+start with a small load,differential equations,current,A,2e-05,0.00519237,121.793,25001
+start with a small load,differential equations,voltage,V,2e-05,0.00302807,338.017,25001
+start with a small load,differential equations,capacitor voltage,V,2e-05,0.0229405,565.719,25001
+start with a small load,differential equations,torque,N m,2e-05,0.00380971,29.5734,25001
+start with a small load,differential equations,speed,rpm,2e-05,0.0759627,3743.51,25001
+start with a small load,differential equations,current,A,1e-05,0.00131207,121.793,50001
+start with a small load,differential equations,voltage,V,1e-05,0.000773448,338.017,50001
+start with a small load,differential equations,capacitor voltage,V,1e-05,0.00580779,565.719,50001
+start with a small load,differential equations,torque,N m,1e-05,0.000962618,29.5734,50001
+start with a small load,differential equations,speed,rpm,1e-05,0.0192601,3743.51,50001
+start with a small load,differential equations,current,A,5e-06,0.000342013,121.793,100001
+start with a small load,differential equations,voltage,V,5e-06,0.00020995,338.017,100001
+start with a small load,differential equations,capacitor voltage,V,5e-06,0.00152483,565.719,100001
+start with a small load,differential equations,torque,N m,5e-06,0.000250812,29.5734,100001
+start with a small load,differential equations,speed,rpm,5e-06,0.00508511,3743.51,100001
+sag at a zero of the voltage,differential equations,current,A,5e-05,0.058424,352.833,12006
+sag at a zero of the voltage,differential equations,voltage,V,5e-05,0.0069994,325.173,12006
+sag at a zero of the voltage,differential equations,capacitor voltage,V,5e-05,0.266119,566.589,12006
+sag at a zero of the voltage,differential equations,torque,N m,5e-05,0.04797,87.5417,12006
+sag at a zero of the voltage,differential equations,speed,rpm,5e-05,0.953055,3623.34,12006
+sag at a zero of the voltage,differential equations,current,A,2e-05,0.00934823,352.833,30006
+sag at a zero of the voltage,differential equations,voltage,V,2e-05,0.00111578,325.173,30006
+sag at a zero of the voltage,differential equations,capacitor voltage,V,2e-05,0.0423239,566.589,30006
+sag at a zero of the voltage,differential equations,torque,N m,2e-05,0.00833076,87.5417,30006
+sag at a zero of the voltage,differential equations,speed,rpm,2e-05,0.171088,3623.34,30006
+sag at a zero of the voltage,differential equations,current,A,1e-05,0.00233698,352.833,60006
+sag at a zero of the voltage,differential equations,voltage,V,1e-05,0.000279969,325.173,60006
+sag at a zero of the voltage,differential equations,capacitor voltage,V,1e-05,0.0105769,566.589,60006
+sag at a zero of the voltage,differential equations,torque,N m,1e-05,0.00226142,87.5417,60006
+sag at a zero of the voltage,differential equations,speed,rpm,1e-05,0.0439052,3623.34,60006
+sag at a zero of the voltage,differential equations,current,A,5e-06,0.000584153,352.833,120006
+sag at a zero of the voltage,differential equations,voltage,V,5e-06,6.94963e-05,325.173,120006
+sag at a zero of the voltage,differential equations,capacitor voltage,V,5e-06,0.0026486,566.589,120006
+sag at a zero of the voltage,differential equations,torque,N m,5e-06,0.000494191,87.5417,120006
+sag at a zero of the voltage,differential equations,speed,rpm,5e-06,0.0104738,3623.34,120006
+sag at a peak of the voltage,differential equations,current,A,5e-05,0.22676,219.903,12006
+sag at a peak of the voltage,differential equations,voltage,V,5e-05,0.0406828,325.173,12006
+sag at a peak of the voltage,differential equations,capacitor voltage,V,5e-05,1.53756,566.589,12006
+sag at a peak of the voltage,differential equations,torque,N m,5e-05,0.197396,87.5417,12006
+sag at a peak of the voltage,differential equations,speed,rpm,5e-05,0.655914,3837.95,12006
+sag at a peak of the voltage,differential equations,current,A,2e-05,0.0360734,219.903,30006
+sag at a peak of the voltage,differential equations,voltage,V,2e-05,0.00652954,325.173,30006
+sag at a peak of the voltage,differential equations,capacitor voltage,V,2e-05,0.24683,566.589,30006
+sag at a peak of the voltage,differential equations,torque,N m,2e-05,0.0316033,87.5417,30006
+sag at a peak of the voltage,differential equations,speed,rpm,2e-05,0.102275,3837.95,30006
+sag at a peak of the voltage,differential equations,current,A,1e-05,0.0090582,219.903,60006
+sag at a peak of the voltage,differential equations,voltage,V,1e-05,0.00163653,325.173,60006
+sag at a peak of the voltage,differential equations,capacitor voltage,V,1e-05,0.0618344,566.589,60006
+sag at a peak of the voltage,differential equations,torque,N m,1e-05,0.00790624,87.5417,60006
+sag at a peak of the voltage,differential equations,speed,rpm,1e-05,0.0261342,3837.95,60006
+sag at a peak of the voltage,differential equations,current,A,5e-06,0.00227472,219.903,120006
+sag at a peak of the voltage,differential equations,voltage,V,5e-06,0.000410396,325.173,120006
+sag at a peak of the voltage,differential equations,capacitor voltage,V,5e-06,0.0154674,566.589,120006
+sag at a peak of the voltage,differential equations,torque,N m,5e-06,0.00197757,87.5417,120006
+sag at a peak of the voltage,differential equations,speed,rpm,5e-06,0.00668023,3837.95,120006
+hundred units on a weak grid,differential equations,current,A,5e-05,1.87982,6945.97,16006
+hundred units on a weak grid,differential equations,voltage,V,5e-05,0.055689,316.665,16006
+hundred units on a weak grid,differential equations,capacitor voltage,V,5e-05,0.139211,516.582,16006
+hundred units on a weak grid,differential equations,torque,N m,5e-05,0.0170082,18.7142,16006
+hundred units on a weak grid,differential equations,speed,rpm,5e-05,1.18527,3591.23,16006
+hundred units on a weak grid,differential equations,current,A,2e-05,0.300924,6945.97,40006
+hundred units on a weak grid,differential equations,voltage,V,2e-05,0.00895945,316.665,40006
+hundred units on a weak grid,differential equations,capacitor voltage,V,2e-05,0.022371,516.582,40006
+hundred units on a weak grid,differential equations,torque,N m,2e-05,0.00272212,18.7142,40006
+hundred units on a weak grid,differential equations,speed,rpm,2e-05,0.173673,3591.23,40006
+hundred units on a weak grid,differential equations,current,A,1e-05,0.0752307,6945.97,80006
+hundred units on a weak grid,differential equations,voltage,V,1e-05,0.00227967,316.665,80006
+hundred units on a weak grid,differential equations,capacitor voltage,V,1e-05,0.00566512,516.582,80006
+hundred units on a weak grid,differential equations,torque,N m,1e-05,0.000680644,18.7142,80006
+hundred units on a weak grid,differential equations,speed,rpm,1e-05,0.0440156,3591.23,80006
+hundred units on a weak grid,differential equations,current,A,5e-06,0.0187861,6945.97,160006
+hundred units on a weak grid,differential equations,voltage,V,5e-06,0.000609377,316.665,160006
+hundred units on a weak grid,differential equations,capacitor voltage,V,5e-06,0.00148634,516.582,160006
+hundred units on a weak grid,differential equations,torque,N m,5e-06,0.000170251,18.7142,160006
+hundred units on a weak grid,differential equations,speed,rpm,5e-06,0.0112096,3591.23,160006
