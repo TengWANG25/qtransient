@@ -1,12 +1,6 @@
 # Single-phase motors
 
-`add_single_phase_motor` adds a single-phase induction motor with a run capacitor, such as that of a residential air conditioner. One element can stand for many equal motors. Version 1.0.0rc5 on PyPI does not have it yet, so install the development version:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
-
-The interface is experimental and can still change.
+`add_single_phase_motor` adds a single-phase induction motor with a run capacitor, such as that of a residential air conditioner. One element can stand for many equal motors. Single-phase motors need version 1.0.0rc6 or later. The interface is experimental and can still change.
 
 ## Does an air conditioner stall?
 

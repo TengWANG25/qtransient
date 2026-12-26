@@ -1,10 +1,6 @@
 # Grid-forming inverters
 
-`add_grid_forming_inverter` puts a three-phase inverter into a network that makes a voltage of its own, for example the inverter of a battery. It can supply an island alone, share the load with generators and other inverters, or work on a grid. The model is averaged, so it has the controls and the filter of the inverter but no switching ripple. The interface is experimental and can still change. Version 1.0.0rc5 on PyPI does not have it yet. Until the next release, install the development version:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
+`add_grid_forming_inverter` puts a three-phase inverter into a network that makes a voltage of its own, for example the inverter of a battery. It can supply an island alone, share the load with generators and other inverters, or work on a grid. The model is averaged, so it has the controls and the filter of the inverter but no switching ripple. Grid-forming inverters need version 1.0.0rc6 or later. The interface is experimental and can still change.
 
 A [grid-following inverter](grid_following.md) measures the voltage of the grid and feeds a current into it. A grid-forming one [holds the voltage behind its filter nearly constant](https://www.nerc.com/comm/RSTC_Reliability_Guidelines/White_Paper_GFM_Functional_Specification.pdf) for the first instants after a disturbance, like a generator. Droops then change it slowly: more active power lowers the frequency, more reactive power the voltage.
 

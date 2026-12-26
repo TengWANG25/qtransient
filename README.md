@@ -278,7 +278,7 @@ A [larger example](examples/data_center_island.py) takes the grid away from a da
 
 ![Voltage and frequency of the bus and speed of the chiller with both inverters](examples/data_center_island.png)
 
-The [guide](docs/grid_forming.md) shares a load between two inverters, brings the frequency back to 60 Hz and shows how a fast measurement goes unstable on a strong grid. Version 1.0.0rc5 on PyPI does not have the grid-forming inverter yet, so it needs the [development version](docs/grid_forming.md).
+The [guide](docs/grid_forming.md) shares a load between two inverters, brings the frequency back to 60 Hz and shows how a fast measurement goes unstable on a strong grid. Grid-forming inverters need version 1.0.0rc6 or later.
 
 ## Start an induction motor
 
@@ -344,7 +344,7 @@ After the fault the motors stand still. They draw almost five times their normal
 
 ![Voltage of the homes, speed and reactive power of the motors after two voltage sags](examples/delayed_voltage_recovery.png)
 
-The [guide](docs/single_phase_motor.md) shows how the instant of a sag can decide, gives the data of two motors and compares the typical one with laboratory tests. Version 1.0.0rc5 on PyPI does not have this motor yet, so it needs the [development version](docs/single_phase_motor.md).
+The [guide](docs/single_phase_motor.md) shows how the instant of a sag can decide, gives the data of two motors and compares the typical one with laboratory tests. Single-phase motors need version 1.0.0rc6 or later.
 
 ## Add a synchronous generator
 
