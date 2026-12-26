@@ -83,7 +83,7 @@ class SchurSolver(LinearSolver):
         mask[r] = False
         e = np.flatnonzero(mask)
 
-        A = sp.csr_matrix(A, dtype=float, copy=True)
+        A = sp.csr_array(A, dtype=float, copy=True)
         A.sum_duplicates()
         A.eliminate_zeros()
         if not np.isfinite(A.data).all():

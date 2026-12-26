@@ -28,7 +28,8 @@ import warnings
 from dataclasses import dataclass
 
 import numpy as np
-import scipy.sparse as sp
+
+from ._sparse import csr, on_diagonal, stack
 
 #: Speed of light in km/s, the upper limit for a wave on a line.
 LIGHT = 299792.458
@@ -134,18 +135,19 @@ class Lines:
 
         size = len(nodes)
         ones, order = np.ones(size), np.arange(size)
-        member = sp.csr_matrix((ones, (order, self.group)))
-        mean = member @ sp.diags(1 / np.bincount(self.group)) @ member.T
-        split = sp.identity(size) - mean, mean
-        through = [sp.diags(1 / z[s]) @ split[s] for s in (0, 1)]
+        members = np.bincount(self.group)
+        member = csr(ones, order, self.group, (size, members.size))
+        mean = member @ on_diagonal(1 / members) @ member.T
+        split = on_diagonal(ones) - mean, mean
+        through = [on_diagonal(1 / z[s]) @ split[s] for s in (0, 1)]
         #: Terminal voltages from all node voltages, ground last.
-        self.at = sp.csr_matrix((ones, (order, self.nodes)), shape=(size, ground + 1))
+        self.at = csr(ones, order, self.nodes, (size, ground + 1))
         #: Currents v / z into the terminals from their voltages, and the same at the nodes without ground.
         self.y = _matrix(through[0] + through[1])
         self.conductance = (self.at.T @ (through[0] + through[1]) @ self.at).tocsr()[:-1, :-1]
         #: Waves that leave the terminals, from their voltages and currents.
-        self.from_v = _matrix(sp.vstack(through))
-        self.from_i = _matrix(sp.vstack([sp.diags(self.h[s]) @ split[s] for s in (0, 1)]))
+        self.from_v = _matrix(stack([part] for part in through))
+        self.from_i = _matrix(stack([on_diagonal(self.h[s]) @ split[s]] for s in (0, 1)))
 
     def into_nodes(self, i):
         """Sum of the terminal currents at every node, ground last."""

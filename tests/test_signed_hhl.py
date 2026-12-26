@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-import scipy.sparse as sp
+from conftest import sparse_eye
 
 pytest.importorskip("qiskit", reason="needs the quantum extra")
 from qiskit.quantum_info import Statevector
@@ -77,7 +77,7 @@ def test_signed_limit_and_failure_reset():
     with pytest.raises(RuntimeError):
         h.solve([1., 2.])
     with pytest.raises(ValueError, match="system qubits"):
-        h.prepare(sp.eye(100_000))
+        h.prepare(sparse_eye(100_000))
     with pytest.raises(ValueError, match="real symmetric"):
         h.prepare(np.eye(2, dtype=complex))
     with pytest.raises(ValueError, match="symmetric"):
@@ -147,5 +147,5 @@ def test_reused_schur_solver_can_prepare_two_fast_decoupled_blocks():
 
 def test_retention_uses_exact_floor_at_integer_boundaries():
     solver = qt.SchurSolver(qt.LUSolver(), size=15)
-    solver.prepare(sp.eye(123))
+    solver.prepare(sparse_eye(123))
     assert solver.retained_indices[7] == 61

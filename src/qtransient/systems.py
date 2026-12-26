@@ -164,7 +164,7 @@ def score(solver: Callable | LinearSolver | str, systems: list[LinearSystem] | N
         answers = images = np.zeros((0, system.unknowns))  # the images A x of the answers are orthogonal
         try:
             if own is not None:
-                own.prepare(sp.csc_matrix(system.A))
+                own.prepare(sp.csc_array(system.A))
             while np.abs(left).max() > system.limit and calls < max_calls:
                 result = own.solve(left.copy()) if own is not None else solver(system.A, left.copy())
                 direction, spent = result if isinstance(result, tuple) else (result, {})

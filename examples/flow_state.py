@@ -87,7 +87,7 @@ def elements(s: dict) -> dict:
     m = line.size
     bus, size = [i[line], j[line]], [np.sqrt(np.abs(y[line]))] * 2
     rows, ends, values = [np.r_[:m, :m]], [np.arange(2 * m)], [np.repeat([1.0, -1.0], m)]
-    graph = sp.coo_matrix((np.ones(inner.sum()), (i[inner], j[inner])), (n, n))
+    graph = sp.coo_array((np.ones(inner.sum()), (i[inner], j[inner])), (n, n))
     group = connected_components(graph, directed=False)[1]
     owner = np.where(out[i], group[i], group[j])
     covered, groups, largest, row, end = bool((y[line] > 0.0).all()), 0, 2.0, m, 2 * m
@@ -118,8 +118,8 @@ def elements(s: dict) -> dict:
         groups, row, end = groups + 1, row + E.shape[0], end + here.size
     bus, size = (np.cumsum(~out) - 1)[np.concatenate(bus)], np.concatenate(size)
     root = np.sqrt(np.bincount(bus, size**2))
-    U = sp.csr_matrix((size / root[bus], (np.arange(end), bus)), (end, root.size))
-    V = sp.csr_matrix((np.concatenate(values), (np.concatenate(ends), np.concatenate(rows))), (end, row))
+    U = sp.csr_array((size / root[bus], (np.arange(end), bus)), (end, root.size))
+    V = sp.csr_array((np.concatenate(values), (np.concatenate(ends), np.concatenate(rows))), (end, row))
     return {"U": U, "V": V, "M": (V.T @ U).tocsr(), "root": root, "p": p[~out], "kept": ~out, "line": line,
             "norm": math.sqrt(largest), "groups": groups, "covered": covered}
 
@@ -185,7 +185,8 @@ def one(name: str, path: Path) -> dict:
     q, M = line_study.scaled(s), e["M"]
     theta, b = line_study.angles(q, e["p"][:, None])[:, 0], e["p"] / e["root"]
     g, c = M @ (e["root"] * theta), e["norm"] / math.sqrt(q["low"])
-    off = [np.abs(A).max() for A in (e["U"].T @ e["U"] - sp.identity(b.size), M.T @ M - q["S"])]
+    identity = sp.dia_array((np.ones(b.size), 0), (b.size, b.size))
+    off = [np.abs(A).max() for A in (e["U"].T @ e["U"] - identity, M.T @ M - q["S"])]
     if max(*off, norm(M.T @ g - b) / norm(b)) > TINY:
         raise RuntimeError(f"{name}: an identity of steps 1 to 3 does not hold")
     r = solve(M, b, g, e["norm"], q["low"])

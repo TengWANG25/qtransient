@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Mapping
 
 import numpy as np
-import scipy.sparse as sp
 
+from ._sparse import on_diagonal
 from .accuracy import VoltageTolerance, _output_index
 from .circuit import Circuit
 from .comparison import _shared_sources
@@ -109,7 +109,7 @@ def benchmark(
         condition = info.get("kappa")
         if condition is None and kappa is not None and not reduced:
             if scaled:
-                D = sp.diags(1 / np.sqrt(matrix.diagonal()))
+                D = on_diagonal(1 / np.sqrt(matrix.diagonal()))
                 condition = float(np.linalg.cond((D @ matrix @ D).toarray()))
             else:
                 condition = kappa

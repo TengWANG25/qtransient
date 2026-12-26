@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from .._sparse import stack
 from .base import LinearSolver
 from .classical import LUSolver
 
@@ -37,10 +38,11 @@ class DilationSolver(LinearSolver):
             raise ValueError("expected a nonempty square matrix")
         if np.iscomplexobj(A):
             raise ValueError("dilation requires a real matrix")
-        matrix = sp.csr_matrix(A, dtype=float)
+        matrix = sp.csr_array(A, dtype=float)
         if not np.isfinite(matrix.data).all():
             raise ValueError("matrix entries must be finite")
-        self.solver.prepare(sp.bmat([[None, matrix], [matrix.T, None]], format="csr"))
+        zeros = sp.csr_array(matrix.shape)
+        self.solver.prepare(stack([[zeros, matrix], [matrix.T, zeros]]))
         self._n = matrix.shape[0]
 
     def solve(self, b: np.ndarray) -> np.ndarray:

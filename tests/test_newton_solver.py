@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 import scipy.sparse as sp
+from conftest import sparse_eye
 
 from qtransient import DilationSolver, LUSolver, LinearSolver, SchurSolver, SignedHHLSolver
 from qtransient import powerflow as pf
@@ -29,7 +30,7 @@ def test_dilation_preserves_singular_values_and_solves_the_original_problem(spar
     A = np.array([[1., 3., -1.], [4., 0., 2.], [0., 1., 3.]])
     inner = Capture()
     solver = DilationSolver(inner)
-    solver.prepare(sp.csc_matrix(A) if sparse else A)
+    solver.prepare(sp.csc_array(A) if sparse else A)
     s = np.linalg.svd(A, compute_uv=False)
     np.testing.assert_allclose(np.linalg.eigvalsh(inner.matrix), np.r_[-s, s[::-1]])
     for b in ([0., 0., 0.], [1., -2., 0.], [0., 1., 4.]):
@@ -41,7 +42,7 @@ def test_dilation_preserves_singular_values_and_solves_the_original_problem(spar
 
 
 @pytest.mark.parametrize("bad", [[], [[1, 2]], np.zeros((0, 0)), [[np.nan]],
-                                 sp.eye(2, dtype=complex)])
+                                 sparse_eye(2, complex)])
 def test_failed_prepare_clears_previous_dilation(bad):
     solver = DilationSolver(LUSolver())
     solver.prepare([[2]])
@@ -55,7 +56,7 @@ def test_failed_prepare_clears_previous_dilation(bad):
 @pytest.mark.parametrize("b", [[1], [[1, 2]], [1, np.inf], [1j, 2]])
 def test_dilation_rejects_invalid_rhs(b):
     solver = DilationSolver(LUSolver())
-    solver.prepare(sp.eye(2))
+    solver.prepare(sparse_eye(2))
     with pytest.raises(ValueError):
         solver.solve(b)
 

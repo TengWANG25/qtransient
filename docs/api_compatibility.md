@@ -110,10 +110,19 @@ solver configuration, inputs and seeds alongside the results.
 - **Solver reuse.** Prepare once per matrix and solve for each right-hand
   side. After a failed `prepare`, built-in solvers require a successful
   preparation before another solve. This prevents reuse of stale factors
-  or encodings. A custom EMT solver should accept sparse matrices and
+  or encodings. A custom EMT solver should accept sparse arrays and
   return a finite real vector with the same shape as its input. The EMT
   integrators retain independent copies for checking residuals. A backend
   may scale its input matrix in place or reuse an output buffer.
+- **Sparse arrays.** SciPy 2.0 deprecates its sparse matrices, such as
+  `csr_matrix`. Versions after 1.0.0rc6 use SciPy's sparse arrays instead.
+  `make_ybus`, `make_b_xb`, `make_bdc` and `VoltageProbe.matrix` give a
+  `csr_array`, and `prepare` of a custom solver receives a sparse array.
+  Write a product as `A @ x`. That works with matrices and arrays, while
+  `A * x` multiplies entry by entry if `A` is an array. `issparse(A)` is
+  true for both. For older code `scipy.sparse.csr_matrix(A)` gives a matrix
+  again. The solvers still accept sparse matrices. See SciPy's
+  [migration guide](https://docs.scipy.org/doc/scipy/reference/sparse.migration_to_sparray.html).
 - **Direct LU.** `LUSolver` uses double precision for dense and sparse
   matrices, including single-precision inputs. A right-hand side can be
   a vector or an array with one column per vector. Complex components are

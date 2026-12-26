@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from scipy.sparse import isspmatrix_csr
+from scipy.sparse import csr_array
 
 from qtransient import powerflow as pf
 from qtransient.powerflow.synthetic import grid_case
@@ -79,7 +79,7 @@ def test_large_mesh_sparse_matrix_and_both_power_flows():
     side = 128
     case = grid_case(side, side)
     B, _ = pf.make_bdc(case)
-    assert isspmatrix_csr(B)
+    assert isinstance(B, csr_array)
     assert B.nnz == case.n_bus + 2 * len(case.branch)
     dc = pf.dc_power_flow(case)
     assert dc.converged

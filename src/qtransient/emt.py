@@ -33,6 +33,7 @@ import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
 from scipy.linalg.blas import dnrm2
 
+from ._sparse import csr, on_diagonal
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
 from .line import Lines, Waves
@@ -51,13 +52,13 @@ class _Network:
     br_a: np.ndarray
     br_c: np.ndarray
     br_g: np.ndarray
-    br_matrix: sp.csr_matrix | None  # full branch conductance if mutual terms exist
+    br_matrix: sp.csr_array | None  # full branch conductance if mutual terms exist
     is_l: np.ndarray
     is_c: np.ndarray
     isrc: list  # (name, pos index, neg index, waveform)
     norton: list  # (name, pos index, neg index, waveform, r, branch index)
-    g_uu: sp.csr_matrix
-    g_uk: sp.csr_matrix
+    g_uu: sp.csr_array
+    g_uk: sp.csr_array
     lines: Lines | None = None
 
     def conduct(self, drop):
@@ -77,7 +78,7 @@ def _coupled_branches(circuit, dt, br_names, kinds, br_g):
 
     position = {br_names[i]: i for i in np.flatnonzero(kinds == "L")}
     values = {el.name: el.value for el in circuit.elements if el.kind == "L"}
-    matrix = sp.diags(br_g, format="lil")
+    matrix = on_diagonal(br_g).tolil()
     visited = set()
     for start in neighbors:
         if start in visited:
@@ -204,13 +205,12 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
                 rows += [a, c]
                 cols += [c, a]
                 vals += [-g, -g]
-        G = sp.csr_matrix((vals, (rows, cols)), shape=(n, n))
+        G = csr(vals, rows, cols, (n, n))
     else:
         br_g = br_matrix.diagonal()
         j = np.arange(len(br_g))
         ones = np.ones(len(j))
-        inc = sp.csr_matrix((np.r_[ones, -ones], (np.r_[br_a, br_c], np.r_[j, j])),
-                            shape=(n + 1, len(j)))[:n]
+        inc = csr(np.r_[ones, -ones], np.r_[br_a, br_c], np.r_[j, j], (n + 1, len(j)))[:n]
         G = inc @ br_matrix @ inc.T
         G = ((G + G.T) * 0.5).tocsr()
 

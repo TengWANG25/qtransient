@@ -165,7 +165,7 @@ def in_loops(n: int, i: np.ndarray, j: np.ndarray) -> np.ndarray:
     """
     pairs, which = np.unique(np.minimum(i, j) * n + np.maximum(i, j), return_inverse=True)
     u, v = pairs // n, pairs % n
-    order, parent = breadth_first_order(sp.csr_matrix((np.ones(u.size), (u, v)), (n, n)), 0, directed=False)
+    order, parent = breadth_first_order(sp.csr_array((np.ones(u.size), (u, v)), (n, n)), 0, directed=False)
     if order.size < n:
         raise ValueError("the network is not connected")
     child = np.where(parent[v] == u, v, np.where(parent[u] == v, u, -1))
@@ -185,15 +185,15 @@ def scaled(s: dict) -> dict:
     Buses whose diagonal entry is not positive are eliminated first.
     """
     n, m = s["p"].size, s["y"].size
-    C = sp.csr_matrix((np.r_[np.ones(m), -np.ones(m)], (np.r_[:m, :m], np.r_[s["i"], s["j"]])), (m, n))
-    L, p = (C.T @ sp.diags(s["y"]) @ C).tocsr(), s["p"]
+    C = sp.csr_array((np.r_[np.ones(m), -np.ones(m)], (np.r_[:m, :m], np.r_[s["i"], s["j"]])), (m, n))
+    L, p = (C.T @ sp.dia_array((s["y"], 0), (m, m)) @ C).tocsr(), s["p"]
     kept = L.diagonal() > 0.0
     if not kept.all():
         L, p = pglib.eliminate(L, p)
     root = np.sqrt(np.abs(L.diagonal()))
-    grounded = L[1:, 1:].tocsc()
+    grounded, D = L[1:, 1:].tocsc(), sp.dia_array((1.0 / root, 0), L.shape)
     q = {"kept": kept, "p": p, "root": root, "level": root / norm(root), "lu": splu(grounded),
-         "S": (sp.diags(1.0 / root) @ L @ sp.diags(1.0 / root)).tocsr()}
+         "S": (D @ L @ D).tocsr()}
     return q | spectrum(q, pglib.negative_eigenvalues(grounded))
 
 

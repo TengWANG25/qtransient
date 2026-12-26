@@ -12,6 +12,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 
+from .._sparse import csr, on_diagonal
 from .case import (
     BR_B,
     BR_R,
@@ -49,9 +50,7 @@ def _incidence(case: Case):
     nb, nl = case.n_bus, case.branch.shape[0]
     f, t = _endpoints(case.branch, case._bus_index())
     rows = np.arange(nl)
-    Cf = sp.csr_matrix((np.ones(nl), (rows, f)), shape=(nl, nb))
-    Ct = sp.csr_matrix((np.ones(nl), (rows, t)), shape=(nl, nb))
-    return Cf, Ct
+    return csr(np.ones(nl), rows, f, (nl, nb)), csr(np.ones(nl), rows, t, (nl, nb))
 
 
 def _taps(branch: np.ndarray) -> np.ndarray:
@@ -68,7 +67,7 @@ def _in_service(bus, branch):
     return (branch[:, BR_STATUS] > 0) & ~incident
 
 
-def make_ybus(case: Case, bus: np.ndarray | None = None, branch: np.ndarray | None = None) -> sp.csr_matrix:
+def make_ybus(case: Case, bus: np.ndarray | None = None, branch: np.ndarray | None = None) -> sp.csr_array:
     """Bus admittance matrix in per unit."""
     bus = case.bus if bus is None else bus
     branch = case.branch if branch is None else branch
@@ -84,12 +83,12 @@ def make_ybus(case: Case, bus: np.ndarray | None = None, branch: np.ndarray | No
     Ysh = (bus[:, GS] + 1j * bus[:, BS]) / case.base_mva
     Ysh[bus[:, BUS_TYPE] == NONE] = 0.
     Cf, Ct = _incidence(case)
-    Yf = sp.diags(Yff) @ Cf + sp.diags(Yft) @ Ct
-    Yt = sp.diags(Ytf) @ Cf + sp.diags(Ytt) @ Ct
-    return (Cf.T @ Yf + Ct.T @ Yt + sp.diags(Ysh)).tocsr()
+    Yf = on_diagonal(Yff) @ Cf + on_diagonal(Yft) @ Ct
+    Yt = on_diagonal(Ytf) @ Cf + on_diagonal(Ytt) @ Ct
+    return (Cf.T @ Yf + Ct.T @ Yt + on_diagonal(Ysh)).tocsr()
 
 
-def make_b_xb(case: Case) -> tuple[sp.csr_matrix, sp.csr_matrix]:
+def make_b_xb(case: Case) -> tuple[sp.csr_array, sp.csr_array]:
     """B' and B'' of the XB fast decoupled method (Stott and Alsac 1974; van Amerongen 1989).
 
     B': no shunts, no line charging, taps set to 1, series resistance
@@ -106,17 +105,17 @@ def make_b_xb(case: Case) -> tuple[sp.csr_matrix, sp.csr_matrix]:
     br_pp = case.branch.copy()
     br_pp[:, SHIFT] = 0.0
     Bpp = -make_ybus(case, case.bus, br_pp).imag
-    return sp.csr_matrix(Bp), sp.csr_matrix(Bpp)
+    return sp.csr_array(Bp), sp.csr_array(Bpp)
 
 
-def make_bdc(case: Case) -> tuple[sp.csr_matrix, np.ndarray]:
+def make_bdc(case: Case) -> tuple[sp.csr_array, np.ndarray]:
     """DC power flow matrix ``Bbus`` and the bus injections caused by phase shifters (per unit)."""
     branch = case.branch
     stat = _in_service(case.bus, branch)
     b = np.divide(1., branch[:, BR_X], where=stat, out=np.zeros(len(branch))) / _taps(branch)
     Cf, Ct = _incidence(case)
     Cft = Cf - Ct
-    Bf = sp.diags(b) @ Cft
+    Bf = on_diagonal(b) @ Cft
     Bbus = (Cft.T @ Bf).tocsr()
     pf_inj = b * (-branch[:, SHIFT] * np.pi / 180.0)
     return Bbus, Cft.T @ pf_inj
@@ -147,7 +146,7 @@ def _classify_buses(case: Case):
 
     active = _in_service(case.bus, case.branch)
     f, t = _endpoints(case.branch[active], idx)
-    graph = sp.csr_matrix((np.ones(len(f)), (f, t)), shape=(case.n_bus, case.n_bus))
+    graph = csr(np.ones(len(f)), f, t, (case.n_bus, case.n_bus))
     count, labels = connected_components(graph, directed=False)
     # Prefer explicit references. Promote the first online PV bus in each
     # remaining island, retaining all prescribed angles in multi-slack cases.
