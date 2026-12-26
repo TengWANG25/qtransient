@@ -226,7 +226,7 @@ Every run starts with all voltages and currents at zero.
 
 **With `p_w`** the generator is a voltage source behind its subtransient reactance until `hold_s`. The voltage of its terminals settles at `v_pu`, and its angle moves until it delivers `p_w`. Then it continues as the machine that is in steady state with the mean voltage and current of the last cycle. Its exciter and governor are at rest there as well, and the currents go on without a jump. Let faults and other changes begin after that. PSCAD [starts its machines](https://www.pscad.com/webhelp/Master_Library_Models/Machines/Synchronous_Machine/Start-up_and_Initialization.htm) as voltage sources too.
 
-**In an island** the loads determine the power. If they take more than `p_w`, the frequency settles lower, as the droop of the governor demands. Several generators share the loads in this way.
+**In an island** the loads determine the power. If they take more than `p_w`, the frequency settles lower, as the droop of the governor demands. Several generators share the loads in this way, also with [grid-forming inverters](grid_forming.md).
 
 If the load needs more field voltage or turbine power than the limits of the exciter and the governor allow, the run ends at `hold_s` with a message that gives the value.
 
