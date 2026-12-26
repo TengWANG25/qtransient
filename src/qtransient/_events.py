@@ -45,6 +45,7 @@ from scipy.linalg.lapack import dpotrf, dpotrs
 from scipy.sparse.linalg import splu
 
 from ._coupling import Coupling, Response
+from ._sparse import csr, on_diagonal
 from .emt import _check_floating, _compile, _start_values, _time_grid
 from .line import Waves
 from .linsolve.base import _solve_real
@@ -138,8 +139,8 @@ class Stepper:
 
         # Incidence of branches on unknown and prescribed nodes. Ground is dropped.
         j = np.arange(nb)
-        inc = sp.csr_matrix((np.r_[np.ones(nb), -np.ones(nb)], (np.r_[j, j], np.r_[net.br_a, net.br_c])),
-                            shape=(nb, n + 1))[:, :n].tocsc()
+        inc = csr(np.r_[np.ones(nb), -np.ones(nb)], np.r_[j, j], np.r_[net.br_a, net.br_c],
+                  (nb, n + 1))[:, :n].tocsc()
         a, k = inc[:, net.unknown], inc[:, net.known]
         self.dense = net.unknown.size <= DENSE_LIMIT
         self.a = a.toarray() if self.dense else a.tocsr()
@@ -155,7 +156,7 @@ class Stepper:
         self.y_r = np.where(self.dynamic, 0.0, net.br_g)
         self.coupled = None
         if net.br_matrix is not None:
-            pick = sp.diags(net.is_l.astype(float))
+            pick = on_diagonal(net.is_l.astype(float))
             coupled = (pick @ net.br_matrix @ pick).tocsr()
             self.coupled = coupled.toarray() if self.dense else coupled
             self.y_l = np.zeros(nb)
@@ -243,7 +244,7 @@ class Stepper:
         """Nodal matrix of uncoupled branches with conductances y."""
         if self.dense:
             return self.at @ (y[:, None] * self.a)
-        return (self.at @ sp.diags(y) @ self.a).tocsc()
+        return (self.at @ on_diagonal(y) @ self.a).tocsc()
 
     def _apply_diodes(self):
         self.ready.clear()
@@ -305,7 +306,7 @@ class Stepper:
 
     def _prepare_given(self, matrix):
         """Give the matrix to the solver of the caller. Return a function that uses it."""
-        matrix = sp.csr_matrix(matrix)
+        matrix = sp.csr_array(matrix)
         started = time.perf_counter()
         self.given.prepare(((matrix + matrix.T) / 2).tocsr())
         self.prepare_time += time.perf_counter() - started

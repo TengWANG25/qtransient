@@ -102,6 +102,7 @@ def voltage(sign):
 def power_flow(ac):
     from pypower import api as pp
     from pypower.idx_bus import BUS_I, VA, VM
+    from pypower_dc import rundcpf
 
     case = qt.powerflow.from_ppc(pp.case118(), "case118")
     hhl = qt.SignedHHLSolver(12, refine_iters=4)
@@ -109,7 +110,7 @@ def power_flow(ac):
     solve = qt.powerflow.newton_power_flow if ac else qt.powerflow.dc_power_flow
     run = solve(case, solver=solver, tol=1e-8)
     options = pp.ppoption(VERBOSE=0, OUT_ALL=0, PF_ALG=1, PF_TOL=1e-10, ENFORCE_Q_LIMS=False)
-    ref, ok = (pp.runpf if ac else pp.rundcpf)(pp.case118(), options)
+    ref, ok = (pp.runpf if ac else rundcpf)(pp.case118(), options)
     if not ok or not run.converged or not np.array_equal(run.bus, ref["bus"][:, BUS_I]):
         raise ArithmeticError("failed convergence or bus order mismatch")
     if (len(run.bus) != 118 or run.solver["retained_size"] != 8

@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 import pytest
+from conftest import old_matrices
 from scipy import sparse
 from scipy.sparse.linalg import splu
 
@@ -20,7 +21,8 @@ class RecordingLU(qt.LUSolver):
         return super().solve(b)
 
 
-@pytest.mark.parametrize("form", [np.array, sparse.csr_matrix, sparse.coo_matrix, sparse.csc_array])
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+@pytest.mark.parametrize("form", [np.array, sparse.csr_array, sparse.coo_array, sparse.csc_array, *old_matrices])
 def test_nonsymmetric_order_repeated_solves_and_counts(form):
     a = np.array([[6., 1., -2., 2.], [-3., 7., -1., 0.],
                   [2., -1., 9., -2.], [1., -2., 3., 8.]])
@@ -45,7 +47,7 @@ def test_nonsymmetric_order_repeated_solves_and_counts(form):
     assert info["setup_rhs"] == 2 and info["solve_rhs"] == 4
     assert info["solves"] == 3 and info["factorizations"] == 2
     assert info["schur_bytes"] == 32
-    lu = splu(sparse.csc_matrix(ee))
+    lu = splu(sparse.csc_array(ee))
     assert info["factor_nnz"] == lu.L.nnz + lu.U.nnz
     assert info["factor_bytes"] == sum(
         a.nbytes for f in (lu.L, lu.U) for a in (f.data, f.indices, f.indptr)
@@ -56,7 +58,7 @@ def test_nonsymmetric_order_repeated_solves_and_counts(form):
 
 def test_sparse_ladder_only_materializes_small_retained_matrix(monkeypatch):
     n, k = 4097, 8
-    a = sparse.diags([-1., 3., -1.], [-1, 0, 1], shape=(n, n), format="csr")
+    a = sparse.dia_array((np.outer([-1., 3., -1.], np.ones(n)), [-1, 0, 1]), shape=(n, n)).tocsr()
 
     def restricted(method):
         def check(self, *args, **kwargs):
@@ -64,7 +66,7 @@ def test_sparse_ladder_only_materializes_small_retained_matrix(monkeypatch):
             return method(self, *args, **kwargs)
         return check
 
-    for cls in (sparse.csr_matrix, sparse.csc_matrix):
+    for cls in (sparse.csr_array, sparse.csc_array):
         monkeypatch.setattr(cls, "toarray", restricted(cls.toarray))
     solver = SchurSolver(qt.LUSolver(), size=k)
     solver.prepare(a)
@@ -150,7 +152,7 @@ def test_invalid_selection(options):
 
 @pytest.mark.parametrize("a", [
     [], [[0]], [[1, 2]], np.empty((0, 0)), np.ones((2, 2, 2)), np.eye(2, dtype=complex),
-    [[1, 2], [0, np.nan]], sparse.csr_matrix([[1, 1], [1, np.inf]]),
+    [[1, 2], [0, np.nan]], sparse.csr_array([[1, 1], [1, np.inf]]),
 ])
 def test_failed_preparation_invalidates_previous_state(a):
     solver = SchurSolver(qt.LUSolver(), size=1)

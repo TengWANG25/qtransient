@@ -31,7 +31,7 @@ class Recorder(qt.LUSolver):
         self.solved = []
 
     def prepare(self, A):
-        self.A = sp.csr_matrix(A)
+        self.A = sp.csr_array(A)
         super().prepare(A)
 
     def solve(self, b):
@@ -177,7 +177,7 @@ def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name, title, A, b, limit, unit, solves in build():
         products = gmres_products(A.toarray(), b, limit)
-        A = sp.coo_matrix(A)
+        A = sp.coo_array(A)
         A.sum_duplicates()
         keep = A.data != 0
         digits = lambda values, n: [float(f"{v:.{n}g}") for v in values]  # rounding errors of the platform end here

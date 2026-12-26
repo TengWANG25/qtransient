@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 import pytest
-from conftest import needs_qiskit
+from conftest import needs_qiskit, old_matrices, sparse_eye
 from scipy import sparse
 
 import qtransient as qt
@@ -19,7 +19,8 @@ def rc():
     return c
 
 
-@pytest.mark.parametrize("form", [np.array, sparse.csr_matrix, sparse.csc_matrix])
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+@pytest.mark.parametrize("form", [np.array, sparse.csr_array, sparse.csc_array, *old_matrices])
 def test_repeated_solve_and_stats(form):
     a = np.array([[1., -1.], [-1., 400.]])
     solver = qt.DiagonalScaling(qt.LUSolver())
@@ -35,7 +36,7 @@ def test_repeated_solve_and_stats(form):
 
 
 @pytest.mark.parametrize("a", [[[0]], [[-1]], [[np.inf]], [[np.nan]], [[1+2j]],
-                                [[1, 2]], [], np.empty((0, 0)), sparse.csr_matrix([[2j]])])
+                                [[1, 2]], [], np.empty((0, 0)), sparse.csr_array([[2j]])])
 def test_invalid_preparation_clears_state(a):
     solver = qt.DiagonalScaling(qt.LUSolver())
     solver.prepare([[2]])
@@ -56,9 +57,9 @@ def test_bad_rhs(b):
 def test_large_sparse_remains_sparse(monkeypatch):
     def fail(*args, **kwargs):
         raise AssertionError("dense conversion")
-    monkeypatch.setattr(sparse.csr_matrix, "toarray", fail)
+    monkeypatch.setattr(sparse.csr_array, "toarray", fail)
     solver = qt.DiagonalScaling(qt.LUSolver())
-    solver.prepare(sparse.eye(2000, format="csr") * 3)
+    solver.prepare(sparse_eye(2000) * 3)
     np.testing.assert_allclose(solver.solve(np.ones(2000)), 1/3)
 
 

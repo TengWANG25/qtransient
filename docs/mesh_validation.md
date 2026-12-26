@@ -46,7 +46,9 @@ SciPy 1.18.1, Qiskit 2.6.3 and PYPOWER 5.1.21, with `OMP_NUM_THREADS` and
   reduced Jacobian and allows ten steps. `quantum_calls` counts applications
   of the simulated inverse map, including corrections.
 - PYPOWER solves the same inputs with `rundcpf` for DC and `runpf` with
-  Newton's method for AC. Both AC codes use case voltages with generator
+  Newton's method for AC. In SciPy 2.0 the `rundcpf` of PYPOWER 5.1.21 stops
+  with an error, because one vector has another shape there. A
+  [short function](../examples/pypower_dc.py) corrects the shape. Both AC codes use case voltages with generator
   setpoints and disable reactive limit enforcement. PYPOWER's AC stopping
   tolerance is 1e-10 pu, tighter than qtransient's 1e-8 pu. The reference
   flows come from PYPOWER's [DC calculation](https://github.com/rwl/PYPOWER/blob/master/pypower/runpf.py)

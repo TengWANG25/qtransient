@@ -1,3 +1,8 @@
+# Unreleased
+
+- Support SciPy 2.0, whose first release candidate came out in December 2026. It deprecates sparse matrices such as `csr_matrix`, so the package now uses sparse arrays. Results stay the same bit by bit. `make_ybus`, `make_b_xb`, `make_bdc` and `VoltageProbe.matrix` give a `csr_array`, and a custom solver receives a sparse array. If your code multiplies one of them with `*`, write `@` instead, because `*` multiplies arrays entry by entry. The solvers still accept sparse matrices. See the [migration notes](docs/api_compatibility.md#migration-notes).
+- Run the tests with the pre-releases of NumPy and SciPy too. The DC power flow of PYPOWER 5.1.21, with which some tests and examples compare, fails in SciPy 2.0. They now call it through a [short function](examples/pypower_dc.py) that corrects it.
+
 # 1.0.0rc6 · Release candidate
 
 - Add grid-forming inverters. `Circuit.add_grid_forming_inverter` puts an inverter into a network that makes its own voltage, so a battery can supply an island alone, share a load with other sources or work on a grid. Droops set its frequency and its voltage as in the model REGFM_A1, and its current stays below a limit at every instant. It joins a live network without a jump or builds up a voltage itself. With `dc` it takes its power from a DC side, such as a battery. A control changes `p_w`, `q_var` and `v_pu` with `now.set`. The simulation solves its equations together with the network, also with the simulated quantum solvers. At a 20 µs step its current through a voltage sag is within 0.045 A of 2.08 kA of the exact solution. An [example](examples/data_center_island.py) lets a data center leave the grid. See the [guide](docs/grid_forming.md).

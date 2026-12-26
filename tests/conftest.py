@@ -1,12 +1,21 @@
+import sys
 from importlib.util import find_spec
+from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy import sparse
 
 import qtransient as qt
 
+# Scripts in examples import each other, so they have to find their neighbors
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+
 # Qiskit is optional. Mark a test with this if it builds or runs a circuit.
 needs_qiskit = pytest.mark.skipif(find_spec("qiskit") is None, reason="needs the quantum extra")
+
+# Users may still pass sparse matrices. SciPy 2.0 deprecates them, and a later version will not have them
+old_matrices = [getattr(sparse, name) for name in ("csr_matrix", "csc_matrix", "coo_matrix") if hasattr(sparse, name)]
 
 
 def series_rlc(V=1.0, R=1.0, L=1e-3, C=100e-6):
@@ -30,6 +39,11 @@ def line_ladder():
     ckt.add_capacitor("C2", "n4", "0", 20e-6)
     ckt.add_resistor("Rload", "n4", "0", 50.0)
     return ckt
+
+
+def sparse_eye(n, dtype=float):
+    """Identity. SciPy 1.11 does not have eye_array yet."""
+    return sparse.dia_array((np.ones(n, dtype), 0), shape=(n, n)).tocsr()
 
 
 def random_spd(n, kappa=8.0, seed=0):

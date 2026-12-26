@@ -22,7 +22,7 @@ class LinearSolver(ABC):
 
     @abstractmethod
     def prepare(self, A: Any) -> None:
-        """Set up for matrix ``A`` (dense array or scipy sparse matrix)."""
+        """Set up for matrix ``A``, a dense array or a sparse one of SciPy. Simulations pass a sparse array."""
 
     @abstractmethod
     def solve(self, b: np.ndarray) -> np.ndarray:

@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 import scipy.sparse as sp
+from conftest import old_matrices
 
 import qtransient as qt
 
@@ -60,7 +61,7 @@ def test_lu_preserves_columns_and_imaginary_parts(sparse, dtype):
     if np.iscomplexobj(A):
         A[0, 1] += 1j
     solver = qt.LUSolver()
-    solver.prepare(sp.csr_matrix(A) if sparse else A)
+    solver.prepare(sp.csr_array(A) if sparse else A)
     for b in (np.array([1, 2], dtype=np.float32), np.array([1j, 2 - 0.5j]),
               np.array([[1.0, 2j], [2 - 3j, 4]])):
         x = solver.solve(b)
@@ -70,9 +71,19 @@ def test_lu_preserves_columns_and_imaginary_parts(sparse, dtype):
     assert solver.info()["factorizations"] == 1
 
 
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+@pytest.mark.parametrize("form", old_matrices)
+def test_solvers_still_accept_sparse_matrices(form):
+    A, b = form([[4., 1., 0.], [1., 3., 1.], [0., 1., 5.]]), np.array([1., -2., 3.])
+    for solver in (qt.LUSolver(), qt.DiagonalScaling(qt.LUSolver()), qt.DilationSolver(qt.LUSolver()),
+                   qt.SchurSolver(qt.LUSolver(), size=1), qt.HHLSolver(8, refine_iters=4)):
+        solver.prepare(A)
+        np.testing.assert_allclose(A @ solver.solve(b), b, atol=1e-6)
+
+
 def test_lu_rejects_bad_input_before_counting_and_invalidates_singular_replacement():
     solver = qt.LUSolver()
-    for invalid in (np.empty((0, 0)), np.array([1.]), sp.diags([1., np.nan])):
+    for invalid in (np.empty((0, 0)), np.array([1.]), sp.csr_array(np.diag([1., np.nan]))):
         with pytest.raises(ValueError):
             solver.prepare(invalid)
     solver.prepare(np.eye(2))

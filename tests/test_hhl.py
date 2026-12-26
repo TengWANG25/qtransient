@@ -4,8 +4,7 @@ import warnings
 
 import numpy as np
 import pytest
-import scipy.sparse as sp
-from conftest import random_spd
+from conftest import random_spd, sparse_eye
 
 pytest.importorskip("qiskit", reason="needs the quantum extra")
 from qiskit.quantum_info import Statevector
@@ -129,7 +128,7 @@ def test_postselection_budget_includes_refinement():
 
 
 def test_oversized_sparse_input_rejected_before_densifying(monkeypatch):
-    A = sp.eye(33, format="csr")
+    A = sparse_eye(33)
     monkeypatch.setattr(A, "toarray", lambda: pytest.fail("densified before checking max_qubits"))
     with pytest.raises(ValueError, match="max_qubits"):
         HHLSolver().prepare(A)

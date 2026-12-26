@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from .._sparse import on_diagonal
 from .base import LinearSolver
 
 
@@ -39,7 +40,7 @@ class DiagonalScaling(LinearSolver):
             raise ValueError("expected a nonempty square matrix")
         if np.iscomplexobj(A):
             raise ValueError("expected a real matrix")
-        A = sp.csr_matrix(A, dtype=float) if sparse else np.asarray(A, dtype=float)
+        A = sp.csr_array(A, dtype=float) if sparse else np.asarray(A, dtype=float)
         if not np.isfinite(A.data if sparse else A).all():
             raise ValueError("matrix entries must be finite")
         diagonal = A.diagonal()
@@ -47,7 +48,7 @@ class DiagonalScaling(LinearSolver):
             raise ValueError("diagonal scaling requires strictly positive diagonal entries")
         d = 1.0 / np.sqrt(diagonal)
         if sparse:
-            D = sp.diags(d, format="csr")
+            D = on_diagonal(d)
             B = D @ A @ D
         else:
             B = d[:, None] * A * d[None, :]
