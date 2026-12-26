@@ -6,7 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, Union
 
-from . import battery, generator, grid_following, grid_forming, line, models, motor, rectifier, transformer
+from . import (battery, generator, grid_following, grid_forming, line, models, motor, rectifier, single_phase_motor,
+               transformer)
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -461,6 +462,78 @@ class Circuit:
                   stator_r_pu=stator_r_pu, stator_x_pu=stator_x_pu, magnetizing_x_pu=magnetizing_x_pu,
                   rotor_r_pu=rotor_r_pu, rotor_x_pu=rotor_x_pu, second_cage_pu=second_cage_pu, inertia_s=inertia_s,
                   load_pu=load_pu, running=running, hold_s=hold_s)
+        return self
+
+    def add_single_phase_motor(self, name: str, nodes: Sequence[str], *, rated_va: float, rated_v: float,
+                               frequency_hz: float, poles: int = 2, main_r_pu: float = 0.0365,
+                               main_x_pu: float = 0.0544, auxiliary_r_pu: float = 0.0729,
+                               auxiliary_x_pu: float = 0.0761, turns: float = 1.22, magnetizing_x_pu: float = 2.28,
+                               rotor_r_pu: float = 0.0486, rotor_x_pu: float = 0.05, capacitor_x_pu: float = 2.779,
+                               inertia_s: float = 0.04,
+                               load_pu: Union[float, Callable[[float, float, float], float]] = 0.0,
+                               units: WaveformLike = 1, running: Union[bool, float] = False,
+                               hold_s: float = 0.1) -> "Circuit":
+        """Single-phase induction motor with a run capacitor, such as the compressor of an air conditioner.
+
+        Parameters
+        ----------
+        nodes : two node names
+            The two terminals. In a house these are the two hot wires of the 240 V supply.
+        rated_va, rated_v, frequency_hz, poles : float
+            Base power of one motor, voltage between its terminals (RMS), frequency and
+            number of poles.
+        main_r_pu, main_x_pu : float
+            Resistance and leakage reactance of the main winding.
+        auxiliary_r_pu, auxiliary_x_pu : float
+            Resistance and leakage reactance of the auxiliary winding, which is in series
+            with the run capacitor. They are its own values, not referred to the main winding.
+        turns : float
+            Turns of the auxiliary winding over those of the main winding.
+        magnetizing_x_pu : float
+            Magnetizing reactance, seen from the main winding.
+        rotor_r_pu, rotor_x_pu : float
+            Resistance and leakage reactance of the cage, referred to the main winding.
+        capacitor_x_pu : float
+            Reactance of the run capacitor at rated frequency.
+        inertia_s : float
+            Inertia constant H of motor and load: the kinetic energy at synchronous
+            speed over ``rated_va``.
+        load_pu : float or callable
+            Torque of the load. A positive number resists the rotation. For a compressor
+            give :func:`qtransient.compressor_load`, or a function ``f(t, speed, angle)``
+            of the time in seconds, the speed in per unit and the angle of the shaft in
+            radians. A control can set another number with ``now.set("name.load_pu", value)``.
+        units : float or callable
+            Number of equal motors in parallel, which all do the same. A function of time
+            or a control with ``now.set("name.units", value)`` can change it, for example
+            to disconnect motors one after the other. The number follows with a time
+            constant of 2 ms.
+        running : bool or float
+            By default the motor stands still at the start. If ``running`` is True, it
+            turns with the speed at which it carries its load at rated voltage. A number
+            gives another speed in per unit.
+        hold_s : float
+            Time for which a running motor keeps this speed, while the voltages build up
+            from zero.
+
+        Per-unit values refer to ``rated_va`` and ``rated_v`` of one motor. 1 per unit of
+        torque is ``rated_va`` over the synchronous speed of the shaft in rad/s. The
+        default values describe a typical air conditioner.
+
+        Results give the current of all units into the first node as ``name``.
+        ``run.signals`` has the voltage ``name.v`` (RMS) and the active and reactive power
+        ``name.p`` and ``name.q`` of all units, measured over the last cycle. For one motor
+        it has the speed ``name.rpm``, the torque ``name.torque`` and that of the load
+        ``name.load`` in newton metres, the currents of the windings ``name.main`` and
+        ``name.auxiliary`` and the voltage of the capacitor ``name.capacitor``. A motor works
+        with every linear solver.
+        """
+        single_phase_motor.add(
+            self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz, poles=poles,
+            main_r_pu=main_r_pu, main_x_pu=main_x_pu, auxiliary_r_pu=auxiliary_r_pu, auxiliary_x_pu=auxiliary_x_pu,
+            turns=turns, magnetizing_x_pu=magnetizing_x_pu, rotor_r_pu=rotor_r_pu, rotor_x_pu=rotor_x_pu,
+            capacitor_x_pu=capacitor_x_pu, inertia_s=inertia_s, load_pu=load_pu, units=units, running=running,
+            hold_s=hold_s)
         return self
 
     def add_synchronous_generator(self, name: str, nodes: Sequence[str], *, rated_va: float, rated_v: float,

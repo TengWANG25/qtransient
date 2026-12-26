@@ -25,6 +25,7 @@ from .linsolve import (
 )
 from .models import Model
 from .result import SimulationResult
+from .single_phase_motor import compressor_load
 from .sources import constant, sine, step
 from .switching import ResistanceEvent, SwitchEvent
 from .systems import LinearSystem, Score, linear_systems, score
@@ -44,6 +45,7 @@ __all__ = [
     "Model",
     "SEXS",
     "TGOV1",
+    "compressor_load",
     "simulate",
     "SimulationResult",
     "SwitchEvent",

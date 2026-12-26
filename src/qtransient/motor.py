@@ -24,6 +24,28 @@ SETTLE = 10e-3
 ROOT = math.sqrt(3)
 
 
+def speed_under_load(name, torque, load):
+    """Speed at which the steady torque of a motor equals that of its load, both given as functions of the speed."""
+    def surplus(speed):
+        return torque(speed) - load(speed)
+
+    side = -1 if surplus(1.0) < 0 else 1  # a motor turns below the synchronous speed, a generator above it
+    slips = np.geomspace(1e-6, 1.0, 400)
+    near = 1.0
+    for far in 1 + side * slips:
+        if side * surplus(far) <= 0:
+            break
+        near = far
+    else:
+        most = max(abs(torque(speed)) for speed in 1 + side * slips)
+        raise ValueError(f"{name}: at rated voltage the motor cannot carry this load. Its largest torque is "
+                         f"{most:.3g} per unit")
+    for _ in range(80):
+        middle = (near + far) / 2
+        near, far = (middle, far) if side * surplus(middle) > 0 else (near, middle)
+    return float(far)
+
+
 class Motor(Model):
     """Motor with a linear core and one or two cages, in stationary coordinates.
 
@@ -120,24 +142,8 @@ class Motor(Model):
 
     def loaded_speed(self, name, t):
         """Speed at which the motor carries the load that it has at the time t, at rated voltage."""
-        def surplus(speed):
-            return self.steady_torque(speed) - (self.load_pu(t, speed) if callable(self.load_pu) else self.load_pu)
-
-        side = -1 if surplus(1.0) < 0 else 1  # a motor turns below the synchronous speed, a generator above it
-        slips = np.geomspace(1e-6, 1.0, 400)
-        near = 1.0
-        for far in 1 + side * slips:
-            if side * surplus(far) <= 0:
-                break
-            near = far
-        else:
-            most = max(abs(self.steady_torque(speed)) for speed in 1 + side * slips)
-            raise ValueError(f"{name}: at rated voltage the motor cannot carry this load. Its largest torque is "
-                             f"{most:.3g} per unit")
-        for _ in range(80):
-            middle = (near + far) / 2
-            near, far = (middle, far) if side * surplus(middle) > 0 else (near, middle)
-        return float(far)
+        load = self.load_pu
+        return speed_under_load(name, self.steady_torque, lambda speed: load(t, speed) if callable(load) else load)
 
 
 class PlacedMotor(Placed):

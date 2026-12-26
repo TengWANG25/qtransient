@@ -24,7 +24,7 @@ The candidates of version 1.0 contain the six development milestones through 0.9
 
 The candidate 1.0.0rc5 also simulates [events, controls and diodes](docs/control.md) in one second-order loop. A control reacts to simulated voltages and currents, so relays, breakers that wait for a current zero and converters in closed loop are possible. [Three-phase transformers](docs/transformer.md) come from their nameplate in every vector group and match PSCAD's classical model. Their cores do not saturate yet. [Transmission lines](docs/line.md) carry travelling waves and match PSCAD's Bergeron model. Their data do not depend on the frequency yet. [Diode rectifiers](docs/rectifier.md) for one or three phases come in one call and were checked against exact solutions and PSCAD. A [grid-following inverter](docs/grid_following.md) brings its phase-locked loop, current control and filter. Its bridge is averaged. A [battery](docs/battery.md) or another source can feed its DC side, whose voltage then limits the bridge.
 
-[User-defined models](docs/models.md) came with 1.0.0rc4. Their equations are solved together with the network, also with the simulated quantum solvers. New in 1.0.0rc5 are an [induction motor](docs/induction_motor.md) with one or two cages and a [synchronous generator](docs/synchronous_generator.md) with its exciter and governor. Both were checked against exact solutions and PSCAD. The next version adds a [grid-forming inverter](docs/grid_forming.md), so that a battery can supply an island.
+[User-defined models](docs/models.md) came with 1.0.0rc4. Their equations are solved together with the network, also with the simulated quantum solvers. New in 1.0.0rc5 are an [induction motor](docs/induction_motor.md) with one or two cages and a [synchronous generator](docs/synchronous_generator.md) with its exciter and governor. Both were checked against exact solutions and PSCAD. The next version adds a [grid-forming inverter](docs/grid_forming.md), so that a battery can supply an island, and a [single-phase motor](docs/single_phase_motor.md), so that a run shows how stalled air conditioners delay the recovery of the voltage.
 
 ## Next studies
 
@@ -42,7 +42,7 @@ The candidate 1.0.0rc5 also simulates [events, controls and diodes](docs/control
 
 **Converters and line models.** Add a thyristor bridge. Give the [grid-forming inverter](docs/grid_forming.md) limits of its active and reactive power. Let the cores of transformers saturate and the data of a line depend on the frequency. Compare each with PSCAD.
 
-**Machines and arresters.** Add the single-phase motor of an air conditioner and a surge arrester with a measured characteristic. Let the cores of the [induction motor](docs/induction_motor.md) and the [synchronous generator](docs/synchronous_generator.md) saturate. Add the governor of a diesel engine and a power system stabilizer.
+**Machines and arresters.** Add a surge arrester with a measured characteristic. Compare the [single-phase motor](docs/single_phase_motor.md) with PSCAD. Let the cores of the motors and the [synchronous generator](docs/synchronous_generator.md) saturate. Add the governor of a diesel engine and a power system stabilizer.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 

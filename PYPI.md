@@ -60,6 +60,7 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 - [Grid-forming inverters](https://github.com/TengWANG25/qtransient/blob/main/docs/grid_forming.md) that supply an island or share a load, with droops and a current limit, checked against exact solutions
 - [Battery storage](https://github.com/TengWANG25/qtransient/blob/main/docs/battery.md) with its state of charge, on the DC side of an inverter, checked against exact solutions and PSCAD
 - [Induction motors](https://github.com/TengWANG25/qtransient/blob/main/docs/induction_motor.md) with one or two cages, their shaft and load, checked against exact solutions and PSCAD
+- [Single-phase motors](https://github.com/TengWANG25/qtransient/blob/main/docs/single_phase_motor.md) of air conditioners, which can stall after a fault and delay the recovery of the voltage, checked against exact solutions
 - [Synchronous generators](https://github.com/TengWANG25/qtransient/blob/main/docs/synchronous_generator.md) with their exciter, governor and turbine, checked against exact solutions and PSCAD
 - [User-defined models](https://github.com/TengWANG25/qtransient/blob/main/docs/models.md): write the equations of a surge arrester or a load in Python, and the simulation solves them together with the network
 - A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
