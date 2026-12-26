@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qtransient"
-version = "1.0.0rc4"
+version = "1.0.0rc5"
 description = "Electromagnetic transient (EMT) and power flow simulation in Python, with optional quantum linear solvers"
 readme = "PYPI.md"
 license = "MIT"

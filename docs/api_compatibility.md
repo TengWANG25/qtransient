@@ -74,10 +74,10 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](grid_following.md)), `add_battery` ([guide](battery.md)),
 `QSVTSolver` ([guide](qsvt.md)), and `linear_systems`, `LinearSystem` and
 `score` ([guide](linear_systems.md)). The same holds for `Model` and
-`add_model` ([guide](models.md)), which are new in 1.0.0rc4, and for
+`add_model` ([guide](models.md)), which came with 1.0.0rc4, and for
 `add_induction_motor` ([guide](induction_motor.md)) and
 `add_synchronous_generator` with `SEXS` and `TGOV1`
-([guide](synchronous_generator.md)), which came later. Pin an exact
+([guide](synchronous_generator.md)), which are new in 1.0.0rc5. Pin an exact
 version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
