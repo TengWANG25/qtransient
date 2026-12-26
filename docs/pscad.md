@@ -12,9 +12,10 @@ transformer and six the transmission line, see the guides to
 [lines](line.md#against-pscad). For [diode
 rectifiers](rectifier.md#against-pscad), for a [grid-following
 inverter](grid_following.md#against-pscad), for a [battery
-storage](battery.md#against-pscad) and for [induction
-motors](induction_motor.md#against-pscad) both programs are compared with the
-exact solution.
+storage](battery.md#against-pscad), for [induction
+motors](induction_motor.md#against-pscad) and for [synchronous
+generators](synchronous_generator.md#against-pscad) both programs are compared
+with the exact solution.
 
 ## Reproduce the study
 
