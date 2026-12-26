@@ -18,6 +18,7 @@ from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
+from .generator import SEXS, TGOV1
 from .linsolve import (
     DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
@@ -41,6 +42,8 @@ __all__ = [
     "Circuit",
     "Element",
     "Model",
+    "SEXS",
+    "TGOV1",
     "simulate",
     "SimulationResult",
     "SwitchEvent",

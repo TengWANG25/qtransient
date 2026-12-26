@@ -305,7 +305,7 @@ def test_results_and_summary(study):
         qt.simulate(net, 50e-6, 1e-3, control=lambda now: now.record("M.rpm", 1.0))
     with pytest.raises(KeyError, match="Set-points of this circuit: M.load_pu"):
         qt.simulate(net, 50e-6, 1e-3, control=lambda now: now.set("M.rpm", 1.0))
-    with pytest.raises(ValueError, match="a motor or a user-defined model needs qtransient.simulate"):
+    with pytest.raises(ValueError, match="a generator or a user-defined model needs qtransient.simulate"):
         qt.voltage_gain(net, 50e-6, 1e-3, "a")
 
 

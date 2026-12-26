@@ -142,7 +142,9 @@ class Now:
         self._m.hold(name, float(value), self.t)
 
     def set(self, name: str, value: float) -> None:
-        """Change a set-point of an inverter, such as ``"PV.p"``, the load of a motor or an attribute of a model.
+        """Change a set-point of an inverter or a generator, the load of a motor or an attribute of a model.
+
+        The name is that of the element and of the value, such as ``"PV.p"`` or ``"G1.v_pu"``.
 
         It keeps the value until it is set again, or until the end of the run.
         """

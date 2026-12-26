@@ -1,7 +1,7 @@
 """Time loop for circuits that change during a run: events, controls, diodes and models.
 
 :func:`qtransient.simulate` uses this loop as soon as a circuit has a diode, an
-inverter, a battery, a motor or a user-defined model, or the call has a ``control``
+inverter, a battery, a machine or a user-defined model, or the call has a ``control``
 or ``events``. Between changes it takes the same trapezoidal steps as the fixed loop
 in :mod:`qtransient.emt`. At a change it
 
@@ -95,7 +95,7 @@ class _Point:
     ``vu`` and ``vk`` are the unknown and the prescribed node voltages, ``vb``
     and ``ib`` the branch voltages and currents, ``amps`` the current sources and
     ``iw`` the currents into the ends of transmission lines. ``im`` are the currents
-    into motors and user-defined models, ``x`` their states and ``dx`` the slopes of these.
+    into machines and user-defined models, ``x`` their states and ``dx`` the slopes of these.
     """
 
     __slots__ = ("vu", "vk", "vb", "ib", "amps", "iw", "im", "x", "dx")
@@ -767,7 +767,7 @@ def _run(circuit, m, Now, controls, steps, start, started):
         fresh = m.commit(here) or damp
         if k == steps:
             break
-        if coupling is not None and coupling.renewed(bool(controls)):
+        if coupling is not None and coupling.renewed(bool(controls), p):
             fresh = m.new = True
         there = float(t[k + 1])
         for source in m.sources.values():
