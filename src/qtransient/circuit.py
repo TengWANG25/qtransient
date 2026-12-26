@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, Union
 
-from . import battery, grid_following, line, models, motor, rectifier, transformer
+from . import battery, generator, grid_following, line, models, motor, rectifier, transformer
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -389,6 +389,76 @@ class Circuit:
                   load_pu=load_pu, running=running, hold_s=hold_s)
         return self
 
+    def add_synchronous_generator(self, name: str, nodes: Sequence[str], *, rated_va: float, rated_v: float,
+                                  frequency_hz: float, poles: int, xd_pu: float, xq_pu: float, xd1_pu: float,
+                                  xq1_pu: Optional[float] = None, xd2_pu: float, xq2_pu: float, xl_pu: float,
+                                  ra_pu: float = 0.0, td10_s: float, tq10_s: Optional[float] = None, td20_s: float,
+                                  tq20_s: float, inertia_s: float, damping_pu: float = 0.0,
+                                  exciter: Optional[generator.SEXS] = None,
+                                  governor: Optional[generator.TGOV1] = None, p_w: Optional[WaveformLike] = None,
+                                  v_pu: WaveformLike = 1.0, angle_deg: float = 0.0, hold_s: Optional[float] = None,
+                                  neutral: Optional[str] = None, x0_pu: Optional[float] = None) -> "Circuit":
+        """Three-phase synchronous generator with a linear core, and optionally its exciter and governor.
+
+        Parameters
+        ----------
+        nodes : three node names
+            Phases a, b and c.
+        rated_va, rated_v, frequency_hz, poles : float
+            Base power, voltage between phases (RMS), frequency and number of poles.
+        xd_pu, xd1_pu, xd2_pu : float
+            Synchronous, transient and subtransient reactance of the d axis: X_d, X'_d
+            and X''_d.
+        xq_pu, xq1_pu, xq2_pu : float
+            The same for the q axis. Leave out ``xq1_pu`` for a machine with one damper
+            winding in this axis, such as one with salient poles.
+        xl_pu, ra_pu : float
+            Leakage reactance and resistance of the stator.
+        td10_s, td20_s, tq10_s, tq20_s : float
+            Open-circuit time constants T'_d0, T''_d0, T'_q0 and T''_q0. ``tq10_s``
+            belongs to ``xq1_pu``.
+        inertia_s, damping_pu : float
+            Inertia constant H of generator and turbine, and the torque that resists a
+            deviation of the speed, per per unit of it.
+        exciter : SEXS, optional
+            Controls the field voltage. Without it the field voltage is constant.
+        governor : TGOV1, optional
+            Controls the turbine. Without it the power of the turbine is constant.
+        p_w : float or callable, optional
+            Active power that the generator delivers at the start. Later it is the load
+            reference of the governor, or it sets the power of the turbine directly.
+        v_pu, angle_deg : float or callable, float
+            Voltage at the terminals and its angle at the start, like that of
+            :func:`qtransient.sine`. With ``p_w`` the angle adjusts itself. Later
+            ``v_pu`` is the set-point of the exciter.
+        hold_s : float, optional
+            Time until which the generator is a voltage source that settles at ``v_pu``
+            and ``p_w`` or ``angle_deg``. Then it goes on as the machine that is in
+            steady state there. By default 0.5 s, or 0 if ``p_w`` is missing or starts at zero.
+            With 0 it is a machine from the start, which turns without a load.
+        neutral, x0_pu : str and float, optional
+            Node of the star point, for example ``"0"`` if it is grounded, and the zero
+            sequence reactance, which is ``xl_pu`` by default. Without ``neutral`` the
+            star point is not connected.
+
+        Per-unit values refer to ``rated_va`` and ``rated_v``. ``p_w`` and ``v_pu`` can be
+        functions of time. A control changes them with ``now.set("name.p_w", watts)`` and
+        ``now.set("name.v_pu", value)``. Without an exciter it sets ``name.efd_pu``.
+
+        Results give the currents out of the generator as ``name.a``, ``name.b`` and
+        ``name.c``. ``run.signals`` has the speed ``name.rpm``, the angle ``name.delta`` of
+        the rotor in degrees, the voltage ``name.v``, the active and reactive power that it
+        delivers, ``name.p`` and ``name.q``, the field voltage ``name.efd`` and field current
+        ``name.ifd`` in per unit, the torque ``name.torque`` in newton metres and the power
+        of the turbine ``name.pm``. A generator works with every linear solver.
+        """
+        generator.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz, poles=poles,
+                      xd_pu=xd_pu, xq_pu=xq_pu, xd1_pu=xd1_pu, xq1_pu=xq1_pu, xd2_pu=xd2_pu, xq2_pu=xq2_pu,
+                      xl_pu=xl_pu, ra_pu=ra_pu, td10_s=td10_s, tq10_s=tq10_s, td20_s=td20_s, tq20_s=tq20_s,
+                      inertia_s=inertia_s, damping_pu=damping_pu, exciter=exciter, governor=governor, p_w=p_w,
+                      v_pu=v_pu, angle_deg=angle_deg, hold_s=hold_s, neutral=neutral, x0_pu=x0_pu)
+        return self
+
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,
                  length_km: float, r_ohm_per_km: Union[float, Sequence[float]] = 0.0,
                  l_h_per_km: Union[float, Sequence[float]],
@@ -502,7 +572,7 @@ class Circuit:
         return list(seen)
 
     def _own(self) -> list:
-        """The motors and user-defined models."""
+        """The machines and user-defined models."""
         return [data for data in self._controlled.values() if isinstance(data, models.Placed)]
 
     def element(self, name: str) -> Element:

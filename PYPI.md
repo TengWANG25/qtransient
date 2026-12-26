@@ -59,11 +59,12 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 - [Grid-following inverters](https://github.com/TengWANG25/qtransient/blob/main/docs/grid_following.md) with an averaged bridge, a phase-locked loop and a current limit, checked against exact solutions and PSCAD
 - [Battery storage](https://github.com/TengWANG25/qtransient/blob/main/docs/battery.md) with its state of charge, on the DC side of such an inverter, checked against exact solutions and PSCAD
 - [Induction motors](https://github.com/TengWANG25/qtransient/blob/main/docs/induction_motor.md) with one or two cages, their shaft and load, checked against exact solutions and PSCAD
+- [Synchronous generators](https://github.com/TengWANG25/qtransient/blob/main/docs/synchronous_generator.md) with their exciter, governor and turbine, checked against exact solutions and PSCAD
 - [User-defined models](https://github.com/TengWANG25/qtransient/blob/main/docs/models.md): write the equations of a surge arrester or a load in Python, and the simulation solves them together with the network
 - A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
 - AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), also from MATPOWER files, with export to PSS/E
 
-It has no built-in machines, saturating cores, grid-forming inverters or frequency-dependent lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
+It has no saturating cores, grid-forming inverters or frequency-dependent lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
 
 ## Quantum solver research
 

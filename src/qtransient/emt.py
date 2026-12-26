@@ -125,7 +125,7 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
     if not events and any(el.kind == "D" for el in circuit.elements):
         raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
     if not events and circuit._controlled:
-        raise ValueError("a circuit with an inverter, a battery, a motor or a user-defined model needs "
+        raise ValueError("a circuit with an inverter, a battery, a motor, a generator or a user-defined model needs "
                          "qtransient.simulate, without accuracy")
     if not lines and circuit._lines:
         raise ValueError("a circuit with transmission lines needs qtransient.simulate, without accuracy")
@@ -392,11 +392,11 @@ def simulate(
     After t = 0 every step uses the trapezoidal companion models above. With
     ``control``, ``events`` or a diode in the circuit, a step in which
     something changes is split at that instant, see :mod:`qtransient._events`.
-    The equations of motors and user-defined models (:class:`qtransient.Model`)
-    are solved together with those of the network at every step, see
-    :mod:`qtransient._coupling`. All these runs have no ``accuracy`` bound. Neither
-    has a circuit with transmission lines, whose travel times have to be at
-    least ``dt``.
+    The equations of motors, generators and user-defined models
+    (:class:`qtransient.Model`) are solved together with those of the network at
+    every step, see :mod:`qtransient._coupling`. All these runs have no
+    ``accuracy`` bound. Neither has a circuit with transmission lines, whose
+    travel times have to be at least ``dt``.
     """
     t_start = time.perf_counter()
     if start not in ("rest", "pscad"):
@@ -409,7 +409,7 @@ def simulate(
             raise ValueError("events and diodes need the default solver")
         if accuracy is not None:
             raise ValueError("accuracy needs the fixed linear network of a run without controls, events, diodes, "
-                             "inverters, batteries, motors and user-defined models")
+                             "inverters, batteries, motors, generators and user-defined models")
         from ._events import run_events
 
         return run_events(circuit, dt, t_end, control, events, start, given)

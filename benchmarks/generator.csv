@@ -1,0 +1,61 @@
+case,reference,quantity,unit,dt_s,max_error,peak,solves
+short circuit of two phases,differential equations,phase current,A,5e-05,2.48963,37694.3,6024
+short circuit of two phases,differential equations,voltage,V,5e-05,0.0645279,728.848,6024
+short circuit of two phases,differential equations,torque,N m,5e-05,8.07912,115483,6024
+short circuit of two phases,differential equations,speed,rpm,5e-05,0.0040984,1800,6024
+short circuit of two phases,differential equations,phase current,A,2e-05,0.397425,37694.3,15024
+short circuit of two phases,differential equations,voltage,V,2e-05,0.0101516,728.848,15024
+short circuit of two phases,differential equations,torque,N m,2e-05,1.28177,115483,15024
+short circuit of two phases,differential equations,speed,rpm,2e-05,0.000645419,1800,15024
+short circuit of two phases,differential equations,phase current,A,1e-05,0.0996055,37694.3,30024
+short circuit of two phases,differential equations,voltage,V,1e-05,0.00241067,728.848,30024
+short circuit of two phases,differential equations,torque,N m,1e-05,0.315354,115483,30024
+short circuit of two phases,differential equations,speed,rpm,1e-05,0.000153176,1800,30024
+short circuit of two phases,differential equations,phase current,A,5e-06,0.0252445,37694.3,60024
+short circuit of two phases,differential equations,voltage,V,5e-06,0.000489147,728.848,60024
+short circuit of two phases,differential equations,torque,N m,5e-06,0.0741674,115483,60024
+short circuit of two phases,differential equations,speed,rpm,5e-06,3.02548e-05,1800,60024
+standby set picks up load,differential equations,phase current,A,5e-05,0.665923,4295.12,24036
+standby set picks up load,differential equations,voltage,V,5e-05,0.0619248,392.246,24036
+standby set picks up load,differential equations,torque,N m,5e-05,0.194146,12373.9,24036
+standby set picks up load,differential equations,speed,rpm,5e-05,0.00104937,1800,24036
+standby set picks up load,differential equations,field voltage,per unit,5e-05,7.68944e-05,3.55067,24036
+standby set picks up load,differential equations,turbine power,W,5e-05,19.9243,2.26753e+06,24036
+standby set picks up load,differential equations,phase current,A,2e-05,0.098603,4295.12,60036
+standby set picks up load,differential equations,voltage,V,2e-05,0.00920131,392.246,60036
+standby set picks up load,differential equations,torque,N m,2e-05,0.0302117,12373.9,60036
+standby set picks up load,differential equations,speed,rpm,2e-05,0.000153232,1800,60036
+standby set picks up load,differential equations,field voltage,per unit,2e-05,1.20793e-05,3.55067,60036
+standby set picks up load,differential equations,turbine power,W,2e-05,3.05209,2.26753e+06,60036
+standby set picks up load,differential equations,phase current,A,1e-05,0.0175554,4295.12,120036
+standby set picks up load,differential equations,voltage,V,1e-05,0.0016691,392.246,120036
+standby set picks up load,differential equations,torque,N m,1e-05,0.00673259,12373.9,120036
+standby set picks up load,differential equations,speed,rpm,1e-05,3.5367e-05,1800,120036
+standby set picks up load,differential equations,field voltage,per unit,1e-05,2.81876e-06,3.55067,120036
+standby set picks up load,differential equations,turbine power,W,1e-05,0.642664,2.26753e+06,120036
+standby set picks up load,differential equations,phase current,A,5e-06,0.00376033,4295.12,240036
+standby set picks up load,differential equations,voltage,V,5e-06,0.000297451,392.246,240036
+standby set picks up load,differential equations,torque,N m,5e-06,0.00249878,12373.9,240036
+standby set picks up load,differential equations,speed,rpm,5e-06,7.20976e-06,1800,240036
+standby set picks up load,differential equations,field voltage,per unit,5e-06,8.8802e-07,3.55067,240036
+standby set picks up load,differential equations,turbine power,W,5e-06,0.158443,2.26753e+06,240036
+sag on an infinite bus,differential equations,phase current,A,5e-05,1.08467,39843.1,40018
+sag on an infinite bus,differential equations,voltage,V,5e-05,0.309241,20362.6,40018
+sag on an infinite bus,differential equations,torque,N m,5e-05,77.9353,2.52536e+06,40018
+sag on an infinite bus,differential equations,speed,rpm,5e-05,0.00158108,3626.09,40018
+sag on an infinite bus,differential equations,field voltage,per unit,5e-05,8.7412e-05,5,40018
+sag on an infinite bus,differential equations,phase current,A,2e-05,0.173023,39843.1,100018
+sag on an infinite bus,differential equations,voltage,V,2e-05,0.0489871,20362.6,100018
+sag on an infinite bus,differential equations,torque,N m,2e-05,12.6015,2.52536e+06,100018
+sag on an infinite bus,differential equations,speed,rpm,2e-05,0.000254258,3626.09,100018
+sag on an infinite bus,differential equations,field voltage,per unit,2e-05,1.39087e-05,5,100018
+sag on an infinite bus,differential equations,phase current,A,1e-05,0.0430936,39843.1,200018
+sag on an infinite bus,differential equations,voltage,V,1e-05,0.0118125,20362.6,200018
+sag on an infinite bus,differential equations,torque,N m,1e-05,3.19118,2.52536e+06,200018
+sag on an infinite bus,differential equations,speed,rpm,1e-05,6.40243e-05,3626.09,200018
+sag on an infinite bus,differential equations,field voltage,per unit,1e-05,3.41083e-06,5,200018
+sag on an infinite bus,differential equations,phase current,A,5e-06,0.0114133,39843.1,400018
+sag on an infinite bus,differential equations,voltage,V,5e-06,0.00252122,20362.6,400018
+sag on an infinite bus,differential equations,torque,N m,5e-06,0.829588,2.52536e+06,400018
+sag on an infinite bus,differential equations,speed,rpm,5e-06,1.64626e-05,3626.09,400018
+sag on an infinite bus,differential equations,field voltage,per unit,5e-06,7.85797e-07,5,400018

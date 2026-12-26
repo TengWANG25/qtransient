@@ -175,9 +175,9 @@ $$
 \tau \frac{di}{dt} = i^* + \frac{\tau}{L}(e_\mathrm{given} - e_\mathrm{wanted}) - i ,
 $$
 
-where $i^*$ is the current reference. The current still follows like a first-order lag, only behind a reference that the bridge can reach.
+where $i^\ast$ is the current reference. The current still follows like a first-order lag, only behind a reference that the bridge can reach.
 
-**Reactive power gives way.** In steady state the current $i^*$ takes the bridge voltage $\bar v + (R + j\omega_0 L) i^*$, with the filtered voltage $\bar v$ at the terminals. If its magnitude exceeds $0.98 \hat e$, the reactive part of $i^*$ changes just as far as necessary. The remaining 2 % are for the current controllers. Without this rule the active power would fall, although it hardly changes the voltage that the bridge needs.
+**Reactive power gives way.** In steady state the current $i^\ast$ takes the bridge voltage $\bar v + (R + j\omega_0 L) i^\ast$, with the filtered voltage $\bar v$ at the terminals. If its magnitude exceeds $0.98 \hat e$, the reactive part of $i^\ast$ changes just as far as necessary. The remaining 2 % are for the current controllers. Without this rule the active power would fall, although it hardly changes the voltage that the bridge needs.
 
 **No delay between both sides.** The current now depends on the voltages at the same instant. So the simulation carries it from sample to sample with the measured voltages. The sources in the network get a prediction from voltages extrapolated to the next sample. If the network changes within a step, the voltages jump, and the start of that step moves behind the jump. The DC source pays back the charge that its predictions missed. The result stays second order in the time step, also through short circuits.
 
