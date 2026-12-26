@@ -134,11 +134,11 @@ at least 59.13 Hz, at the end 60.00 Hz
 | `rated_va` | Base power of the per-unit values |
 | `rated_v` | Voltage between phases (RMS) |
 | `frequency_hz`, `poles` | Rated frequency and number of poles |
-| `xd_pu`, `xd1_pu`, `xd2_pu` | Synchronous, transient and subtransient reactance of the d axis: $X_d$, $X'_d$, $X''_d$ |
-| `xq_pu`, `xq1_pu`, `xq2_pu` | The same for the q axis: $X_q$, $X'_q$, $X''_q$. Leave out `xq1_pu` for one damper winding in this axis, as with salient poles |
+| `xd_pu`, `xd1_pu`, `xd2_pu` | Synchronous, transient and subtransient reactance of the d axis: $X_d$, $X_d'$, $X_d''$ |
+| `xq_pu`, `xq1_pu`, `xq2_pu` | The same for the q axis: $X_q$, $X_q'$, $X_q''$. Leave out `xq1_pu` for one damper winding in this axis, as with salient poles |
 | `xl_pu`, `ra_pu` | Leakage reactance and resistance of the stator. `ra_pu` is 0 by default |
-| `td10_s`, `td20_s` | Open-circuit time constants of the d axis: $T'_{d0}$, $T''_{d0}$ |
-| `tq10_s`, `tq20_s` | The same for the q axis: $T'_{q0}$, $T''_{q0}$. `tq10_s` belongs to `xq1_pu` |
+| `td10_s`, `td20_s` | Open-circuit time constants of the d axis: $T_{d0}'$, $T_{d0}''$ |
+| `tq10_s`, `tq20_s` | The same for the q axis: $T_{q0}'$, $T_{q0}''$. `tq10_s` belongs to `xq1_pu` |
 | `inertia_s` | Inertia constant $H$ of generator and turbine: the kinetic energy at rated speed over `rated_va` |
 | `damping_pu` | Torque that resists a deviation of the speed, per per unit of it. Default 0 |
 | `exciter` | `qt.SEXS(...)`. By default the field voltage stays constant |
@@ -188,8 +188,8 @@ At the start the references settle so that the generator has the voltage `v_pu` 
 ## Find the data of a generator
 
 - **Reactances in ohms.** Divide them by `rated_v ** 2 / rated_va`.
-- **Short-circuit time constants.** They become [open-circuit time constants](https://www.ocw.mit.edu/courses/6-685-electric-machines-fall-2013/ee954276168ad9682113ab26969c7743_MIT6_685F13_ps09ans.pdf) with the ratio of the reactances: $T'_{d0} = T'_d X_d / X'_d$, $T''_{d0} = T''_d X'_d / X''_d$ and with one damper winding $T''_{q0} = T''_q X_q / X''_q$.
-- **Resistance.** The [time constant of the armature](https://www.ocw.mit.edu/courses/6-685-electric-machines-fall-2013/ee954276168ad9682113ab26969c7743_MIT6_685F13_ps09ans.pdf) $T_a$ gives $r_a = X_2 / (\omega_0 T_a)$ with the negative-sequence reactance $X_2 = (X''_d + X''_q) / 2$.
+- **Short-circuit time constants.** They become [open-circuit time constants](https://www.ocw.mit.edu/courses/6-685-electric-machines-fall-2013/ee954276168ad9682113ab26969c7743_MIT6_685F13_ps09ans.pdf) with the ratio of the reactances: $T_{d0}' = T_d' X_d / X_d'$, $T_{d0}'' = T_d'' X_d' / X_d''$ and with one damper winding $T_{q0}'' = T_q'' X_q / X_q''$.
+- **Resistance.** The [time constant of the armature](https://www.ocw.mit.edu/courses/6-685-electric-machines-fall-2013/ee954276168ad9682113ab26969c7743_MIT6_685F13_ps09ans.pdf) $T_a$ gives $r_a = X_2 / (\omega_0 T_a)$ with the negative-sequence reactance $X_2 = (X_d'' + X_q'') / 2$.
 - **From the moment of inertia** $J$ in kg m²: $H = J \omega_m^2 / (2 S)$ with the rated power $S$ and the speed $\omega_m = 4 \pi f / \text{poles}$. Add the turbine or the engine.
 
 These are the data of the two generators above. The first column is from the [data sheet](https://powergenenterprises.com/mpattachment/file/download/id/5195) of a Cat 3516 generator set. The second one is from example 4.1 in P. Kundur, *Power System Stability and Control*, which the [PowerGrids library](https://build.openmodelica.org/Documentation/PowerGrids.Electrical.Test.SynchronousMachine4Windings.html) also uses as a test. Values with a star are our choice.
@@ -204,7 +204,7 @@ These are the data of the two generators above. The first column is from the [da
 | `xl_pu` | 0.07* | 0.15 |
 | `ra_pu` | 0.0075, from $T_a$ = 41.4 ms and $X_2$ = 0.1166 | 0.003 |
 | `td10_s`, `td20_s` | 5.393 s, 7.9 ms | 8.0 s, 30 ms |
-| `tq10_s`, `tq20_s` | none, 67 ms, from $T''_q$ = 6.0 ms | 1.0 s, 70 ms |
+| `tq10_s`, `tq20_s` | none, 67 ms, from $T_q''$ = 6.0 ms | 1.0 s, 70 ms |
 | `inertia_s` | 1.0 s*. The rotor of the generator alone has 0.38 s | 3.5 s* |
 
 ## Read the results
@@ -273,10 +273,10 @@ $$
 and in the same way in the q axis. The reactances and resistances of the rotor windings follow from the data by the [classical formulas](https://www.ocw.mit.edu/courses/6-685-electric-machines-fall-2013/ee954276168ad9682113ab26969c7743_MIT6_685F13_ps09ans.pdf):
 
 $$
-X_{fd} = \left( \frac{1}{X'_d - X_l} - \frac{1}{X_d - X_l} \right)^{-1},\quad
-X_{1d} = \left( \frac{1}{X''_d - X_l} - \frac{1}{X'_d - X_l} \right)^{-1},\quad
-r_{fd} = \frac{X_d - X_l + X_{fd}}{\omega_0 T'_{d0}},\quad
-r_{1d} = \frac{X'_d - X_l + X_{1d}}{\omega_0 T''_{d0}} .
+X_{fd} = \left( \frac{1}{X_d' - X_l} - \frac{1}{X_d - X_l} \right)^{-1},\quad
+X_{1d} = \left( \frac{1}{X_d'' - X_l} - \frac{1}{X_d' - X_l} \right)^{-1},\quad
+r_{fd} = \frac{X_d - X_l + X_{fd}}{\omega_0 T_{d0}'},\quad
+r_{1d} = \frac{X_d' - X_l + X_{1d}}{\omega_0 T_{d0}''} .
 $$
 
 The shaft turns with the power $P_m$ of the turbine and the torque of the machine:
