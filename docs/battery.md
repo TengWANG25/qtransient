@@ -1,6 +1,6 @@
 # Batteries and the DC side of an inverter
 
-`add_battery` adds a battery whose voltage follows its state of charge. The argument `dc` of a [grid-following inverter](grid_following.md) connects its bridge to a DC side, for example to such a battery. Then the inverter takes its power from there, and the DC voltage limits what it can give. Both interfaces are experimental and can still change.
+`add_battery` adds a battery whose voltage follows its state of charge. The argument `dc` of a [grid-following](grid_following.md) or [grid-forming](grid_forming.md) inverter connects its bridge to a DC side, for example to such a battery. Then the inverter takes its power from there, and the DC voltage limits what it can give. Both interfaces are experimental and can still change.
 
 ## A first battery storage
 

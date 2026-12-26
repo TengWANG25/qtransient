@@ -274,6 +274,6 @@ The [script that built the cases](../examples/pscad/run_grid_following_benchmark
 - **Ideal feedforward.** The controls see the voltage without delay and without a filter. A real controller has both, so do not use this model to study resonances between the filter and the controller.
 - **One controller for both sequences.** During an unbalanced fault the loop and the references ripple with twice the grid frequency.
 - **No protection.** The inverter never trips. Connect it through switches and let a [control](control.md) open them.
-- **It needs a grid.** The inverter follows a voltage and does not form one, so it cannot supply an island.
+- **It needs a grid.** The inverter follows a voltage and does not form one, so it cannot supply an island. A [grid-forming inverter](grid_forming.md) can.
 - **Start at rest.** Let the power rise after the voltage. The runs above wait for 100 ms.
 - **No voltage tolerance.** Circuits with an inverter run with every linear solver, also with a simulated [quantum solver](quantum_solvers.md), but without `accuracy`.
