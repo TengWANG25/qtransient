@@ -34,6 +34,7 @@ from scipy.linalg import cho_factor, cho_solve
 from scipy.linalg.blas import dnrm2
 
 from ._sparse import csr, on_diagonal
+from ._steady import steady_sample
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
 from .line import Lines, Waves
@@ -359,13 +360,24 @@ def simulate(
         Derive an absolute nodal residual budget for one voltage using the
         fixed network's impulse response. Apply corrections only where
         needed. Leave the solver's own refine_iters at zero in this mode.
-        The bound assumes ``start="rest"``.
-    start : {"rest", "pscad"}
+        The bound assumes ``start="rest"`` or ``"steady"``.
+    start : {"rest", "steady", "pscad"}
         How the sample at t = 0 is formed.
 
         ``"rest"`` (default): the network starts de-energized. Every node
         voltage and branch current is zero at t = 0, and sources act from
         the first step on.
+
+        ``"steady"``: the network is in the steady state that a run from rest
+        would reach after a long time, so nothing has to settle first. This holds
+        for resistors, switches, coils, capacitors, transformers, lines and
+        batteries. Inverters, motors, generators, diodes and user-defined models
+        carry no current at t = 0 and start then. Every source counts as if it had
+        been a sine or a constant for ever, which :func:`qtransient.sine`,
+        :func:`qtransient.constant` and :func:`qtransient.step` know by themselves.
+        Give a function of your own an attribute that tells what it was before
+        t = 0, for example ``source.before_start = qt.sine(325, 50)``. See
+        ``docs/steady_start.md``.
 
         ``"pscad"``: the sample at t = 0 is the average of two backward Euler
         half steps (dt/2 each) taken from rest, which is how PSCAD/EMTDC 5.0.2
@@ -399,8 +411,8 @@ def simulate(
     travel times have to be at least ``dt``.
     """
     t_start = time.perf_counter()
-    if start not in ("rest", "pscad"):
-        raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
+    if start not in ("rest", "steady", "pscad"):
+        raise ValueError(f"start must be 'rest', 'steady' or 'pscad', not {start!r}")
     events = tuple(events or ())
     turning = bool(events) or any(el.kind == "D" for el in circuit.elements)  # whether the nodal matrix changes
     if turning or control is not None or circuit._controlled:
@@ -414,10 +426,12 @@ def simulate(
 
         return run_events(circuit, dt, t_end, control, events, start, given)
     if start == "pscad" and accuracy is not None:
-        raise ValueError("the voltage accuracy bound assumes start='rest'")
+        raise ValueError("the voltage accuracy bound assumes start='rest' or 'steady'")
     dt, n_steps = _time_grid(dt, t_end)
     net = _compile(circuit, dt, lines=accuracy is None)
-    waves = Waves(net.lines, dt, n_steps) if net.lines is not None else None
+    waves = None
+    if net.lines is not None:
+        waves = Waves(net.lines, dt, math.inf if start == "steady" else n_steps)
     lin = get_solver(solver)
     gain_time = 0.0
     limit = None
@@ -503,15 +517,38 @@ def simulate(
             halves.append((v_ext.copy(), vb, ib, src, i_n, i_v,
                            _relative_residual(r, b), np.max(np.abs(r))))
             hist = np.where(net.is_l, ib, np.where(net.is_c, -conduct, 0.0))
-        v0, vb0, ib0, src0, i_n0, i_v0 = (0.5 * (a + c) for a, c in zip(halves[0][:6], halves[1][:6]))
-        volts[0], i_br[0], i_src[0], i_norton[0], i_ideal[0] = v0[:n], ib0, src0, i_n0, i_v0
+        v0, vb0, ib0, i_src[0], i_norton[0], i_ideal[0] = (
+            0.5 * (a + c) for a, c in zip(halves[0][:6], halves[1][:6]))
         if waves is not None:
             ends = v0[net.lines.nodes]
             i_line[0] = net.lines.y @ ends
             waves.record(0, waves.leaving(ends, i_line[0]))
         residual[0] = max(halves[0][6], halves[1][6])
         residual_inf[0] = max(halves[0][7], halves[1][7])
-        # Trapezoidal history from the averaged sample, as at every later step.
+
+    if start == "steady":
+        v0, ib0, (_, emf, i_src[0]), i_ends = steady_sample(
+            net, dt, np.where(dynamic, 0.0, net.br_g), waves, [wf for *_, wf in net.ideal_v],
+            [wf for _, _, _, wf, _, _ in net.norton], [wf for *_, wf in net.isrc])
+        vb0 = v0[net.br_a] - v0[net.br_c]
+        leaving = np.zeros(n + 1)  # currents that the ideal sources deliver at their nodes
+        np.add.at(leaving, net.br_a, ib0)
+        np.add.at(leaving, net.br_c, -ib0)
+        for j, (_, pos, neg, _, r, br) in enumerate(net.norton):
+            i_norton[0, j] = emf[j] / r - ib0[br]
+            leaving[pos] -= emf[j] / r
+            leaving[neg] += emf[j] / r
+        for j, (_, pos, neg, _) in enumerate(net.isrc):
+            leaving[pos] += i_src[0, j]
+            leaving[neg] -= i_src[0, j]
+        if waves is not None:
+            i_line[0] = i_ends
+            leaving += net.lines.into_nodes(i_ends)
+        i_ideal[0] = leaving[net.known]
+
+    if start != "rest":
+        volts[0], i_br[0] = v0[:n], ib0
+        # Trapezoidal history from this sample, as at every later step.
         conduct = net.conduct(vb0)
         hist = np.zeros(n_br)
         np.add(ib0, conduct, out=hist, where=dynamic)

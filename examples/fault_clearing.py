@@ -34,8 +34,8 @@ def feeder():
     return c, events
 
 
-def continuous(t):
-    """Line current (A) and load voltage (V) at sample times in [0, END].
+def continuous(t, steady=False):
+    """Line current (A) and load voltage (V) at sample times in [0, END], from rest or from the steady state.
 
     Independently integrate L di/dt = Vs - Rs i - v and C dv/dt = i - g v.
     Augment [i, v] with a constant 1 to include the driving voltage. Transfer
@@ -44,8 +44,9 @@ def continuous(t):
     t = np.asarray(t, dtype=float)
     if t.ndim != 1 or not np.all((t >= 0) & (t <= END)):
         raise ValueError("sample times must be a vector between zero and END")
-    states = np.zeros((len(t), 3))
-    initial = np.array([0., 0., 1.])
+    current = VS / (RS + LOAD) if steady else 0.
+    initial = np.array([current, LOAD * current, 1.])
+    states = np.tile(initial, (len(t), 1))
     for start, stop, closed in [(0, ON, False), (ON, CLEAR, True), (CLEAR, END, False)]:
         g = 1 / LOAD + (1 / FAULT if closed else 0.)
         a = np.array([[-RS / L, -1 / L, VS / L], [1 / C, -g / C, 0.], [0., 0., 0.]])

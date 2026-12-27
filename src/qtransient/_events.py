@@ -46,6 +46,7 @@ from scipy.sparse.linalg import splu
 
 from ._coupling import Coupling, Response
 from ._sparse import csr, on_diagonal
+from ._steady import steady_sample
 from .emt import _check_floating, _compile, _start_values, _time_grid
 from .line import Waves
 from .linsolve.base import _solve_real
@@ -81,6 +82,10 @@ class _Driven:
 
     def __init__(self, value):
         self.start, self.width, self.first, self.last, self.target = 0.0, 1.0, value, value, value
+
+    @property
+    def _phasors(self):
+        return {0.0: self.last}
 
     def __call__(self, t):
         return self.first + (self.last - self.first) * ((t - self.start) / self.width)
@@ -125,9 +130,10 @@ class _Matrix:
 class Stepper:
     """State of one event-driven run. Controls see it through :class:`qtransient.control.Now`."""
 
-    def __init__(self, circuit, dt, events, steps=math.inf, given=None):
+    def __init__(self, circuit, dt, events, steps=math.inf, given=None, steady=False):
         self.dt = dt
         self.given = given  # a linear solver that the caller chose, or None
+        self.steady = steady  # whether the run begins in steady state
         self.short = SHORT if given is None else 0.5
         self.prepare_time = self.solve_time = 0.0  # of a given solver
         net = self.net = _compile(circuit, dt, open_resistors=frozenset(), events=True, lines=True)
@@ -199,7 +205,7 @@ class Stepper:
         # that follow from what the waves were one travel time ago.
         self.lines = net.lines
         if self.lines is not None:
-            self.waves, at = Waves(self.lines, dt, steps), self.lines.at.tocsc()
+            self.waves, at = Waves(self.lines, dt, math.inf if steady else steps), self.lines.at.tocsc()
             parts = at[:, net.unknown], at[:, net.known], self.lines.conductance[net.unknown][:, net.unknown]
             self.w_u, self.w_k, self.g_w = [part.toarray() for part in parts] if self.dense else parts
             self.jumps: list = []  # of the waves that leave, since the last sample
@@ -238,6 +244,20 @@ class Stepper:
         if self.coupling is not None:
             count, (_, u, p.im), (*_, y) = self.coupling.count, self.coupling.path[-1], self.coupling.probe
             p.x, p.dx = u[:count], y[:count]
+        return p
+
+    def steady_state(self):
+        """The network in steady state at t = 0. Models and diodes carry no current until then."""
+        net, p = self.net, self.zero()
+        self.matrix(self.dt)  # which finds nodes without a connection
+        v, ib, (_, emf, p.amps), p.iw = steady_sample(
+            net, self.dt, self.y_r, self.waves if self.lines is not None else None, self.ideal,
+            [wf for _, wf in self.norton], self.currents)
+        for (b, _), value in zip(self.norton, emf):
+            ib[b] -= self.y_r[b] * value
+        p.vu, p.vk, p.vb, p.ib = v[net.unknown], v[net.known], v[net.br_a] - v[net.br_c], ib
+        if self.coupling is not None:
+            self.coupling.connect(self.coupling.volts(p.vu, p.vk))
         return p
 
     def _nodal(self, y):
@@ -537,6 +557,12 @@ class Stepper:
                 self.norton[i] = (b, self.sources[name])
         self.sources[name].target = value
 
+    def preset(self, name, value):
+        """Let a source that the simulation drives have this value from before the start."""
+        self.hold(name, value, 0.0)
+        source = self.sources[name]
+        source.first = source.last = value
+
     def current(self, name, p):
         """Current of one element at a point, with the signs of SimulationResult."""
         if name in self.series:
@@ -729,7 +755,7 @@ def run_events(circuit, dt, t_end, control, events, start, given=None) -> Simula
     controls = [] if control is None else [control] if callable(control) else list(control)
     if not all(callable(call) for call in controls):
         raise TypeError("control must be a function or a sequence of functions")
-    m = Stepper(circuit, dt, events, steps, given)
+    m = Stepper(circuit, dt, events, steps, given, start == "steady")
     try:
         return _run(circuit, m, Now, controls, steps, start, started)
     finally:
@@ -743,11 +769,11 @@ def _run(circuit, m, Now, controls, steps, start, started):
     t = dt * np.arange(steps + 1)
     if m.queue and (max(m.queue)[0] >= t[-1] or _coincident(max(m.queue)[0], t[-1])):
         raise ValueError("events must occur before t_end")
-    p = m.zero() if start == "rest" else _pscad_sample(m)
+    models = [data.start(m, steps) for data in circuit._controlled.values()]
+    p = _pscad_sample(m) if start == "pscad" else m.steady_state() if m.steady else m.zero()
     vu, vk, ib, amps, iw, im = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps, p.iw, p.im))
     vu[0], vk[0], ib[0], amps[0], iw[0], im[0] = p.vu, p.vk, p.ib, p.amps, p.iw, p.im
     m.remember(0, p)
-    models = [data.start(m, steps) for data in circuit._controlled.values()]
     now = Now(m, models)
     coupling = m.coupling
     damp = False

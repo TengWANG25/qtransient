@@ -34,7 +34,9 @@ class Battery:
 
     def start(self, stepper, steps: int) -> "Running":
         """The state of this battery for one run."""
-        return Running(self, steps)
+        if stepper.steady:  # its voltage has been there for ever
+            stepper.preset(f"{self.name}:e", float(self.volts(self.soc)))
+        return Running(self, steps, 0.0 if stepper.steady else self.rise_s)
 
 
 class Running:
@@ -42,8 +44,8 @@ class Running:
 
     SIGNALS = ("soc",)
 
-    def __init__(self, data, steps):
-        self.data = data
+    def __init__(self, data, steps, rise_s):
+        self.data, self.rise_s = data, rise_s
         self.samples = np.zeros((steps + 1, 1))
         self.soc, self.amps, self.slope = data.soc, None, 0.0
 
@@ -72,7 +74,7 @@ class Running:
         soc = self.soc - now.dt * (self.amps + self.slope / 2) / data.coulombs
         volts = float(data.volts(min(max(soc, data.low), data.high)))
         there = now.t + now.dt
-        now.source(f"{data.name}:e", volts * there / data.rise_s if there < data.rise_s else volts)
+        now.source(f"{data.name}:e", volts * there / self.rise_s if there < self.rise_s else volts)
 
 
 def add(circuit, name, plus, minus, *, open_circuit_v, capacity_ah, soc, r_ohm, rc, rise_s) -> None:

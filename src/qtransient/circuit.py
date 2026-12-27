@@ -395,7 +395,8 @@ class Circuit:
             Resistors in ohms and capacitors in farads. Each pair is in parallel and
             all are in series with the battery. They let its voltage settle slowly.
         rise_s : float
-            Time in which its voltage grows from zero, because every run starts at rest.
+            Time in which its voltage grows from zero when a run starts at rest. With
+            ``start="steady"`` it is there from the beginning.
 
         Results give the current that leaves at ``plus`` as ``name``, so it is
         positive while the battery discharges. ``run.signals`` has the state of

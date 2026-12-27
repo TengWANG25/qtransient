@@ -132,6 +132,15 @@ class Coupling:
             name = self.names[int(np.argmin(np.isfinite(y)))]
             raise ValueError(f"{name}: derivatives() must be finite at rest, where all voltages are zero")
 
+    def connect(self, volts):
+        """Begin at these voltages instead of zero. The currents of the models start after t = 0."""
+        u = np.concatenate((self.here[:self.count], volts))
+        self.path = [(0.0, u, np.zeros(volts.size))]
+        self.first = self.here = u
+        self.sizes = self._grown(self.sizes, u)
+        self.probe = 0.0, u, self.evaluate(0.0, u)
+        self.told = True  # the first step is like one after a change
+
     def evaluate(self, t, u):
         """Slopes and currents of all models for u."""
         u.flags.writeable = False  # the models only read it
