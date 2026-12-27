@@ -1,3 +1,7 @@
+# Unreleased
+
+- Compare the grid-forming inverter with PSCAD. The results of three cases with four time steps each are archived, so the comparison runs without PSCAD. In a voltage sag PSCAD's current is up to 194 A of 2.08 kA off at a 20 µs step, because its control blocks act one step late. A copy of the controls that acts just as late in qtransient makes the same error, so both programs solve the same equations. See the [guide](docs/grid_forming.md#against-pscad).
+
 # 1.0.0rc8 · Release candidate
 
 - Turn a power flow case into a circuit with three phases. `powerflow.to_circuit` builds the lines, transformers, loads, shunts and generators of a case, and a run with `start="steady"` begins at the operating point of the power flow. Lines have travelling waves if these need at least 50 µs. Generators are voltage sources, or synchronous generators with typical or your own data, or inverters. `groups` sets the vector groups of transformers, `breakers` puts switches at both ends of a branch, and `leave_out` makes room for your own devices. Seven IEEE cases with up to 300 buses start within 2.1e-4 per unit of their power flow at a 50 µs step. In the IEEE 39-bus case the fault currents at all buses agree with symmetrical components to within 3e-5 of their size at a 20 µs step. The frequencies of its ten generators agree with ANDES to within 0.05 Hz during a fault and 0.04 Hz after it, see the [example](examples/ieee39_fault.py). See the [guide](docs/case_to_circuit.md).

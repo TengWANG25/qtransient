@@ -148,6 +148,42 @@ def test_a_fast_power_measurement_is_unstable_on_a_strong_grid(study):
         assert row["hz_run"] == pytest.approx(row["hz_eigenvalue"], abs=0.1)
 
 
+# ------------------------------------------------------------------- PSCAD
+@pytest.fixture(scope="module")
+def against_pscad(study):
+    """The script that compares the package and the archived PSCAD output with the exact solution."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(ROOT / "examples"))
+        patch.syspath_prepend(str(ROOT / "examples" / "pscad"))
+        module = importlib.import_module("compare_grid_forming_with_pscad")
+        yield lambda name: module.compare(name, dict(module.CASES)[name], (50, 20))
+
+
+def test_pscad_approaches_the_same_solution(against_pscad):
+    """In the island PSCAD's error is proportional to the step."""
+    rows, *_ = against_pscad("island")
+    assert len(rows) == 6
+    for _, step, quantity, _, pscad, ours, peak in rows:
+        assert pscad < 1.2e-3 * peak * float(step) / 50, (step, quantity)
+        assert ours < 0.15 * pscad, (step, quantity)
+
+
+def test_the_delay_explains_the_error_of_pscad(against_pscad):
+    """At the current limit PSCAD is furthest off. A copy of the controls that is just as late makes the same error."""
+    rows, delay, _ = against_pscad("sag")
+    assert all(ours < 0.01 * pscad for *_, pscad, ours, _ in rows)
+    assert [row[0] for row in delay] == ["50", "20"]
+    for _, pscad, copy, apart in delay:
+        assert pscad > 150 and copy == pytest.approx(pscad, rel=0.01) and apart < 0.02 * pscad
+
+
+def test_pscad_shows_the_instability_on_a_strong_grid(against_pscad):
+    *_, growth = against_pscad("fast_filter")
+    for step, eigenvalue, exact, pscad, ours, *_ in growth:
+        assert exact == pytest.approx(eigenvalue, abs=0.6) and ours == pytest.approx(exact, abs=0.01)
+        assert exact - 0.012 * float(step) < pscad < exact
+
+
 # ------------------------------------------------------------------- the limits
 def test_current_limit_in_a_short_circuit():
     """The current keeps its limit at every instant, and the filter seems to have grown but keeps its angle."""

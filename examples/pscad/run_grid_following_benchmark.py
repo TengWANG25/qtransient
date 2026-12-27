@@ -144,7 +144,7 @@ def constants(data):
     inv = INVERTER
     volts, amps = inv["line_v"] * math.sqrt(2 / 3) / 1e3, inv["va"] / inv["line_v"] * math.sqrt(2 / 3) / 1e3
     ohm, w = volts / amps, 2 * math.pi * HZ
-    farad, damping, speed = inv["b"] / ohm / w, inv["damping"] * ohm, 2 * math.pi * data["pll_hz"]
+    farad, damping, speed = inv["b"] / ohm / w, inv["damping"] * ohm, 2 * math.pi * data.get("pll_hz", 0.0)
     grid_r = ohm / data["scr"] / math.hypot(1, data["x_over_r"])
     return dict(volts=volts, amps=amps, w=w, r=inv["r"] * ohm, henry=inv["x"] * ohm / w, farad=farad, damping=damping,
                 shunt=1 / (damping + 1 / (1j * w * farad)), grid_r=grid_r, grid_h=grid_r * data["x_over_r"] / w,
@@ -152,15 +152,14 @@ def constants(data):
                 mva=inv["va"] / 1e6, limit=inv["limit"] * amps)
 
 
-def references(canvas, data, c):
-    """The signals of the grid, the phase-locked loop and the current references PL and QL of the inverter."""
-    b = Blocks(canvas)
+def grid(canvas, data, c):
+    """The signals of the grid: magnitude and angle, then the three phases."""
+    b, fall = Blocks(canvas), data.get("fall", FALL)
     b("time-sig", {}, [], ["TM"])
     b.const(0, "NIL")
-    # Voltage of the grid: magnitude and angle, then the three phases
-    b.ramp(0, RISE, "RS")
-    b.ramp(FALL[0], FALL[1], "SB")
-    b.ramp(FALL[2], FALL[3], "SE")
+    b.ramp(0, data.get("rise", RISE), "RS")
+    b.ramp(fall[0], fall[1], "SB")
+    b.ramp(fall[2], fall[3], "SE")
     b.add("SG", SB=1, SE=-1)
     b.gain("SG", 1 - data["depth"], "SD")
     b.add("MS", RS=1, SD=-1)
@@ -171,6 +170,12 @@ def references(canvas, data, c):
     b.to_abc("VP", "NIL", "GT", ["UA", "UB", "UC"])
     for phase in "ABC":
         b.mult("U" + phase, "MS" if phase in data["phases"] else "RS", "VG" + phase)
+    return b
+
+
+def references(canvas, data, c):
+    """The signals of the grid, the phase-locked loop and the current references PL and QL of the inverter."""
+    b = grid(canvas, data, c)
     # Phase-locked loop: a proportional and an integral part, then the angle
     b.to_dq(["V_TA", "V_TB", "V_TC"], "TH", "VD", "VQ")
     b.gain("VQ", c["pll_gain"], "WP")
