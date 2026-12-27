@@ -80,6 +80,7 @@ class Circuit:
         self._models: dict[str, Assembly] = {}  # transformers, rectifiers, inverters, ...
         self._controlled: dict = {}  # data of what acts at every sample: inverters, batteries, models
         self._lines: dict[str, line.Line] = {}
+        self._expected: dict[str, complex] = {}  # peak phasors at nodes, where the search for a steady state begins
 
     # ------------------------------------------------------------------ helpers
     def _add(self, element: Element) -> "Circuit":
@@ -148,8 +149,8 @@ class Circuit:
         The complete inductance matrix is checked at simulation or gain setup
         so that the order of pair declarations does not matter.
         """
-        coils = {el.name for el in self.elements if el.kind == "L"}
-        if not all(isinstance(n, str) and n in coils for n in (first, second)):
+        coils = [next((el for el in reversed(self.elements) if el.name == name), None) for name in (first, second)]
+        if any(el is None or el.kind != "L" for el in coils):
             raise ValueError("both names must refer to existing inductors")
         if first == second:
             raise ValueError("mutual inductance requires two distinct inductors")
@@ -157,7 +158,7 @@ class Circuit:
         if pair in self._mutual:
             raise ValueError(f"duplicate mutual inductance for {pair}")
         m = float(mutual_h)
-        limit = math.sqrt(self.element(first).value) * math.sqrt(self.element(second).value)
+        limit = math.sqrt(coils[0].value) * math.sqrt(coils[1].value)
         if not math.isfinite(m) or abs(m) >= limit:
             raise ValueError("mutual inductance must be finite with |M| < sqrt(L1 L2)")
         self._mutual[pair] = m
@@ -584,8 +585,9 @@ class Circuit:
             leave, at its rated frequency.
         v_pu, angle_deg : float or callable, float
             Voltage at the terminals and its angle at the start, like that of
-            :func:`qtransient.sine`. With ``p_w`` the angle adjusts itself. Later
-            ``v_pu`` is the set-point of the exciter.
+            :func:`qtransient.sine`. With ``p_w`` the angle adjusts itself, and a run that begins
+            in steady state takes it as a first guess. Later ``v_pu`` is the set-point of the
+            exciter.
         hold_s : float, optional
             Time until which the generator is a voltage source that settles at ``v_pu``
             and ``p_w`` or ``angle_deg``. Then it goes on as the machine that is in

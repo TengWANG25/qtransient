@@ -65,7 +65,7 @@ experimental. So do the additions in 1.0.0rc3: `FeedbackSolver`, the
 shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](feedback.md)), the `statistical`, `qae` and `resources` modules
 ([guide](statistical_switching.md)), `powerflow.write_psse_raw`
-([guide](psse.md)), `simulate(..., start="pscad")` ([guide](pscad.md)),
+([guide](psse.md#write-a-psse-file)), `simulate(..., start="pscad")` ([guide](pscad.md)),
 `simulate(..., control=..., events=...)` with `add_switch`, `add_diode`,
 `SwitchEvent`, `ResistanceEvent` and `qtransient.control`
 ([guide](control.md)), `add_transformer` ([guide](transformer.md)),
@@ -82,8 +82,11 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 `add_single_phase_motor` with `compressor_load`
 ([guide](single_phase_motor.md)), which came with 1.0.0rc6, and for
 `simulate(..., start="steady")` with the attribute `before_start` of a source
-([guide](steady_start.md)), which is new in 1.0.0rc7, including the operating
-points of machines and inverters at the start. Pin an exact
+([guide](steady_start.md)), which came with 1.0.0rc7, including the operating
+points of machines and inverters at the start, and for
+`powerflow.to_circuit` ([guide](case_to_circuit.md)) and
+`powerflow.load_psse_raw` ([guide](psse.md)), which are newer than 1.0.0rc7.
+Pin an exact
 version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,

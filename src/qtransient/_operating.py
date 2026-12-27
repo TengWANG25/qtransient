@@ -40,6 +40,8 @@ SHARE = 1e-7
 ENOUGH, ROUNDED = 1e-12, 1e-9
 #: Width of the finite differences.
 NUDGE = 1e-6
+#: Up to this value a voltage has no angle from which a search could begin.
+SMALL = 1e-6
 #: Most corrections for one solution, and rounds until the voltages of the negative sequence settle.
 MOST, ROUNDS = 40, 20
 #: Shares of all powers, one after the other, if the search does not find the whole point at once.
@@ -73,7 +75,7 @@ class Device:
     #: load and rated power. A power of None is what the others leave. A droop of None does not act on the power.
     power, droop = 0.0, None
     #: Voltage that it expects, and the angle that the voltage from :meth:`mark` has if nothing else sets it.
-    level, angle = 1.0, -math.pi / 2
+    level, angle = 1.0, -math.pi / 2  # phase a like a sine
     #: States of a model in steady state, from :meth:`begin`. None as long as the device is not at work.
     states = None
     #: Third harmonic of the current that it gives without such a voltage, and its admittance, from :meth:`begin`.
@@ -190,6 +192,7 @@ class _Search:
         self.net, self.dt, self.y_r, self.waves, self.sources = net, dt, y_r, waves, sources
         place, n = {name: k for k, name in enumerate(net.nodes)}, len(net.nodes)
         self.index = lambda node: n if is_ground(node) else place[node]
+        self.expected = np.array([*(net.expected.get(node, math.nan) for node in net.nodes), 0.0], complex)
         self.ends = {device: ([*map(self.index, device.nodes)], [*map(self.index, device.back)]) for device in devices}
         self.islands = self._islands(devices)
         groups, self.groups, self.devices = {}, [], []
@@ -336,8 +339,8 @@ class _Search:
         v_re, v_im, i_re, i_im, u, w, more = point.tolist()
         v, i, field = complex(v_re, v_im), complex(i_re, i_im), Field(w, self.dt)
         missing, taken = device.misses(v, i, u, field, more)
-        ahead = (device.mark(v, i, field) * cmath.exp(-1j * device.angle)).imag
-        return np.array([missing.real, missing.imag, taken, ahead])
+        ahead = device.mark(v, i, field) * cmath.exp(-1j * device.angle)
+        return np.array([missing.real, missing.imag, taken, ahead.imag, ahead.real])
 
     def _sum_up(self, own, rest):
         """All equations from the answers of the devices. ``rest`` belongs to the DC voltages alone."""
@@ -379,7 +382,7 @@ class _Search:
             for device in island.sharing:
                 moves[self.order[device], 6, k] = 1
 
-        own = np.zeros((count, 4, x.size))
+        own = np.zeros((count, 5, x.size))
         for k, device in enumerate(self.devices):
             for j in np.flatnonzero(moves[k].any(axis=1)):
                 width = NUDGE * (device.w0 if j == 5 else 1.0)
@@ -391,19 +394,39 @@ class _Search:
         return self._sum_up(own, rest)
 
     # ----------------------------------------------------------------------- the search
-    def start(self):
-        """First values of the unknowns."""
+    def start(self, told=False):
+        """First values of the unknowns.
+
+        With ``told`` the devices begin at the voltages that the circuit expects at their nodes. Without these, those
+        that make a voltage have the angles from the user.
+        """
         k, u, free = np.zeros(len(self.devices), complex), self.u0.copy(), np.zeros(len(self.free))
         for group in self.groups:
             group.seen = self._see(group, group.islands[0].leader.w0 if group.islands[0].floats
                                    else 2 * math.pi * group.hertz)
+            if told:
+                volts = np.nan_to_num(group.seen.first @ self.expected)  # zero where the circuit expects nothing
+                for j, device in enumerate(group.devices):
+                    if device.forms and abs(volts[j]) <= SMALL:
+                        volts[j] = device.level * cmath.exp(1j * device.angle)
+                known = np.abs(volts) > SMALL
+                # Where a device makes the voltage, k follows from it. Where nobody knows it, the device gives nothing.
+                matrix, given = group.seen.z - np.diag(~known), volts * known - group.seen.v0
+                for j, device in enumerate(group.devices):
+                    if known[j] and not device.forms:
+                        matrix[j], given[j] = np.arange(known.size) == j, volts[j] + device.guess(volts[j])
+                first = np.linalg.lstsq(matrix, given, rcond=None)[0]
+                for j in np.flatnonzero(~known):
+                    first[j] += group.devices[j].guess(first[j] if abs(first[j]) > SMALL else group.devices[j].level)
+                k[group.place] = first
+                continue
             volts = group.seen.v0.copy()
             for island in group.islands:
                 if island.leader:  # its voltage alone, which tells how transformers turn the angles
                     j = group.devices.index(island.leader)
                     volts += group.seen.z[:, j] / group.seen.z[j, j] * cmath.exp(1j * island.leader.angle)
             for device, volt in zip(group.devices, volts):
-                v = device.level * (volt / abs(volt) if abs(volt) > 1e-6 else 1.0)
+                v = device.level * (volt / abs(volt) if abs(volt) > SMALL else 1.0)
                 k[self.order[device]] = v + device.guess(v)
         return np.concatenate((k.real, k.imag, u, free))
 
@@ -437,9 +460,13 @@ class _Search:
         """Find the point. Return the unknowns."""
         for device in self.devices:
             device.part = 1.0  # an earlier search, with more devices, can have changed it
-        x = self.start()
+        told = bool(self.net.expected) or any(device.forms and device.angle != Device.angle for device in self.devices)
+        x = self.start(told)
         for _ in range(ROUNDS):
             x, left = self.newton(x)
+            if told and not np.abs(left).max() <= ROUNDED:
+                x, left = self.newton(self.start())
+            told = False
             if not np.abs(left).max() <= ROUNDED:
                 for part in STAIRS:
                     for device in self.devices:
@@ -456,6 +483,7 @@ class _Search:
                 break
             for group in self.groups:
                 group.seen = self._see(group, group.seen.w)
+        self._turn(x)
         points = self.points(x)[[self.order[device] for device in self.sided]]
         alone = [point[4] + own * self._ask(device, point)[2]  # DC voltages without the device's own current
                  for device, point, own in zip(self.sided, points, np.diag(self.falls))]
@@ -464,6 +492,20 @@ class _Search:
         if asleep:
             raise _Asleep(*asleep)
         return x
+
+    def _turn(self, x):
+        """Give every island the angle of its leader.
+
+        Without a source every point has a twin in which all voltages and currents have the other sign. The
+        equations hold there too.
+        """
+        points = self.points(x)
+        for island in self.free:
+            if self._ask(island.leader, points[self.order[island.leader]])[4] < 0:
+                for device in island.members:
+                    k = self.order[device]
+                    x[[k, len(self.devices) + k]] *= -1
+                    device.second *= -1
 
     def _give_up(self, left):
         """Name the device that is in the way, or the one that is farthest from a solution."""

@@ -78,12 +78,14 @@ A larger [example](../examples/two_area_system.py) is the two-area system of Kun
 
 The circles are results of [ANDES](https://github.com/curent/andes), which calculates with phasors ([check](#against-andes)).
 
+A PSS/E or MATPOWER file of a grid can [become such a circuit](case_to_circuit.md) by itself.
+
 ### Operating points
 
 | Device | In steady state |
 | --- | --- |
 | [Generator](synchronous_generator.md) with `p_w` | Delivers `p_w` and holds `v_pu` at its terminals. A governor changes the power with the frequency by its droop |
-| Generator without `p_w` | Holds `v_pu` at its rated frequency and delivers what the others leave. Several of them share this in proportion to their ratings. Beside an AC source it delivers nothing |
+| Generator without `p_w` | Holds `v_pu` at its rated frequency and delivers what the others leave. Several of them share this in proportion to their ratings. Beside an AC source it delivers nothing. Its angle is `angle_deg` |
 | [Grid-forming inverter](grid_forming.md) | Follows its droops: the rated frequency at `p_w`, and `v_pu` at `q_var` |
 | [Grid-following inverter](grid_following.md) | Delivers `p_w` and `q_var`, as far as its current limit and its DC voltage allow |
 | [Induction motor](induction_motor.md) and [single-phase motor](single_phase_motor.md) with `running=True` | Turns at the speed at which it carries its load at the voltage that it has. If `running` is a number, it keeps this speed until `hold_s` |
@@ -162,7 +164,7 @@ The start uses $\Omega$ instead of $\omega$ for inductors and capacitors. At 60 
 
 Each frequency leads to one sparse system of linear equations with complex numbers, which sparse LU solves. The results add up. The phases need not be balanced. For the 230 kV line [below](#checks) the start takes 2 ms on one thread of a cloud machine. From rest this line needs 2.0 s until it has settled, which take at least 3 s to compute.
 
-**Motors, generators and inverters** are not linear. Newton's method solves for the currents of all devices, the DC voltages and the frequencies of the islands, until every device meets its set-points and the network equations hold. The equations of the devices also contain $\Omega$. So this is a power flow for the samples of the run. Kocar et al. [initialize induction machines](https://doi.org/10.1109/TPWRS.2017.2721547) for EMT runs from a multiphase load flow in a similar way. For the IEEE 118-bus network with 54 generators the start takes 0.2 s.
+**Motors, generators and inverters** are not linear. Newton's method solves for the currents of all devices, the DC voltages and the frequencies of the islands, until every device meets its set-points and the network equations hold. In a large grid the search needs a good first guess. A circuit from a [power flow case](case_to_circuit.md) has the voltages of all buses for it. In your own circuit give the angles of the generators as `angle_deg`, if you know them. The equations of the devices also contain $\Omega$. So this is a power flow for the samples of the run. Kocar et al. [initialize induction machines](https://doi.org/10.1109/TPWRS.2017.2721547) for EMT runs from a multiphase load flow in a similar way. For the IEEE 118-bus network with 54 generators the start takes 0.2 s.
 
 **Unbalanced networks.** In the negative and the zero sequence each device is an impedance. The torque of a machine then pulsates at twice the frequency. The start includes the ripple of the speed, and for single-phase motors also the third harmonic of the current. It neglects all other harmonics, so a small transient remains ([check](#without-a-disturbance)).
 
@@ -251,5 +253,5 @@ python examples/validate_power_flow_start.py --out benchmark-run
 - **Harmonics of the sources** do not reach the motors, generators and inverters until t = 0. In an unbalanced network a small transient [remains](#without-a-disturbance).
 - **Not every network has a steady state.** A run stops with an error if the network cannot carry the powers, a motor cannot carry its load, or a device would need more than its limits. It also stops if only inductors lie across a constant voltage, if a constant current finds no way except through capacitors, or if a network without losses is in resonance with a source.
 - **An operating point can be unstable.** Then the run stays there at first, and a small disturbance grows.
-- **A case of the [power flow](power_flow.md) solver** does not turn into a circuit by itself. You add the elements.
+- **There can be several operating points.** Grid-following inverters far from a source can deliver the same power at different voltages, above all if the loads are impedances. The run begins at the point that the search finds, so check the voltages at t = 0. A circuit from a [power flow case](case_to_circuit.md) begins at its power flow.
 - **`simulate_switched`**, the older [first-order loop](switching.md), always starts from rest.

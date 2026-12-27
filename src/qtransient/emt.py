@@ -26,7 +26,7 @@ from __future__ import annotations
 import math
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import scipy.sparse as sp
@@ -61,6 +61,7 @@ class _Network:
     g_uu: sp.csr_array
     g_uk: sp.csr_array
     lines: Lines | None = None
+    expected: dict = field(default_factory=dict)  # voltages of nodes, see qtransient._operating
 
     def conduct(self, drop):
         """Return the linear part of branch current, before history."""
@@ -241,6 +242,7 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
         g_uu=G[unknown][:, unknown].tocsr(),
         g_uk=G[unknown][:, known].tocsr(),
         lines=ends,
+        expected=circuit._expected,
     )
 
 
