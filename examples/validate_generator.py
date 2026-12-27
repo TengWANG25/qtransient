@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-from math import pi, sqrt
+from math import degrees, pi, sqrt
 from pathlib import Path
 
 import numpy as np
@@ -67,6 +67,8 @@ class Plant:
     def __init__(self, data, branches, end, exciter=None, governor=None, power=straight((0, 0), (1, 0)), x0=None):
         self.data, self.branches, self.end, self.x0 = data, branches, end, x0
         self.exciter, self.governor, self.power = exciter, governor, power
+        self.aim = 1 + 1 / exciter.k if exciter else 0.0  # set-point that gives rated voltage at no load
+        self.more = 0.0  # mechanical power beyond ``power``, which covers the losses of the stator
         self.volts, self.amps = data["rated_v"] * sqrt(2 / 3), data["rated_va"] / data["rated_v"] * sqrt(2 / 3)
         self.nm = data["rated_va"] / W * data["poles"] / 2
         self.stops = {}  # which limits hold: -1, 0 or 1
@@ -105,8 +107,9 @@ class Plant:
         for n, branch in enumerate(self.branches):
             for k, (near, far) in enumerate(branch.ends):
                 if branch.sizes:
-                    far = f"e{n}{k}"
-                    net.add_voltage_source(f"E{n}{k}", far, "0", lambda t, k=k, b=branch: self.volts * b.source(t)[k])
+                    far, wave = f"e{n}{k}", lambda t, k=k, b=branch: self.volts * b.source(t)[k]
+                    wave.before_start = qt.sine(self.volts * branch.sizes[k](0.0), 60, -degrees(AXES[k]))
+                    net.add_voltage_source(f"E{n}{k}", far, "0", wave)
                 net.add_switch(f"R{n}{k}", near, f"m{n}{k}", on_ohm=branch.r * ohm, closed=not branch.on)
                 net.add_inductor(f"L{n}{k}", f"m{n}{k}", far, branch.x * ohm / W)
         star = {} if self.x0 is None else dict(neutral="0", x0_pu=self.x0)
@@ -160,10 +163,10 @@ class Plant:
         volts = both @ change[:n] - stator_l @ loops @ change[n:] + inner
         shift = sum(branch.source(t).mean() for branch in on) if self.x0 is None else 0.0  # of an isolated star point
         torque = 2 / 3 * W * (amps @ moved @ rotor - amps @ turned @ amps / 2)
-        rates, power, drive, opening = [0.0] * 5, self.power(t), 0.0, 0.0
+        rates, power, drive, opening = [0.0] * 5, self.power(t) + self.more, 0.0, 0.0
         if self.exciter:
             avr, size = self.exciter, sqrt(2 / 3 * max(volts @ volts - 3 * volts.mean() ** 2, 0.0))
-            error = 1 + 1 / avr.k - (measured if avr.tr_s else size)
+            error = self.aim - (measured if avr.tr_s else size)
             drive = avr.k * (lead + avr.ta_tb * (error - lead)) - efd
             rates[:3] = ((size - measured) / avr.tr_s if avr.tr_s else 0.0, (error - lead) / avr.tb_s,
                          0.0 if self.stops["efd"] else drive / avr.te_s)
@@ -200,18 +203,21 @@ class Plant:
             event.terminal, event.direction = True, -1
         return events
 
+    def first(self):
+        """The states at t = 0 and the branches whose currents they contain. The machine turns without a load."""
+        rotor = np.zeros(len(self.axis))
+        rotor[0] = 1 / (W * self.core[0])  # rated voltage at no load, and phase a begins with a voltage of zero
+        return np.r_[rotor, pi, 1.0, 1.0, 1 / self.exciter.k if self.exciter else 0.0, 1.0, 0.0, 0.0], []
+
     def solve(self, times, tolerance=1e-11):
         """What the package reports, at these times."""
         kinks = {0.0, times[-1], *self.power.times, *(branch.on for branch in self.branches),
                  *(t for branch in self.branches for size in branch.sizes for t in size.times)}
         kinks = sorted(t for t in kinks if t <= times[-1])
-        rotor = np.zeros(len(self.axis))
-        rotor[0] = 1 / (W * self.core[0])  # rated voltage at no load, and phase a begins with a voltage of zero
-        y = np.r_[rotor, pi, 1.0, 1.0, 1 / self.exciter.k if self.exciter else 0.0, 1.0, 0.0, 0.0]
-        on, rows = [], []
+        (y, on), rows = self.first(), []
         for begin, end in zip(kinks, kinks[1:]):
             for branch in self.branches:
-                if branch.on == begin:
+                if branch.on == begin and branch not in on:
                     on, y = [*on, branch], np.r_[y, np.zeros(self.loops(branch).shape[1])]
             t = begin
             while t < end:

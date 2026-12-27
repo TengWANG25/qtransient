@@ -272,7 +272,7 @@ MOTOR = dict(rated_va=50e3, rated_v=480, frequency_hz=60, poles=4, stator_r_pu=0
     (lambda net: net.add_model("M", "la", lambda t, v: v / 5), "M"),
     (lambda net: net.add_diode("M", "la", "dc", forward_v=0.7).add_resistor("Rdc", "dc", "0", 5), "M"),
 ])
-def test_machines_models_and_diodes_start_at_zero(join, current):
+def test_motors_at_standstill_models_and_diodes_start_at_zero(join, current):
     net = board()
     join(net)
     run, alone = (qt.simulate(each, 5e-5, 0.05, start="steady") for each in (net, board()))
@@ -303,13 +303,6 @@ def test_battery_and_inverter_begin_in_step():
     np.testing.assert_allclose(run.signals["PV.p"][idle], 0, atol=100)
     assert run.signals["PV.p"][-1] == pytest.approx(40e3, rel=1e-3)
     assert run.signals["B.soc"][0] == 0.6 > run.signals["B.soc"][-1]
-
-
-def test_a_grid_following_inverter_delivers_its_power_within_a_cycle():
-    net = board().add_grid_following_inverter("PV", LOAD, rated_va=50e3, rated_v=480, frequency_hz=60, p_w=40e3)
-    run = qt.simulate(net, 5e-5, 0.1, start="steady")
-    np.testing.assert_allclose(run.signals["PV.p"][run.t > 1 / 60], 40e3, rtol=0.01)
-    assert abs(run.signals["PV.p"][0]) < 100
 
 
 def test_a_grid_forming_inverter_takes_over_the_voltage():

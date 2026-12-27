@@ -133,6 +133,10 @@ class Running:
         """The voltages and states of this model among those of all models."""
         return u[self.at], u[self.place]
 
+    def at_work(self):
+        """What finds the steady state of this model, or None. Then it starts without current at t = 0."""
+        return None
+
     def outputs(self, t, v, x):
         with np.errstate(all="ignore"):
             given = self.model.outputs(t, v, x)

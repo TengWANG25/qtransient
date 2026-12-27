@@ -49,6 +49,10 @@ class Running:
         self.samples = np.zeros((steps + 1, 1))
         self.soc, self.amps, self.slope = data.soc, None, 0.0
 
+    def at_work(self):
+        """The network contains the battery already, with its present voltage."""
+        return None
+
     def signals(self):
         """Name and values of the state of charge, one per sample."""
         return [(f"{self.data.name}.soc", self.samples[:, 0].copy())]

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-from math import cos, hypot, pi, sin, sqrt
+from math import cos, degrees, hypot, pi, sin, sqrt
 from pathlib import Path
 
 import numpy as np
@@ -84,6 +84,7 @@ class Plant:
         net = qt.Circuit("motor")
         for k, phase in enumerate(PHASES):
             wave = lambda t, k=k: self.source(t)[k]
+            wave.before_start = qt.sine(self.volts * self.size[k](0.0), 60, 90 - degrees(AXES[k]))
             net.add_voltage_source(f"V{phase}", f"s{phase}", "0", wave, r_series=self.grid_r)
             net.add_inductor(f"L{phase}", f"s{phase}", phase, self.grid_l)
         first = self.load[0][1]
@@ -150,9 +151,13 @@ class Plant:
         turning = 0.0 if held else self.torque(y) - (load(speed) if callable(load) else load)
         return [*slope, W * speed, turning / (2 * self.h)]
 
+    def first(self):
+        """The states at t = 0: no currents, and the given speed."""
+        return np.r_[np.zeros(len(self.fixed) + 1), self.speed]
+
     def solve(self, times, tolerance=1e-11):
         """What the package reports, at these times."""
-        y = np.r_[np.zeros(len(self.fixed) + 1), self.speed]
+        y = self.first()
         states, scale = np.zeros((len(times), len(y))), np.r_[np.full(len(y) - 2, self.amps), 1.0, 1.0]
         kinks = {0.0, self.until, times[-1], *(t for size in self.size for t in size.times), *dict(self.load)}
         kinks = sorted(t for t in kinks if t <= times[-1])

@@ -307,7 +307,8 @@ class Circuit:
                                   p_filter_s: float = 0.01, q_filter_s: float = 0.01,
                                   voltage_filter_s: float = 0.01, voltage_loop_s: float = 0.17,
                                   current_limit_pu: float = 1.2, current_loop_s: float = 1e-3,
-                                  start_s: float = 0.05, rise_s: float = 0.1, angle_deg: float = 0.0) -> "Circuit":
+                                  start_s: Optional[float] = None, rise_s: float = 0.1,
+                                  angle_deg: float = 0.0) -> "Circuit":
         """Three-phase grid-forming inverter with an averaged bridge, an LC filter and its controls.
 
         The bridge is a voltage source behind the inductor of the filter. Its frequency falls
@@ -347,9 +348,11 @@ class Circuit:
             Largest current of the bridge, and the time constant with which a current
             controller keeps it at this limit.
         start_s, rise_s, angle_deg : float
-            Time at which the bridge starts. If there is a voltage at its terminals then, it
-            takes over its magnitude and angle. Otherwise its own voltage rises to the
-            set-point within ``rise_s``, with an angle like that of :func:`qtransient.sine`.
+            Time at which the bridge starts, by default 50 ms. If there is a voltage at its
+            terminals then, it takes over its magnitude and angle. Otherwise its own voltage
+            rises to the set-point within ``rise_s``, with an angle like that of
+            :func:`qtransient.sine`. In a run that begins in steady state the bridge works
+            from the beginning, unless ``start_s`` is given.
 
         Per-unit values refer to ``rated_va`` and ``rated_v``. Results give the
         currents out of the terminals as ``name.a``, ``name.b`` and ``name.c``.
@@ -448,7 +451,8 @@ class Circuit:
             Time for which a running motor keeps this speed, while the voltages build up
             from zero. With ``running=True`` the rotor flux of a large motor also settles
             faster than in reality during this time, with a time constant of 10 ms. So the
-            motor is close to its steady state when it becomes free.
+            motor is close to its steady state when it becomes free. In a run that begins in
+            steady state this motor is free at once, with the speed that belongs to its voltage.
 
         Per-unit values refer to ``rated_va`` and ``rated_v``. 1 per unit of torque is
         ``rated_va`` over the synchronous speed of the shaft in rad/s.
@@ -515,7 +519,8 @@ class Circuit:
             gives another speed in per unit.
         hold_s : float
             Time for which a running motor keeps this speed, while the voltages build up
-            from zero.
+            from zero. In a run that begins in steady state a motor with ``running=True`` is
+            free at once, with the speed that belongs to its voltage.
 
         Per-unit values refer to ``rated_va`` and ``rated_v`` of one motor. 1 per unit of
         torque is ``rated_va`` over the synchronous speed of the shaft in rad/s. The
@@ -574,7 +579,9 @@ class Circuit:
             Controls the turbine. Without it the power of the turbine is constant.
         p_w : float or callable, optional
             Active power that the generator delivers at the start. Later it is the load
-            reference of the governor, or it sets the power of the turbine directly.
+            reference of the governor, or it sets the power of the turbine directly. In a run
+            that begins in steady state, a generator without ``p_w`` delivers what the others
+            leave, at its rated frequency.
         v_pu, angle_deg : float or callable, float
             Voltage at the terminals and its angle at the start, like that of
             :func:`qtransient.sine`. With ``p_w`` the angle adjusts itself. Later
@@ -583,7 +590,8 @@ class Circuit:
             Time until which the generator is a voltage source that settles at ``v_pu``
             and ``p_w`` or ``angle_deg``. Then it goes on as the machine that is in
             steady state there. By default 0.5 s, or 0 if ``p_w`` is missing or starts at zero.
-            With 0 it is a machine from the start, which turns without a load.
+            With 0 it is a machine from the start, which turns without a load. A run that
+            begins in steady state does not need this time.
         neutral, x0_pu : str and float, optional
             Node of the star point, for example ``"0"`` if it is grounded, and the zero
             sequence reactance, which is ``xl_pu`` by default. Without ``neutral`` the

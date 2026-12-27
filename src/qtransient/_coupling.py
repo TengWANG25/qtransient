@@ -72,6 +72,7 @@ class Coupling:
         node = {name: k for k, name in enumerate(net.nodes)}
         ends = np.zeros((len(net.nodes) + 1, size - self.count))  # +1 where a current leaves the network
         self.parts, self.place, self.names = [], {}, [""] * size  # names: which model has each place of u
+        self.ends = {}  # where the voltages at the terminals of each model begin and end
         rest = np.zeros(size)
         rows, first, terminal = [], 0, self.count
         for data in models:
@@ -83,6 +84,7 @@ class Coupling:
             rest[states] = [float(value) for value in data.model.states.values()]
             self.parts.append((data, data.model, states, volts, terminal if data.single else volts))
             self.place.update(zip(data.labels, range(volts.start - self.count, volts.stop - self.count)))
+            self.ends[data.name] = volts.start, volts.stop
             rows.append(np.r_[states, volts])
             for k in rows[-1]:
                 self.names[k] = data.name
@@ -132,14 +134,23 @@ class Coupling:
             name = self.names[int(np.argmin(np.isfinite(y)))]
             raise ValueError(f"{name}: derivatives() must be finite at rest, where all voltages are zero")
 
-    def connect(self, volts):
-        """Begin at these voltages instead of zero. The currents of the models start after t = 0."""
-        u = np.concatenate((self.here[:self.count], volts))
-        self.path = [(0.0, u, np.zeros(volts.size))]
+    def connect(self, volts, settled):
+        """Begin at these voltages instead of zero.
+
+        ``settled`` has pairs of a running model in steady state and the values of its states. The
+        currents of all other models start after t = 0.
+        """
+        u, n, begun = np.concatenate((self.here[:self.count], volts)), self.count, np.zeros(volts.size, dtype=bool)
+        for running, states in settled:
+            u[running.place] = states
+            begun[slice(*(np.array(self.ends[running.data.name]) - n))] = True
+        y = self.evaluate(0.0, u)
+        amps = np.where(begun, y[n:], 0.0)
+        self.path = [(0.0, u, amps)]
         self.first = self.here = u
         self.sizes = self._grown(self.sizes, u)
-        self.probe = 0.0, u, self.evaluate(0.0, u)
-        self.told = True  # the first step is like one after a change
+        self.probe = 0.0, u, y
+        self.told = not np.array_equal(amps, y[n:])  # then the first step is like one after a change
 
     def evaluate(self, t, u):
         """Slopes and currents of all models for u."""

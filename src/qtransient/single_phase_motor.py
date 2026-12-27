@@ -17,9 +17,11 @@ from collections import deque
 import numpy as np
 
 from .models import Model, Placed
-from .motor import CREEP, LEAK, RunningMotor, speed_under_load
+from .motor import CREEP, LEAK, RotatingLoad, RunningMotor, speed_under_load
 from .sources import as_waveform, constant
 
+#: How the rotation couples the states of a motor in steady state, and the rounds that find its pulsating speed.
+TURNING, ROUNDS = np.diag([0.0, 0, 1, 0], 1) - np.diag([0.0, 0, 1, 0], -1), 5
 #: Time constant (s) with which the number of motors follows ``units``. Many motors never switch at the same instant.
 SPREAD = 2e-3
 #: Shaft angles over which a load that depends on the angle is averaged
@@ -94,6 +96,7 @@ class SinglePhaseMotor(Model):
                       np.array([[x_a + turns ** 2 * core, -turns * core], [-turns * core, x_r + core]]))
         self._per_x = tuple(value for x in self._axes for value in np.linalg.inv(x)[(0, 0, 1), (0, 1, 1)].tolist())
         self._held, self._until = False, 0.0  # whether the speed stays constant, and until when
+        self._loaded = False  # whether the speed at the start follows from the load
         self.load_pu, self.units = load_pu, units
         self.states = {**self.states, "_count": float(units(0.0))}
 
@@ -150,10 +153,71 @@ class SinglePhaseMotor(Model):
         """Torque of the load averaged over a turn of the shaft. At standstill it is what the motor has to overcome."""
         return sum(self.load(t, max(speed, 10 * CREEP), angle) for angle in TURN.tolist()) / len(TURN)
 
-    def turn_from_the_start(self, speed, hold_s):
-        """Start with this speed and keep it for ``hold_s`` seconds."""
+    def turn_from_the_start(self, speed, hold_s, loaded):
+        """Start with this speed and keep it for ``hold_s`` seconds. ``loaded`` tells that it follows from the load."""
         self.states = {**self.states, "_speed": speed}
-        self._held, self._until = hold_s > 0, hold_s
+        self._held, self._until, self._loaded = hold_s > 0, hold_s, loaded
+
+
+class SinglePhaseMotorAtWork(RotatingLoad):
+    """A single-phase motor in steady state.
+
+    Its torque pulsates with twice the frequency, and its speed by one or two percent. This changes
+    the fluxes of the cage and gives them a third harmonic. Higher ones are left out.
+    """
+
+    def __init__(self, running):
+        model, self.count = running.model, running.model.states["_count"]
+        super().__init__(running, model._amps * max(self.count, 1.0))
+        (mm, mr, rr, aa, ar, ss), ohms = model._per_x, np.diag([*model._r, model._r[2]])
+        # Currents from the flux linkages of both stator windings and the cage, and from the voltage of the capacitor
+        self.per_x = np.array([[mm, 0, mr, 0, 0], [0, aa, 0, ar, 0], [mr, 0, rr, 0, 0], [0, ar, 0, ss, 0]])
+        self.still = np.vstack([ohms @ self.per_x, -model._x_c * self.per_x[1]])
+        self.still[1, 4] = 1
+
+    def cycle(self, v, speed, field):
+        """Fundamental and third harmonic of the states, mean torque, and the part of the speed that pulsates.
+
+        The last value has the third harmonic of the states for one per unit of such a voltage.
+        """
+        first, third = (np.linalg.inv(1j * rate / self.w0 * np.eye(5) + self.still + speed * TURNING)
+                        for rate in (field.rate, field.thrice))
+        push, y, swing = np.array([v, v, 0, 0, 0]), np.zeros(5), 0j
+        x = first @ push
+        for _ in range(ROUNDS):
+            i, j = self.per_x @ x, self.per_x @ y
+            torque = (x[3] * i[2].conjugate() - x[2] * i[3].conjugate() + y[3] * j[2].conjugate()
+                      - y[2] * j[3].conjugate()).real
+            if self.held:
+                break
+            pulse = (x[3] * i[2] - x[2] * i[3] + y[3] * i[2].conjugate() + x[3].conjugate() * j[2]
+                     - y[2] * i[3].conjugate() - x[2].conjugate() * j[3])
+            swing = pulse / (1j * field.twice * self.model._twice_h)
+            x, y = (first @ (push - TURNING @ (swing * x.conj() + swing.conjugate() * y) / 2),
+                    third @ (TURNING @ x) * -swing / 2)
+        return x, y, torque, swing, third[:, 0] + third[:, 1]
+
+    def torque(self, v, speed, field):
+        return self.cycle(v, speed, field)[2]
+
+    def load(self, speed):
+        return self.model.mean_load(0.0, speed)
+
+    def into(self, states):
+        """Current into the motors that belongs to these states."""
+        return complex((self.per_x[0] + self.per_x[1]) @ states) * self.count * self.model._amps / self.amps
+
+    def drawn(self, v, field):
+        return self.into(self.cycle(v, self.speed, field)[0])
+
+    def settled(self, v, field):
+        x, y, _, swing, self.pushed = self.cycle(v, self.speed, field)
+        self.third = -self.into(y), self.into(self.pushed)
+        self.running.recall(v * self.volts, self.into(x) * self.amps, field.w)
+        return [*(x + y).real.tolist(), self.speed + swing.real, 0.0, self.count]
+
+    def answer(self, v):
+        self.states[:5] = (self.states[:5] + (self.pushed * v).real).tolist()
 
 
 class PlacedSinglePhaseMotor(Placed):
@@ -170,6 +234,17 @@ class RunningSinglePhaseMotor(RunningMotor):
         super().__init__(data, coupling, steps)
         # Integrals of voltage and current times exp(-j w0 t), from the start to each sample of the last cycle
         self.sums, self.last = deque([(0.0, 0j, 0j)]), (0j, 0j)
+
+    def at_work(self):
+        return SinglePhaseMotorAtWork(self) if self.model.states["_speed"] else None
+
+    def recall(self, volts, amps, w):
+        """Measure the cycle before t = 0, with these phasors of voltage and current."""
+        dt, w0 = self.coupling.dt, self.model._w0
+        t = dt * np.arange(-math.ceil(2 * math.pi / w0 / dt) - 1, 0)
+        turned = [(phasor * np.exp(1j * w * t)).real * np.exp(-1j * w0 * t) for phasor in (volts, amps)]
+        sums = [np.r_[0, np.cumsum(dt / 2 * (x[1:] + x[:-1]))].tolist() for x in turned]
+        self.sums, self.last = deque(zip(t.tolist(), *sums)), tuple(x[-1].item() for x in turned)
 
     def measure(self, now):
         super().measure(now)
@@ -251,12 +326,12 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, poles, main_r_
         raise ValueError(f"{name}: units must be finite and not negative")
     hold_s = number("hold_s", hold_s, zero=True)
     if running:
-        speed = float(running)
-        if isinstance(running, (bool, np.bool_)):
+        speed, loaded = float(running), isinstance(running, (bool, np.bool_))
+        if loaded:
             speed = speed_under_load(name, motor.steady_torque, lambda speed: motor.mean_load(hold_s, speed))
         if not math.isfinite(speed):
             raise ValueError(f"{name}: running must be True, False or a finite speed")
-        motor.turn_from_the_start(speed, hold_s)
+        motor.turn_from_the_start(speed, hold_s, loaded)
 
     free = {f"{name}:leak {k + 1}": node for k, node in enumerate(nodes) if node != "0"}
     leaks = frozenset(free)
