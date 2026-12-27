@@ -140,7 +140,7 @@ A case does not have the lengths of the lines either. The summary shows the leng
 **Phase shifts.** Three coils on each side share three cores. With the angle $\varphi$ the coupling of the coils is
 
 $$
-M(\varphi) = \cos\varphi \; I + \frac{\sin\varphi}{\sqrt 3} \begin{pmatrix} 0 & -1 & 1 \\ 1 & 0 & -1 \\ -1 & 1 & 0 \end{pmatrix} + \frac{1 - \cos\varphi}{3} \begin{pmatrix} 1 & 1 & 1 \\ 1 & 1 & 1 \\ 1 & 1 & 1 \end{pmatrix} .
+M(\varphi) = \cos\varphi\ I + \frac{\sin\varphi}{\sqrt 3} \begin{pmatrix} 0 & -1 & 1 \cr 1 & 0 & -1 \cr -1 & 1 & 0 \end{pmatrix} + \frac{1 - \cos\varphi}{3} \begin{pmatrix} 1 & 1 & 1 \cr 1 & 1 & 1 \cr 1 & 1 & 1 \end{pmatrix} .
 $$
 
 It turns the positive sequence ahead by $\varphi$ and the negative sequence back, and it leaves the zero sequence as it is. $M$ is orthogonal, so it neither adds nor takes energy at any frequency.

@@ -84,11 +84,11 @@ Two numbers describe how much more field current the iron needs: `s10` at a flux
 The two factors are
 
 $$
-S(u) = \frac{B (u - A)^2}{u} \;\text{for}\; u > A, \text{ otherwise } 0,\qquad\text{and}\qquad
-S(u) = S_{1.0}\, u^{\ln(S_{1.2} / S_{1.0}) / \ln 1.2} .
+S(u) = \frac{B (u - A)^2}{u} \text{ for } u > A \text{ and otherwise } 0,\qquad\text{and}\qquad
+S(u) = S_{1.0}\ u^{\ln(S_{1.2} / S_{1.0}) / \ln 1.2} .
 $$
 
-$A$ and $B$ follow from `s10` and `s12`. The saturation adds $S(|\psi''|)\, \psi_d''$, or $S(E_q')\, E_q'$ in GENSAL, to the field current. In the q axis the first damper gets the share $(X_q - X_l) / (X_d - X_l)$ of $S(|\psi''|)\, \psi_q''$. The leakage reactances do not saturate. The [documentation of PowerSimulationsDynamics.jl](https://docs.juliahub.com/General/PowerSimulationsDynamics/stable/component_models/machines) has the same equations for GENROU and GENROE.
+$A$ and $B$ follow from `s10` and `s12`. The saturation adds $S(|\psi''|) \psi_d''$, or $S(E_q') E_q'$ in GENSAL, to the field current. In the q axis the first damper gets the share $(X_q - X_l) / (X_d - X_l)$ of $S(|\psi''|) \psi_q''$. The leakage reactances do not saturate. The [documentation of PowerSimulationsDynamics.jl](https://docs.juliahub.com/General/PowerSimulationsDynamics/stable/component_models/machines) has the same equations for GENROU and GENROE.
 
 ## Exciters
 
@@ -142,7 +142,7 @@ T_e \frac{dV_e}{dt} = \Big[ V_A \Big]_{V_{R\min}}^{V_{R\max}} - F,
 $$
 
 $$
-F = \big( K_e + S_e(V_e) \big) V_e + K_d I_{fd},\qquad E_{fd} = V_e\, f\!\left( \frac{K_c I_{fd}}{V_e} \right),\qquad V_e \ge 0 .
+F = \big( K_e + S_e(V_e) \big) V_e + K_d I_{fd},\qquad E_{fd} = V_e\ f\left( \frac{K_c I_{fd}}{V_e} \right),\qquad V_e \ge 0 .
 $$
 
 The function $f(i)$ is the share of the voltage that the rectifier keeps under load: $1 - 0.577 i$ up to $i = 0.433$, then $\sqrt{0.75 - i^2}$ up to $i = 0.75$, and then $1.732 (1 - i)$.
@@ -163,7 +163,7 @@ $P_\mathrm{ref}$ is the power that the turbine gives at rated speed, and $\Delta
 The fuel valve $x_1$ follows the governor or the temperature limit, whichever asks for less. The turbine $x_2$ follows the valve, and the temperature of the exhaust $x_3$ the turbine:
 
 $$
-T_1 \frac{dx_1}{dt} = \min\!\left( P_\mathrm{ref} - \frac{\Delta\omega}{R},\; A_T + K_T (A_T - x_3) \right) - x_1,\quad V_{\min} \le x_1 \le V_{\max},
+T_1 \frac{dx_1}{dt} = \min\left( P_\mathrm{ref} - \frac{\Delta\omega}{R},\ A_T + K_T (A_T - x_3) \right) - x_1,\quad V_{\min} \le x_1 \le V_{\max},
 $$
 
 $$
@@ -187,7 +187,7 @@ T_g \frac{dg}{dt} = c - g,
 $$
 
 $$
-h = \left( \frac{q}{g} \right)^2,\qquad T_w \frac{dq}{dt} = 1 - h,\qquad P_m = A_t\, h\, (q - q_{NL}) - D_t\, g\, \Delta\omega .
+h = \left( \frac{q}{g} \right)^2,\qquad T_w \frac{dq}{dt} = 1 - h,\qquad P_m = A_t h (q - q_{NL}) - D_t g \Delta\omega .
 $$
 
 ```
@@ -224,7 +224,7 @@ The default values are those of [GovSteamIEEE1](https://acs.pages.rwth-aachen.de
 `qt.IEEEST` filters its input $u$, shifts its phase and lets only changes pass:
 
 $$
-V_s = \left[ K_s \frac{s T_5}{1 + s T_6} \cdot \frac{1 + s T_3}{1 + s T_4} \cdot \frac{1 + s T_1}{1 + s T_2} \cdot \frac{1 + A_5 s + A_6 s^2}{(1 + A_1 s + A_2 s^2)(1 + A_3 s + A_4 s^2)}\, u \right]_{L_{S\min}}^{L_{S\max}} .
+V_s = \left[ K_s \frac{s T_5}{1 + s T_6} \cdot \frac{1 + s T_3}{1 + s T_4} \cdot \frac{1 + s T_1}{1 + s T_2} \cdot \frac{1 + A_5 s + A_6 s^2}{(1 + A_1 s + A_2 s^2)(1 + A_3 s + A_4 s^2)}\ u \right]_{L_{S\min}}^{L_{S\max}} .
 $$
 
 `signal` is the input: the `"speed"` deviation of the rotor, the electrical `"power"`, the `"accelerating power"` of the shaft or the `"voltage"` of the terminals. $V_s$ is zero while this voltage is above `vcu_pu` or below `vcl_pu`. Zeros turn that off.
