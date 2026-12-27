@@ -65,7 +65,7 @@ By default every generator is a voltage source behind an impedance. [E-TRAN](htt
 | `inverters=[37, 38]` | Those at buses 37 and 38 are [grid-following inverters](grid_following.md) that keep their power. This also works together with `machines="typical"` |
 | `source_z_pu=0.01+0.25j` | Impedance of the voltage sources in per unit of the rating. By default it is that of the PSS/E file, or 0.002 + 0.2j if there is none |
 
-The typical data are those of the two-area system of Kundur's book, which a [report of the IEEE PES Task Force](https://cloudpss.github.io/docs/assets/files/IEEE%20PES%20Task%20Force%20on%20Benchmark%20Systems%20for%20Stability%20Controls-816d8b5dc81ddc82a4d43bef30d9d553.pdf) repeats. They belong to a turbine generator with an inertia constant of 6.5 s. The rating of a generator is the largest of its base power `MBASE`, its limit `PMAX` if that is below 9999 MW, and the apparent power that it delivers.
+The typical data are those of the two-area system of Kundur's book, which a [report of the IEEE PES Task Force](https://cloudpss.github.io/docs/assets/files/IEEE%20PES%20Task%20Force%20on%20Benchmark%20Systems%20for%20Stability%20Controls-816d8b5dc81ddc82a4d43bef30d9d553.pdf) repeats. They belong to a turbine generator with an inertia constant of 6.5 s. The rating of a generator is the largest of its base power `MBASE`, its limit `PMAX` if that is below 9999 MW, and the apparent power that it delivers. Generators at one bus share the reactive power in proportion to their ratings.
 
 In a part of the network without a voltage source, the generator at the reference bus gives what the others leave, as in the power flow.
 
@@ -129,7 +129,7 @@ With `groups` the angles of the power flow turn by what the vector groups add, f
 **What a power flow case does not know.** It has data for the positive sequence at one frequency only. Check these three assumptions before you rely on results for ground faults:
 
 - **Lines in the zero sequence.** By default their resistance and inductance are 3 times those of the positive sequence, and their capacitance is 0.6 times. `zero_sequence=(7.3, 2.7, 0.69)` would fit the 230 kV line of the [line guide](line.md#a-first-line).
-- **Connections of the transformers.** YNyn0 also passes the zero sequence. A delta winding blocks it.
+- **Connections of the transformers.** YNyn0 also passes the zero sequence. A delta winding blocks it. An inverter behind a delta winding has no path to ground, so [add small capacitors to ground](transformer.md#disconnect-a-delta-side) at its bus.
 - **Data of the machines.** The neutral of a typical machine is grounded.
 
 Two cases need more data. If buses have no base voltage, as in the IEEE 14-bus and 57-bus cases, give it with `base_kv`. If you already have a solution of the power flow, pass it as `flow`.
@@ -152,27 +152,27 @@ It turns the positive sequence ahead by $\varphi$ and the negative sequence back
 
 **Three windings.** In the star equivalent of a transformer one branch often has a small negative reactance. There is no such coil, but three coupled coils with these pairs of leakage reactances exist as long as $x_1 x_2 + x_2 x_3 + x_3 x_1 > 0$. If one of the three resistances is negative too, the function sets it to zero and takes its size off the other two. The losses between this winding and each of the others then stay as they are, but those between the other two become a little smaller.
 
-**The start.** `start="steady"` [solves the power flow of the circuit](steady_start.md#how-it-works) and shares no code with `newton_power_flow`. The conversion passes the angles of the generators, so its search begins close to the solution.
+**The start.** `start="steady"` [solves the power flow of the circuit](steady_start.md#how-it-works) and shares no code with `newton_power_flow`. The circuit knows the voltages of your power flow, and the search begins there. This matters with many inverters. They deliver a given power, and loads are impedances, so the same network can have [other operating points](steady_start.md#limits).
 
 ## Checks
 
-The [validation script](../examples/validate_case_to_circuit.py) makes the first three comparisons. The [recorded results](../benchmarks/case_to_circuit.csv) hold more time steps and also the voltage sources.
+The [validation script](../examples/validate_case_to_circuit.py) makes the first three comparisons. The [recorded results](../benchmarks/case_to_circuit.csv) hold more time steps. They also have the voltage sources, whose largest difference is 2.1e-4 per unit.
 
 ### Against the power flow
 
 The table has the largest difference of a bus voltage at t = 0 from the power flow, at a 50 µs step.
 
-| Network | Generators | Typical machines | Typical machines, all lines as pi sections |
-| --- | --- | --- | --- |
-| IEEE 9-bus | 3 | 1.6e-5 per unit, 0.012 degrees | 2.0e-6 per unit, 0.0002 degrees |
-| IEEE 14-bus | 5 | 1.5e-5 per unit, 0.002 degrees | 1.1e-6 per unit, 0.0005 degrees |
-| IEEE 30-bus | 6 | 2.4e-5 per unit, 0.001 degrees | 1.4e-7 per unit, 0.0001 degrees |
-| IEEE 39-bus | 10 | 4.8e-5 per unit, 0.017 degrees | 1.8e-6 per unit, 0.0006 degrees |
-| IEEE 57-bus | 7 | 3.0e-5 per unit, 0.004 degrees | 1.6e-6 per unit, 0.0007 degrees |
-| IEEE 118-bus | 54 | 4.7e-5 per unit, 0.044 degrees | 1.4e-6 per unit, 0.0007 degrees |
-| IEEE 300-bus | 69 | 1.9e-4 per unit, 0.28 degrees | 1.2e-5 per unit, 0.0013 degrees |
+| Network | Generators | Typical machines | Machines and inverters in turn | Typical machines, all lines as pi sections |
+| --- | --- | --- | --- | --- |
+| IEEE 9-bus | 3 | 1.6e-5 per unit, 0.012 degrees | 1.6e-5 per unit, 0.013 degrees | 2.0e-6 per unit, 0.00020 degrees |
+| IEEE 14-bus | 5 | 1.5e-5 per unit, 0.0019 degrees | 1.8e-5 per unit, 0.0019 degrees | 1.0e-6 per unit, 0.00050 degrees |
+| IEEE 30-bus | 6 | 2.4e-5 per unit, 0.00062 degrees | 2.6e-5 per unit, 0.00055 degrees | 1.4e-7 per unit, 0.00014 degrees |
+| IEEE 39-bus | 10 | 4.8e-5 per unit, 0.017 degrees | 5.4e-5 per unit, 0.015 degrees | 1.8e-6 per unit, 0.00060 degrees |
+| IEEE 57-bus | 7 | 3.0e-5 per unit, 0.0035 degrees | 3.8e-5 per unit, 0.0031 degrees | 1.6e-6 per unit, 0.00069 degrees |
+| IEEE 118-bus | 54 | 4.7e-5 per unit, 0.044 degrees | 5.5e-5 per unit, 0.043 degrees | 1.4e-6 per unit, 0.00069 degrees |
+| IEEE 300-bus | 69 | 1.9e-4 per unit, 0.28 degrees | 1.9e-4 per unit, 0.28 degrees | 1.1e-5 per unit, 0.0013 degrees |
 
-The differences shrink with the time step. At 5 µs they are at most 1.1e-6 per unit with pi sections. With travelling waves up to 7.6e-5 per unit remain, because of the conductance [above](#how-it-works).
+The differences shrink with the time step. At 5 µs they are at most 1.1e-6 per unit with pi sections. With travelling waves up to 7.8e-5 per unit remain, because of the conductance [above](#how-it-works).
 
 ### Against symmetrical components
 

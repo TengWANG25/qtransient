@@ -40,6 +40,8 @@ SHARE = 1e-7
 ENOUGH, ROUNDED = 1e-12, 1e-9
 #: Width of the finite differences.
 NUDGE = 1e-6
+#: Up to this value a voltage has no angle from which a search could begin.
+SMALL = 1e-6
 #: Most corrections for one solution, and rounds until the voltages of the negative sequence settle.
 MOST, ROUNDS = 40, 20
 #: Shares of all powers, one after the other, if the search does not find the whole point at once.
@@ -190,6 +192,7 @@ class _Search:
         self.net, self.dt, self.y_r, self.waves, self.sources = net, dt, y_r, waves, sources
         place, n = {name: k for k, name in enumerate(net.nodes)}, len(net.nodes)
         self.index = lambda node: n if is_ground(node) else place[node]
+        self.expected = np.array([*(net.expected.get(node, math.nan) for node in net.nodes), 0.0], complex)
         self.ends = {device: ([*map(self.index, device.nodes)], [*map(self.index, device.back)]) for device in devices}
         self.islands = self._islands(devices)
         groups, self.groups, self.devices = {}, [], []
@@ -392,17 +395,30 @@ class _Search:
 
     # ----------------------------------------------------------------------- the search
     def start(self, told=False):
-        """First values of the unknowns. With ``told`` the devices that make a voltage have the angles from the user."""
+        """First values of the unknowns.
+
+        With ``told`` the devices begin at the voltages that the circuit expects at their nodes. Without these, those
+        that make a voltage have the angles from the user.
+        """
         k, u, free = np.zeros(len(self.devices), complex), self.u0.copy(), np.zeros(len(self.free))
         for group in self.groups:
             group.seen = self._see(group, group.islands[0].leader.w0 if group.islands[0].floats
                                    else 2 * math.pi * group.hertz)
-            if told:  # their currents follow from these voltages, while the others give nothing yet
-                forms = np.array([device.forms for device in group.devices])
-                wanted = np.array([device.level * cmath.exp(1j * device.angle) for device in group.devices]) * forms
-                first = np.linalg.lstsq(group.seen.z - np.diag(~forms), wanted - group.seen.v0, rcond=None)[0]
-                k[group.place] = [now if device.forms else now + device.guess(now)
-                                  for device, now in zip(group.devices, first)]
+            if told:
+                volts = np.nan_to_num(group.seen.first @ self.expected)  # zero where the circuit expects nothing
+                for j, device in enumerate(group.devices):
+                    if device.forms and abs(volts[j]) <= SMALL:
+                        volts[j] = device.level * cmath.exp(1j * device.angle)
+                known = np.abs(volts) > SMALL
+                # Where a device makes the voltage, k follows from it. Where nobody knows it, the device gives nothing.
+                matrix, given = group.seen.z - np.diag(~known), volts * known - group.seen.v0
+                for j, device in enumerate(group.devices):
+                    if known[j] and not device.forms:
+                        matrix[j], given[j] = np.arange(known.size) == j, volts[j] + device.guess(volts[j])
+                first = np.linalg.lstsq(matrix, given, rcond=None)[0]
+                for j in np.flatnonzero(~known):
+                    first[j] += group.devices[j].guess(first[j] if abs(first[j]) > SMALL else group.devices[j].level)
+                k[group.place] = first
                 continue
             volts = group.seen.v0.copy()
             for island in group.islands:
@@ -410,7 +426,7 @@ class _Search:
                     j = group.devices.index(island.leader)
                     volts += group.seen.z[:, j] / group.seen.z[j, j] * cmath.exp(1j * island.leader.angle)
             for device, volt in zip(group.devices, volts):
-                v = device.level * (volt / abs(volt) if abs(volt) > 1e-6 else 1.0)
+                v = device.level * (volt / abs(volt) if abs(volt) > SMALL else 1.0)
                 k[self.order[device]] = v + device.guess(v)
         return np.concatenate((k.real, k.imag, u, free))
 
@@ -444,7 +460,7 @@ class _Search:
         """Find the point. Return the unknowns."""
         for device in self.devices:
             device.part = 1.0  # an earlier search, with more devices, can have changed it
-        told = any(device.forms and device.angle != Device.angle for device in self.devices)
+        told = bool(self.net.expected) or any(device.forms and device.angle != Device.angle for device in self.devices)
         x = self.start(told)
         for _ in range(ROUNDS):
             x, left = self.newton(x)

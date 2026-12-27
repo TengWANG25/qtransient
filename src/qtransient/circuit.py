@@ -80,6 +80,7 @@ class Circuit:
         self._models: dict[str, Assembly] = {}  # transformers, rectifiers, inverters, ...
         self._controlled: dict = {}  # data of what acts at every sample: inverters, batteries, models
         self._lines: dict[str, line.Line] = {}
+        self._expected: dict[str, complex] = {}  # peak phasors at nodes, where the search for a steady state begins
 
     # ------------------------------------------------------------------ helpers
     def _add(self, element: Element) -> "Circuit":

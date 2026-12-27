@@ -1,6 +1,7 @@
 """Circuits with three phases from power flow cases."""
 
 import importlib
+import re
 from math import pi, sqrt
 from pathlib import Path
 
@@ -75,10 +76,10 @@ def test_networks_begin_at_their_power_flow(examples):
     pytest.importorskip("pypower")
     study = examples("validate_case_to_circuit")
     rows = list(study.flow_rows(numbers=(9, 14, 39, 57), steps=(DT,)))
-    assert len(rows) == 24
+    assert len(rows) == 40
     for row in rows:
         close = "pi sections" in row["case"]
-        limit = {"voltage": 3e-6 if close else 1e-4, "angle": 1e-3 if close else 0.03}[row["quantity"]]
+        limit = {"voltage": 1e-5 if close else 1e-4, "angle": 3e-3 if close else 0.03}[row["quantity"]]
         assert row["max_error"] < limit, row
 
 
@@ -327,6 +328,32 @@ def test_generators_at_one_bus(options):
     assert power["generator 1 1"] + power["generator 1 3"] == pytest.approx(given[0], abs=0.05)
 
 
+def test_every_unit_can_deliver_its_power():
+    """Inverters limit their current, so their ratings have to cover it. Otherwise a run begins somewhere else."""
+    case = small([(1, 2, 0.01, 0.1, 0), (2, 3, 0.01, 0.2, 0)], loads=[(2, 30, 10), (3, -20, 60)],
+                 gens=[(1, 0, 1.02), (2, 40, 0.88), (2, 0, 0.88)])
+    case.gen[1:, 6] = 40, 60  # both share the var in this ratio, but only the first one has active power
+    v = solved(case)
+    assert abs(v[2]) < 0.8  # there the current of the load that feeds power is larger than at the rated voltage
+    given = 1j * (v * (pf.make_ybus(case) @ v).conj())[1].imag * 100 + 10j
+    net = pf.to_circuit(case, inverters=[2])
+    np.testing.assert_allclose(volts(begin(net, dt=5e-6), case), v, atol=2e-6)
+    first, second = (float(re.search(name + r".* ([\d.]+) MVA", net.summary())[1])
+                     for name in ("generator 2 1", "generator 2 2"))
+    assert first == pytest.approx(abs(40 + 0.4 * given) / 0.88, rel=1e-4)
+    assert second == pytest.approx(60 * abs(40 + 0.4 * given) / 40, rel=1e-4)  # it grows with the other one
+
+
+def test_inverters_begin_at_this_power_flow_and_not_at_another_one():
+    """Loads are impedances, so inverters can deliver the same power at other voltages, too. Without the voltages of
+    the power flow the search ends there."""
+    case = small([(1, 2, 0, 0.39, 0), (2, 3, 0, 0.57, 0)], loads=[(2, 192, 0), (3, 40, 0)],
+                 gens=[(1, 0, 0.99), (2, 147, 0.96), (3, 139, 1.01)])
+    net = pf.to_circuit(case, inverters=[2, 3])
+    net.add_grid_following_inverter("more", ["3a", "3b", "3c"], rated_va=1e6, rated_v=100e3, frequency_hz=60, p_w=0)
+    np.testing.assert_allclose(volts(begin(net), case), solved(case), atol=1e-4)
+
+
 def test_who_sets_the_frequency():
     """The machine at the reference bus. If an inverter is there, the next one."""
     case = small([(1, 2, 0, 0.1, 0), (2, 3, 0, 0.1, 0)], loads=[(3, 100, 20)],
@@ -347,23 +374,28 @@ def test_who_sets_the_frequency():
 
 
 def test_angles_of_the_generators_do_not_decide_on_the_result():
-    """The start uses them as a first guess. Without them its search ends where all voltages have the other sign."""
+    """Without voltages from a power flow the search begins at these angles. With angles of 0 it ends where all
+    voltages have the other sign, and has to turn them."""
     case = ieee(39)
     flow = pf.newton_power_flow(case, tol=1e-10)
     found = []
-    for data in ({}, {"angle_deg": 0}):
+    for data, told in (({}, True), ({}, False), ({"angle_deg": 0}, False)):
         net = pf.to_circuit(case, frequency_hz=60, flow=flow, machines={int(bus): data for bus in case.gen[:, 0]})
+        if not told:
+            net._expected.clear()
         found.append(volts(begin(net, steps=8), case))
-    np.testing.assert_allclose(found[1], found[0], atol=1e-9)
+    np.testing.assert_allclose(found[1:], [found[0]] * 2, atol=1e-9)
     np.testing.assert_allclose(np.degrees(np.angle(found[0])), flow.va, atol=0.02)
 
 
 def test_an_impedance_of_a_source_comes_from_the_file():
-    """In per unit of the base of the generator. The value j stands for no data."""
+    """In per unit of the base of the generator. If this is zero, the base of the case counts. The value j stands for no
+    data."""
     branch = [(1, 2, 0, 0.1, 0)]
     typical = 0.002 + 0.2j
     for z, option, size, wanted in (([0.01 + 0.3j], None, 250, (0.01 + 0.3j) / 2.5), ([1j], None, 250, typical / 2.5),
-                                    ([0.01 + 0.3j], 0.1j, 250, 0.1j / 2.5), (None, None, 50, None)):
+                                    ([0.01 + 0.3j], 0.1j, 250, 0.1j / 2.5), (None, None, 50, None),
+                                    ([0.01 + 0.3j], None, 0, 0.01 + 0.3j), (None, None, 0, typical)):
         case = small(branch, loads=[(2, 80, 0)], gen_z_pu=z)
         case.gen[0, 6] = size
         v = solved(case)
@@ -386,6 +418,16 @@ def test_your_own_device_takes_the_place_of_an_element():
     net.add_line("my line", ["1a", "1b", "1c"], ["2a", "2b", "2c"], length_km=30, r_ohm_per_km=(1 / 30, 3 / 30),
                  l_h_per_km=(10 / 30 / W, 30 / 30 / W), c_f_per_km=(0.02 / OHM / 30 / W, 0.012 / OHM / 30 / W))
     np.testing.assert_allclose(volts(begin(net, dt=10e-6), case), v, atol=1e-4)
+
+
+def test_a_transformer_leaves_with_its_charging():
+    case = small([(1, 2, 0.01, 0.1, 0), (1, 2, 0.01, 0.1, 0.06, 0.95)], loads=[(2, 40, 10)])
+    net = pf.to_circuit(case)
+    np.testing.assert_allclose(volts(begin(net, dt=5e-6), case), solved(case), atol=2e-6)
+    assert {"shunt 1", "shunt 2"} == {name for name in net._names if name[:5] == "shunt" and ":" not in name
+                                      and "." not in name}
+    net = pf.to_circuit(case, leave_out=["transformer 1-2"])
+    assert not any(name.startswith(("shunt", "transformer")) for name in net._names)
 
 
 def test_breakers_cut_a_branch_off():

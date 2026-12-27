@@ -208,6 +208,13 @@ class _Converter:
             for k in island:  # most buses keep the angle of the power flow
                 self.angle[k] += turned[k] - usual
 
+    def expect(self):
+        """Tell the circuit the voltages, because inverters and machines can have several operating points."""
+        for k in np.flatnonzero(self.live):
+            peak = math.sqrt(2 / 3) * self.vm[k] * self.volts[k]
+            for node, phase in zip(self.nodes(k), (0, -120, 120)):  # an angle counts from a sine
+                self.net._expected[node] = cmath.rect(peak, math.radians(self.angle[k] + phase - 90))
+
     # ----------------------------------------------------------------------- building blocks
     def nodes(self, k):
         return [f"{self.numbers[k]}{phase}" for phase in PHASES]
@@ -395,7 +402,7 @@ class _Converter:
         """Loads and shunts as impedances. A load that feeds power into the network becomes an inverter."""
         charging = np.zeros(len(self.numbers))  # of transformers, in per unit
         for branch in self.branches:
-            if branch.transformer:
+            if branch.transformer and branch.name not in self.options["leave_out"]:
                 charging[branch.ends[0]] += branch.b / 2 / branch.ratio ** 2
                 charging[branch.ends[1]] += branch.b / 2
         for k in np.flatnonzero(self.live):
@@ -406,8 +413,9 @@ class _Converter:
                 if not (watts or var) or self.named("leave_out", name):
                     continue
                 if watts < 0:
-                    self.net.add_grid_following_inverter(name, nodes, rated_va=abs(complex(watts, var)), rated_v=volts,
-                                                         frequency_hz=self.hertz, p_w=-watts, q_var=-var)
+                    self.net.add_grid_following_inverter(name, nodes, rated_va=self.converter(k, watts, var),
+                                                         rated_v=volts, frequency_hz=self.hertz, p_w=-watts,
+                                                         q_var=-var)
                     continue
                 parts = self.shunt(name, nodes, *(np.array([watts, -var]) / (at * volts) ** 2))
                 self.assemble(name, f"Z {name:<8} {','.join(nodes)}  {watts / 1e6:.4g} MW and {var / 1e6:.4g} Mvar at "
@@ -435,17 +443,17 @@ class _Converter:
             total = self.given[k] + complex(*case.bus[k, [PD, QD]]) * 1e6
             power = case.gen[rows, PG] * 1e6
             power[0] += total.real - power.sum()  # at a reference bus the first one gives the rest
-            most = case.gen[rows, PMAX]
-            size = np.max([case.gen[rows, MBASE] * 1e6, np.where(most < UNLIMITED, most, 0) * 1e6, np.abs(power)], 0)
-            size = size * max(1.0, abs(total) / size.sum()) if size.sum() else np.full(len(rows), self.va)
-            for (row, name, absent), p, va in zip(own, power, size):
+            most = case.gen[rows, PMAX] * 1e6
+            size = np.max([self.base(rows), np.where(most < UNLIMITED * 1e6, most, 0), np.abs(power)], 0)
+            reactive = total.imag * size / size.sum()
+            size = size * max(1.0, (np.abs(power + 1j * reactive) / size).max())  # all alike, so that the shares stay
+            for (row, name, absent), p, q, va in zip(own, power, reactive, size):
                 if absent:
                     continue
-                q = total.imag * va / size.sum()
                 data = dict(rated_va=va, rated_v=self.volts[k], frequency_hz=self.hertz)
                 if bus in inverters:
-                    self.net.add_grid_following_inverter(name, self.nodes(k), **{**data, "p_w": p, "q_var": q,
-                                                                                 **inverters[bus]})
+                    data |= dict(rated_va=max(va, self.converter(k, p, q)), p_w=p, q_var=q)
+                    self.net.add_grid_following_inverter(name, self.nodes(k), **{**data, **inverters[bus]})
                 elif bus in machines:
                     data |= dict(p_w=p, v_pu=self.vm[k], angle_deg=self.angle[k], exciter=SEXS(),
                                  governor=TGOV1(vmax_pu=TURBINE) if p > 0 else None)
@@ -476,13 +484,22 @@ class _Converter:
                                  f"{self.numbers[k]}. One generator there has to be a voltage source or a machine")
         return {min(found)[3] for found in first.values()}
 
+    def base(self, rows):
+        """Base power of generators in VA. As in MATPOWER, zero stands for the base of the case."""
+        own = self.case.gen[rows, MBASE] * 1e6
+        return np.where(own > 0, own, self.va)
+
+    def converter(self, k, p, q):
+        """Rating with which an inverter can deliver this power. At a low voltage that takes a larger current."""
+        return abs(complex(p, q)) / min(self.vm[k], 1.0)
+
     def behind(self, row, va, source_z):
         """Impedance of a voltage source in per unit, over the power to which it refers."""
         if source_z is not None:
             return source_z / va
         known = self.case.gen_z_pu
         if known is not None and known[row].imag > 0 and known[row] != 1j:  # PSS/E fills in j without data
-            return known[row] / (self.case.gen[row, MBASE] * 1e6)
+            return known[row] / self.base(row)
         return SOURCE_Z / va
 
     def source(self, name, k, power, z):
@@ -508,7 +525,7 @@ def _by_bus(option, given, typical=()):
             raise ValueError(f"{option}: expected bus numbers" + " or 'typical'" * (option == "machines")
                              + f", not {given!r}")
         given = typical
-    pairs = given.items() if isinstance(given, Mapping) else ((bus, {}) for bus in given or ())
+    pairs = given.items() if isinstance(given, Mapping) else ((bus, {}) for bus in (() if given is None else given))
     return {int(bus): dict(data) for bus, data in pairs}
 
 
@@ -605,4 +622,5 @@ def to_circuit(case: Case, *, frequency_hz=None, machines=None, inverters=None, 
     made.loads()
     made.generators(machines, inverters, source_z_pu)
     made.check_names()
+    made.expect()
     return made.net

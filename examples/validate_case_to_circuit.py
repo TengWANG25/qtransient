@@ -4,6 +4,7 @@ Run python examples/validate_case_to_circuit.py --out benchmark-run from the che
 PYPOWER for the cases of the IEEE networks. There are three checks:
 
 * Voltages of all buses at t = 0 against the power flow, for seven networks with 9 to 300 buses.
+  The generators are voltage sources, machines, or machines and inverters in turn.
 * Fault currents at all 39 buses of the New England system against symmetrical components. This
   script calculates them from the arrays of the case and shares no code with the conversion. So
   they check the data of both sequences and the connections of the transformers.
@@ -26,8 +27,6 @@ from qtransient import powerflow as pf
 STEPS = (50e-6, 20e-6, 10e-6, 5e-6)
 W, PHASES, TURN = 2 * pi * 60, "abc", np.exp(2j * pi / 3)
 BUSES = (9, 14, 30, 39, 57, 118, 300)
-KINDS = {"voltage sources": {}, "generators": dict(machines="typical"),
-         "generators, pi sections": dict(machines="typical", waves_from_s=None)}
 
 
 def ieee(number):
@@ -39,6 +38,15 @@ def ieee(number):
 def options(case):
     """The cases with 14 and 57 buses have no base voltages."""
     return dict(frequency_hz=60, base_kv=None if case.bus[:, 9].all() else 138.0)
+
+
+def kinds(case):
+    """Options for each kind of generators. Together with inverters, every second one is an inverter."""
+    others = case.gen[~np.isin(case.gen[:, 0], case.bus[case.bus[:, 1] == 3, 0]), 0]  # not at the reference bus
+    machines, half = dict(machines="typical"), dict(machines="typical", inverters=others[::2])
+    return {"voltage sources": {},
+            "generators": machines, "generators, pi sections": {**machines, "waves_from_s": None},
+            "generators and inverters": half, "generators and inverters, pi sections": {**half, "waves_from_s": None}}
 
 
 def turned(run, bus, volts, sample=0):
@@ -53,7 +61,7 @@ def flow_rows(numbers=BUSES, steps=STEPS):
         case = ieee(number)
         flow = pf.newton_power_flow(case, tol=1e-11)
         exact = flow.vm * np.exp(1j * np.radians(flow.va))
-        for kind, choice in KINDS.items():
+        for kind, choice in kinds(case).items():
             net = pf.to_circuit(case, flow=flow, **{**options(case), **choice})
             for dt in steps:
                 run = qt.simulate(net, dt, dt, start="steady")
@@ -184,7 +192,7 @@ def main():
         writer.writeheader()
         writer.writerows({k: f"{v:.6g}" if isinstance(v, float) else v for k, v in r.items()} for r in table)
     for r in table:
-        print(f"{r['case']:42s} {r['reference']:22s} {r['quantity']:14s} dt {r['dt_s'] * 1e6:3g} us  "
+        print(f"{r['case']:51s} {r['reference']:22s} {r['quantity']:14s} dt {r['dt_s'] * 1e6:3g} us  "
               f"{r['max_error']:9.3g} of {r['peak']:.4g} {r['unit']}")
 
 
