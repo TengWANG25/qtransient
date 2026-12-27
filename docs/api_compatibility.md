@@ -82,8 +82,8 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 `add_single_phase_motor` with `compressor_load`
 ([guide](single_phase_motor.md)), which came with 1.0.0rc6, and for
 `simulate(..., start="steady")` with the attribute `before_start` of a source
-([guide](steady_start.md)), which is new, including the operating points of
-machines and inverters at the start. Pin an exact
+([guide](steady_start.md)), which is new in 1.0.0rc7, including the operating
+points of machines and inverters at the start. Pin an exact
 version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
@@ -118,7 +118,7 @@ solver configuration, inputs and seeds alongside the results.
   integrators retain independent copies for checking residuals. A backend
   may scale its input matrix in place or reuse an output buffer.
 - **Sparse arrays.** SciPy 2.0 deprecates its sparse matrices, such as
-  `csr_matrix`. Versions after 1.0.0rc6 use SciPy's sparse arrays instead.
+  `csr_matrix`. From 1.0.0rc7 on the package uses SciPy's sparse arrays instead.
   `make_ybus`, `make_b_xb`, `make_bdc` and `VoltageProbe.matrix` give a
   `csr_array`, and `prepare` of a custom solver receives a sparse array.
   Write a product as `A @ x`. That works with matrices and arrays, while
