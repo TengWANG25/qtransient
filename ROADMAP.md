@@ -44,7 +44,7 @@ The candidate 1.0.0rc7 also simulates [events, controls and diodes](docs/control
 
 **Machines and arresters.** Add a surge arrester with a measured characteristic. Compare the [single-phase motor](docs/single_phase_motor.md) with PSCAD. Let the cores of the motors and the [synchronous generator](docs/synchronous_generator.md) saturate. Add the governor of a diesel engine and a power system stabilizer.
 
-**From a power flow case to a circuit.** Turn a MATPOWER or PSS/E case into a circuit with generators, loads and lines. A run can already [begin at its operating point](docs/steady_start.md#start-from-a-power-flow). Let diodes and user-defined models start in steady state too.
+**Large grids.** A MATPOWER or PSS/E case already [becomes a circuit](docs/case_to_circuit.md) that starts at its operating point. Read the dynamic data of PSS/E too, and cut a part out of a large case with equivalents at its borders. Keep only the results that a study needs, and make runs with many machines faster. Let diodes and user-defined models start in steady state too.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 

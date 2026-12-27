@@ -64,6 +64,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Energization and other transients in fixed circuits | `qt.simulate` | [First simulation](#first-simulation), [tutorial 1](notebooks/01_line.ipynb) |
 | Faults, breakers and load changes at set times | `qt.simulate` with `events` | [Example](#apply-and-clear-a-fault), [guide](docs/control.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
 | Changes in a network that is in steady state, at the operating point of a power flow | `qt.simulate` with `start="steady"` | [Example](#start-in-steady-state), [guide](docs/steady_start.md) |
+| Faults in a known grid, from its PSS/E or MATPOWER file | `powerflow.to_circuit` | [Example](#simulate-a-power-flow-case), [guide](docs/case_to_circuit.md) |
 | Controllers, relays and converters in closed loop | `qt.simulate` with `control` | [Example](#close-a-control-loop), [guide](docs/control.md) |
 | Diode rectifiers for one or three phases | `add_rectifier` | [Example](#add-a-rectifier), [guide](docs/rectifier.md) |
 | Grid-following inverters of solar plants, with their controls | `add_grid_following_inverter` | [Example](#add-a-grid-following-inverter), [guide](docs/grid_following.md) |
@@ -80,14 +81,15 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Magnetically coupled windings | `add_mutual_inductance` | [Guide](docs/mutual.md) |
 | Switching overvoltages over random closing times | `closing_angle_peaks`, `two_percent_value` | [Guide](docs/statistical_switching.md) |
 | AC and DC power flow | `qt.powerflow` | [Example](#solve-a-power-flow), [guide](docs/power_flow.md), [tutorial 3](notebooks/03_power_flow.ipynb) |
-| Export of a power flow case to PSS/E | `write_psse_raw` | [Guide](docs/psse.md) |
+| Reading and writing PSS/E files | `load_psse_raw`, `write_psse_raw` | [Guide](docs/psse.md) |
 
 ## What it cannot do yet
 
 - **More ready-made converters.** Grid-following and grid-forming inverters with an averaged bridge and a PI controller are included. There is no thyristor bridge, so you write its control yourself.
 - **Nonlinear devices.** There is no built-in surge arrester. Write it as a [user-defined model](docs/models.md). The cores of transformers and machines do not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
 - **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
-- **Initial conditions.** A run starts at rest or in [steady state](docs/steady_start.md). Diodes and user-defined models are not in steady state yet and join at t = 0. A case of the [power flow](docs/power_flow.md) solver does not turn into a circuit by itself.
+- **Initial conditions.** A run starts at rest or in [steady state](docs/steady_start.md). Diodes and user-defined models are not in steady state yet and join at t = 0.
+- **Dynamic data of a grid.** A [power flow case](docs/case_to_circuit.md) becomes a circuit with typical machines, or with data that you give. Files with dynamic data, such as DYR files of PSS/E, are not read. DC lines and FACTS devices are missing.
 - **Reactive limits.** AC power flow does not enforce the reactive power limits of generators.
 
 The [roadmap](ROADMAP.md) lists planned work.
@@ -99,8 +101,10 @@ The [roadmap](ROADMAP.md) lists planned work.
 | PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)). In 24 runs with diode rectifiers both programs approach the exact solution as the step shrinks. At 20 µs their line currents are at most 0.38 A apart, with peaks of up to 1.54 kA ([study](docs/rectifier.md#against-pscad)). With a grid-following inverter PSCAD approaches the exact solution too, but its control blocks act one step late. During a sag its current is up to 29 A off at 20 µs, with a peak of 1.90 kA. On a weak grid the delay hides an instability at every step from 50 down to 5 µs ([study](docs/grid_following.md#against-pscad)). With an almost empty battery behind the inverter PSCAD's current is up to 34 A off at 20 µs, with a peak of 1.39 kA ([study](docs/battery.md#against-pscad)). PSCAD's induction motors use the voltage of the step before. During a start its current is up to 2.4 A off at 20 µs, with a peak of 445 A ([study](docs/induction_motor.md#against-pscad)). So do its synchronous generators. When one of them feeds an island, its current is up to 59 A off at 20 µs, with a peak of 3.60 kA ([study](docs/synchronous_generator.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
 | Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and within 2.8 A of 1.92 kA if the run starts in steady state ([study](docs/steady_start.md#checks)). A rectifier during a voltage sag comes within 0.13 A of 2.40 kA at that step ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a single-phase motor that rides through a sag within 0.036 A of 220 A ([study](docs/single_phase_motor.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)) |
-| PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)). EMT runs of three IEEE networks with up to 118 buses and 54 generators start within 2e-6 pu and 0.001 degrees of their power flow at a 50 µs step ([study](docs/steady_start.md#against-power-flows)) |
-| ANDES 2.0.0 | In the first second after a line trip in the two-area system, the power between the areas is within 0.4 MW of 400 MW. Over 5 s it is within 15 MW, because the models of the generators differ ([study](docs/steady_start.md#against-andes)) |
+| PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)). EMT runs of three IEEE networks with up to 118 buses and 54 generators start within 2e-6 pu and 0.001 degrees of their power flow at a 50 µs step ([study](docs/steady_start.md#against-power-flows)). Seven IEEE cases with up to 300 buses that `to_circuit` turns into circuits, with transformers and travelling waves, start within 2e-4 pu ([study](docs/case_to_circuit.md#against-the-power-flow)) |
+| Symmetrical components | In the circuit from the IEEE 39-bus case the fault currents at all buses, for three phases and for one, agree to within 3e-5 of their size at a 20 µs step ([study](docs/case_to_circuit.md#against-symmetrical-components)) |
+| PSS/E | The reader for RAW files gives the voltages that PSS/E stored in 75 public files to within 1e-4 pu, among them networks with 179, 500 and 2,007 buses ([study](docs/psse.md#checks)) |
+| ANDES 2.0.0 | In the first second after a line trip in the two-area system, the power between the areas is within 0.4 MW of 400 MW. Over 5 s it is within 15 MW, because the models of the generators differ ([study](docs/steady_start.md#against-andes)). After a fault in the IEEE 39-bus system the frequencies of ten generators agree to within 0.04 Hz, while they swing by 0.6 Hz ([study](docs/case_to_circuit.md#against-andes)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
 
@@ -165,6 +169,43 @@ Generators, motors and inverters start in steady state too, at the operating poi
 ![Currents of the circuit that trips, power between the areas and frequency of the generators](examples/two_area_system.png)
 
 The [guide](docs/steady_start.md) lists what every device holds at the start and shows a source that changes later. A start in steady state needs version 1.0.0rc7 or later.
+
+## Simulate a power flow case
+
+`powerflow.to_circuit` turns a power flow case into a circuit with three phases, and the run begins at its operating point. The IEEE 39-bus case comes from PYPOWER (`python -m pip install pypower`). At 20 ms phase a of a line touches ground, right behind the breaker at bus 16. The breakers at both ends get the command to open 80 ms later.
+
+```python
+from pypower.api import case39
+
+import qtransient as qt
+from qtransient import powerflow as pf
+
+case = pf.from_ppc(case39(), "IEEE 39-bus")
+net = pf.to_circuit(case, frequency_hz=60, breakers=["line 16-17"])
+net.add_switch("fault", "line 16-17.start.a", "0", on_ohm=0.1, closed=False)
+
+def relay(now):
+    if now.t >= 0.1:
+        for pole in ("start.a", "start.b", "start.c", "end.a", "end.b", "end.c"):
+            now.trip(f"breaker line 16-17.{pole}")
+
+fault = qt.SwitchEvent(0.02, "fault", True)
+run = qt.simulate(net, dt=50e-6, t_end=0.15, start="steady", events=[fault], control=relay)
+amps = abs(run.i("breaker line 16-17.start.a")) / 1e3
+print(f"phase a: up to {amps[run.t < 0.02].max():.2f} kA before the fault and {amps.max():.1f} kA after it")
+print(f"the last pole opens at {1e3 * run.events[-1].time_s:.1f} ms")
+```
+
+```text
+phase a: up to 0.52 kA before the fault and 16.2 kA after it
+the last pole opens at 105.8 ms
+```
+
+`pf.load_psse_raw("grid.raw")` reads a PSS/E file and `pf.load_matpower("grid.m")` a MATPOWER file. In this [example](examples/ieee39_fault.py) ten synchronous generators take the place of the voltage sources. ANDES, which calculates with phasors, gives the circles.
+
+![Voltages at bus 16, currents into the line and frequency of the generators](examples/ieee39_fault.png)
+
+The [guide](docs/case_to_circuit.md) shows how to choose the generators and how to put your own device into the grid. Version 1.0.0rc7 on PyPI does not have this function yet, so it needs the [development version](docs/case_to_circuit.md).
 
 ## Add a transmission line
 

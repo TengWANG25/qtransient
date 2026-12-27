@@ -65,7 +65,8 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 - [Synchronous generators](https://github.com/TengWANG25/qtransient/blob/main/docs/synchronous_generator.md) with their exciter, governor and turbine, checked against exact solutions and PSCAD
 - [User-defined models](https://github.com/TengWANG25/qtransient/blob/main/docs/models.md): write the equations of a surge arrester or a load in Python, and the simulation solves them together with the network
 - A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
-- AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), also from MATPOWER files, with export to PSS/E
+- AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), with cases from MATPOWER and [PSS/E files](https://github.com/TengWANG25/qtransient/blob/main/docs/psse.md)
+- [Faults in a known grid](https://github.com/TengWANG25/qtransient/blob/main/docs/case_to_circuit.md): a power flow case becomes a circuit with three phases that starts at its operating point
 
 It has no saturating cores, thyristor bridges or frequency-dependent lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
 

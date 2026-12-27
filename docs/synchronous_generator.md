@@ -141,7 +141,7 @@ at least 59.13 Hz, at the end 60.00 Hz
 | `governor` | `qt.TGOV1(...)`. By default the power of the turbine stays constant |
 | `p_w` | Active power at the start in W. Later it is the load reference of the governor or the power of the turbine. A number or a function of time |
 | `v_pu` | Voltage of the terminals at the start. Later it is the set-point of the exciter. A number or a function of time. Default 1 |
-| `angle_deg` | Phase angle of the voltage at the start, like that of `qt.sine`. With `p_w` it adjusts itself. Default 0 |
+| `angle_deg` | Phase angle of the voltage at the start, like that of `qt.sine`. With `p_w` it adjusts itself, and a [start in steady state](steady_start.md#how-it-works) takes it as a first guess. Default 0 |
 | `hold_s` | Time for which the generator is a voltage source at the [start](#start-with-a-load). By default 0.5 s, or 0 if `p_w` is missing or starts at zero |
 | `neutral`, `x0_pu` | Node of the star point, such as `"0"` if it is grounded, and the zero-sequence reactance, by default `xl_pu`. Without `neutral` the star point is not connected |
 
