@@ -16,9 +16,7 @@ net = pf.to_circuit(case, flow=flow)
 run = qt.simulate(net, dt=50e-6, t_end=0.1, start="steady")
 ```
 
-Version 1.0.0rc7 on PyPI does not have the reader yet, so install the [development version](case_to_circuit.md).
-
-The reader knows the revisions 30 and 32 to 35. Save a file of another revision as revision 33 in PSS/E. Buses keep their numbers. The voltages in the file become those of the case, so a power flow starts from the solution of PSS/E. The case also gets the rated frequency and the impedances ZSORCE of the generators, which `to_circuit` uses.
+The reader needs version 1.0.0rc8 or later. It knows the revisions 30 and 32 to 35. Save a file of another revision as revision 33 in PSS/E. Buses keep their numbers. The voltages in the file become those of the case, so a power flow starts from the solution of PSS/E. The case also gets the rated frequency and the impedances ZSORCE of the generators, which `to_circuit` uses.
 
 | In the file | In the case |
 | --- | --- |

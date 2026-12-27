@@ -205,7 +205,7 @@ the last pole opens at 105.8 ms
 
 ![Voltages at bus 16, currents into the line and frequency of the generators](examples/ieee39_fault.png)
 
-The [guide](docs/case_to_circuit.md) shows how to choose the generators and how to put your own device into the grid. Version 1.0.0rc7 on PyPI does not have this function yet, so it needs the [development version](docs/case_to_circuit.md).
+The [guide](docs/case_to_circuit.md) shows how to choose the generators and how to put your own device into the grid. The conversion needs version 1.0.0rc8 or later.
 
 ## Add a transmission line
 
