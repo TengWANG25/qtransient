@@ -38,6 +38,8 @@ ROUGH, STATE_ROUGH = 0.5, 10.0
 SLOW = 0.05
 #: Width of the finite differences as a share of the largest values so far.
 NUDGE = 1e-7
+#: Below this value a state in steady state is mostly a rounding error, or a wave that just passes through zero.
+NOTHING = 1e-6
 #: Most corrections for one solution, and the smallest share of a correction that is tried.
 MOST, SMALLEST = 200, 1e-6
 #: Number of corrections after which the search may be going round in a circle.
@@ -102,6 +104,7 @@ class Coupling:
         self.path = [(0.0, rest, np.zeros(size - self.count))]  # time, u and currents of up to three solutions
         self.first = self.here = rest  # where the next search begins, and u at the present sample
         self.sizes = np.zeros(size), np.full(size, TINY)  # largest values so far, and what counts as large
+        self.nothing = np.full(size, TINY)  # values up to which nobody knows yet what counts as large
         self.kept = [(data.model, dict(vars(data.model))) for data in models]
         self.updated = any(data.updates for data in models)
         self.told = False  # whether a model said that it changed after the present sample
@@ -143,6 +146,7 @@ class Coupling:
         u, n, begun = np.concatenate((self.here[:self.count], volts)), self.count, np.zeros(volts.size, dtype=bool)
         for running, states in settled:
             u[running.place] = states
+            self.nothing[running.place] = NOTHING  # these models count in per unit, so their states are around 1
             begun[slice(*(np.array(self.ends[running.data.name]) - n))] = True
         y = self.evaluate(0.0, u)
         amps = np.where(begun, y[n:], 0.0)
@@ -327,7 +331,7 @@ class Coupling:
             scale = sizes[1].copy()
             if scale[-1] <= TINY:  # the first step from rest: take the voltages without the models
                 scale[n:] = np.abs(left[n:]).max()
-            self.differentiate(t, u, y, np.where(scale > TINY, scale, 1.0))
+            self.differentiate(t, u, y, np.where(scale > self.nothing, scale, 1.0))
         step = self.inverse(response) @ left
         errors = np.abs(step) / sizes[1]
         # Shares by which corrections shrink, share of the next one to take, whether the derivatives belong to u.

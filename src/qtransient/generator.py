@@ -37,6 +37,8 @@ DAMPING, CALM = 0.5, 10e-3
 SWING, LAG = 100.0, 5e-3
 #: Below this speed, in per unit, the torque of the turbine no longer grows.
 SLOWEST = 0.01
+#: A field voltage or a power at the start may lie outside its limits by this much, because of rounding errors.
+BESIDE = 1e-6
 ROOT = math.sqrt(3)
 
 
@@ -494,7 +496,7 @@ class RunningGenerator(Running):
         """Raise an error if the exciter or the governor cannot give this."""
         model = self.model
         for control, value, what in ((model._exciter, efd, "field voltage"), (model._governor, power, "turbine power")):
-            if control and control._clip(value) != value:
+            if control and abs(control._clip(value) - value) > BESIDE:
                 low, high = control._limits
                 raise ValueError(f"{self.data.name}: {when} the load needs a {what} of {value:.3g} per unit, "
                                  f"but {type(control).__name__} gives {low:g} to {high:g}")
