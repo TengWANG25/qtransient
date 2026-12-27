@@ -308,6 +308,43 @@ python -m pip install -e ".[test]"
 python examples/validate_grid_forming.py --out benchmark-run
 ```
 
+## Against PSCAD
+
+PSCAD/EMTDC 5.0.2 ran three cases with four time steps each. Three sources that follow a signal stand for the averaged bridge, and about 90 blocks of the master library form the droops, the control of the voltage and the current limit. The exact solution shows how far each program is off.
+
+- **Island.** The voltage of the grid falls to zero, and the impedance of the grid remains as the load of an island.
+- **Sag.** The voltage of the grid falls to 40 % for 100 ms and turns by 20°. The current reaches its limit.
+- **Strong grid.** The short-circuit ratio is 20, the droop 5 % and `p_filter_s` 2 ms, so an oscillation grows.
+
+These are the largest errors at a 20 µs step, over samples every 400 µs:
+
+| Case | Current, PSCAD | Current, qtransient | Voltage, PSCAD | Voltage, qtransient |
+| --- | --- | --- | --- | --- |
+| Island | 0.64 A | 0.0077 A of 1.65 kA | 0.17 V | 0.0067 V of 401 V |
+| Sag | 194 A | 0.045 A of 2.08 kA | 12 V | 0.021 V of 402 V |
+| Strong grid | 59 A | 0.026 A of 1.26 kA | 0.16 V | 0.0015 V of 394 V |
+
+PSCAD computes the controls before it solves the network, so they [can lag the measured voltages and currents by one step](https://www.pscad.com/webhelp/EMTDC/Program_Structure/dsdyn_and_dsout_subroutines.htm). This matters most in the sag, while the current is at its limit. To test the explanation, the script also gives the same controls to qtransient as a [control function](control.md#what-a-control-can-do), which acts one step late too. In the sag this late copy makes the same error as PSCAD:
+
+| Time step | Error of PSCAD | Error of the late copy | Between the two |
+| --- | --- | --- | --- |
+| 50 µs | 313 A | 314 A | 5.6 A |
+| 20 µs | 194 A | 193 A | 2.2 A |
+| 10 µs | 78 A | 78 A | 1.1 A |
+| 5 µs | 36 A | 36 A | 0.53 A |
+
+So the delay explains the error, and PSCAD's drawing solves the same equations.
+
+On the strong grid both programs show the instability at every step. In PSCAD the oscillation grows at 15.4 1/s at 50 µs and at 15.8 1/s at 5 µs. In qtransient it grows at 15.9 1/s at every step, like the exact solution. For a [grid-following inverter on a weak grid](grid_following.md#against-pscad) the same delay hides the instability.
+
+The [PSCAD output](../examples/pscad/results) is archived with [every error](../examples/pscad/pscad_grid_forming_summary.csv), [the late copy](../examples/pscad/pscad_grid_forming_delay.csv) and [every growth rate](../examples/pscad/pscad_grid_forming_stability.csv), so the comparison runs without PSCAD:
+
+```sh
+python examples/pscad/compare_grid_forming_with_pscad.py --out benchmark-run
+```
+
+The [script that drew the cases](../examples/pscad/run_grid_forming_benchmark.py) runs on Windows with PSCAD 5 and its Python library `mhi.pscad`. It opens a PSCAD window of its own. Double-click `run_grid_forming_benchmark.bat` to start it.
+
 ## Speed
 
 | Run | Time per step |

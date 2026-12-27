@@ -58,7 +58,7 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 - [Three-phase transformers](https://github.com/TengWANG25/qtransient/blob/main/docs/transformer.md) from their nameplate, in every vector group of wye and delta windings, with the same results as PSCAD's classical model in seven of them
 - [Diode rectifiers](https://github.com/TengWANG25/qtransient/blob/main/docs/rectifier.md) for one or three phases, checked against exact solutions and PSCAD
 - [Grid-following inverters](https://github.com/TengWANG25/qtransient/blob/main/docs/grid_following.md) with an averaged bridge, a phase-locked loop and a current limit, checked against exact solutions and PSCAD
-- [Grid-forming inverters](https://github.com/TengWANG25/qtransient/blob/main/docs/grid_forming.md) that supply an island or share a load, with droops and a current limit, checked against exact solutions
+- [Grid-forming inverters](https://github.com/TengWANG25/qtransient/blob/main/docs/grid_forming.md) that supply an island or share a load, with droops and a current limit, checked against exact solutions and PSCAD
 - [Battery storage](https://github.com/TengWANG25/qtransient/blob/main/docs/battery.md) with its state of charge, on the DC side of an inverter, checked against exact solutions and PSCAD
 - [Induction motors](https://github.com/TengWANG25/qtransient/blob/main/docs/induction_motor.md) with one or two cages, their shaft and load, checked against exact solutions and PSCAD
 - [Single-phase motors](https://github.com/TengWANG25/qtransient/blob/main/docs/single_phase_motor.md) of air conditioners, which can stall after a fault and delay the recovery of the voltage, checked against exact solutions
