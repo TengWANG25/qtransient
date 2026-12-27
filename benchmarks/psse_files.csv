@@ -1,0 +1,146 @@
+file,revision,buses,left_out,file_pu,file_degrees,start_pu,start_degrees,note
+andes/andes/cases/ieee14/ieee14.raw,32,14,,1.2e-05,0.00207,9.35e-06,0.000472,
+andes/andes/cases/ieee39/ieee39.raw,33,39,,0.0475,18.3,4.51e-05,0.00253,
+andes/andes/cases/kundur/kundur.raw,32,10,,8.35e-06,0.00241,0.000228,0.00367,
+andes/andes/cases/nordic44/N44_BC.raw,33,44,,0.00362,4.84,3.41e-05,0.00438,
+andes/andes/cases/npcc/npcc.raw,32,140,,7.43e-06,0.000799,5.82e-05,0.00391,
+andes/andes/cases/wecc/wecc.raw,32,179,,7.43e-06,0.000853,8.98e-05,0.0116,
+andes/andes/cases/wscc9/wscc9.raw,33,9,,4.97e-06,4.92e-05,2.75e-05,0.00546,
+andes/andes/cases/wscc9/wscc9_3wxfr.raw,33,10,,0.912,75.2,2.28e-05,0.00434,
+andes/docs/source/gallery/cases/wecc179/wecc179.raw,33,179,,1.24e-05,0.00254,8.98e-05,0.0116,
+ParaEMT_public/models/179bus_psse/wecc179.raw,34,179,,5.07e-06,0.000116,0.000175,0.0332,
+ParaEMT_public/models/240bus_psse/WECC240.raw,34,243,,7.94e-06,0.000345,0.000257,0.00974,
+ParaEMT_public/models/2area_psse/twoarea.raw,33,11,,4.15e-06,6.52e-05,8.48e-05,0.000698,
+ParaEMT_public/models/2gen_psse/2gen.raw,33,4,,4.72e-06,4.62e-05,1.03e-05,0.000712,
+ParaEMT_public/models/39bus_psse/39bus.raw,34,39,,0.0137,0.456,3.86e-05,0.00248,
+ParaEMT_public/models/9bus_psse/ieee9.raw,33,9,,4.96e-06,4.72e-05,2.19e-05,0.00411,
+PowerSimulationsDynamics.jl/test/benchmarks/andes/test36/11BUS_KUNDUR.raw,33,11,,8.23e-06,0.000556,8.47e-05,0.000716,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/AC1A/ThreeBusMulti.raw,33,3,,2.42e-07,4.82e-05,1.01e-06,0.000305,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/CSVGN1/3_BUS_System.raw,33,3,,,,,,the power flow does not converge
+PowerSimulationsDynamics.jl/test/benchmarks/psse/DEGOV/ThreeBusMulti.raw,33,3,,2.42e-07,4.82e-05,1.01e-06,0.000305,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/DERA/ThreeBusMulti.raw,33,3,,8.83e-06,0.001,1.11e-06,0.000325,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/ESST1A/TVC_System_32.raw,32,4,,4.67e-06,5.04e-05,4.6e-06,0.000748,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/GAST/14bus.raw,33,14,,3.59e-06,4.74e-05,3.44e-05,0.000494,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/GAST/ThreeBusMulti.raw,33,3,,2.42e-07,4.82e-05,1.01e-06,0.000305,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/GENCLS/ThreeBusMulti.raw,33,3,,2.42e-07,4.82e-05,1.03e-06,0.000307,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/GENROU/ThreeBusMulti_LessLoad.raw,33,3,,0.0539,7.54,1.12e-08,3.49e-05,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/LOAD/ThreeBusMulti.raw,33,3,,0.0124,1.15,7.06e-07,0.000273,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/MultiGen/FourBusMulti.raw,32,4,,2.05e-06,4.2e-05,2.69e-07,0.000185,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/PIDGOV/ThreeBusMulti.raw,33,3,,0.00674,1.63,6.45e-07,0.000245,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/PSS2A/OMIB.raw,33,2,,0,0.00431,4.44e-16,1.15e-14,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/RENA/ThreeBusRenewable.raw,32,3,,3.78e-07,0.814,9.54e-08,4.06e-05,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/ST6B/ThreeBusMulti.raw,33,3,,2.42e-07,4.82e-05,1.01e-06,0.000305,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/STAB1/OMIB_SSS.raw,32,2,,0,0.00431,4.44e-16,1.73e-14,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/Test01/OMIB.raw,32,2,,2.22e-16,3.12e-05,4.44e-16,3.25e-15,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/WPIDHY/ThreeBusMulti.raw,33,3,,0.00674,1.63,6.45e-07,0.000245,
+PowerSimulationsDynamics.jl/test/benchmarks/psse/python_scripts/ThreeBusRenewable.raw,32,3,,3.78e-07,4.73e-05,9.54e-08,4.06e-05,
+PowerSimulationsDynamics.jl/test/data_tests/240busWECC_2018_PSS32_fixed_shunts.raw,32,243,,1.01e-05,0.000302,0.000293,0.00951,
+PowerSimulationsDynamics.jl/test/data_tests/OMIB.raw,33,2,,0.05,0,4.44e-16,0,
+PowerSimulationsDynamics.jl/test/data_tests/OMIB_ActiveLoad.raw,33,2,,0.00385,0.559,1.21e-05,0.000162,
+PowerSimulationsDynamics.jl/test/data_tests/OMIB_DARCO_PSR.raw,33,2,,1e-05,0,4.44e-16,0,
+PowerSimulationsDynamics.jl/test/data_tests/TVC_System_motor.raw,32,4,,2.73e-06,4.81e-05,1.1e-06,0.000219,
+PowerSimulationsDynamics.jl/test/data_tests/ThreeBusInverter.raw,33,3,,0.00691,2.7,1.42e-05,0.00786,
+PowerSimulationsDynamics.jl/test/data_tests/ThreeBusMulti.raw,33,3,,0.0171,0.0271,1.5e-10,2.17e-07,
+PowerSimulationsDynamics.jl/test/data_tests/ThreeBusMultiLoad.raw,33,3,,0.0131,6.33,2.24e-05,0.000247,
+PowerSimulationsDynamics.jl/test/data_tests/ThreeBusNetwork.raw,33,3,,0.0727,5.72,7.95e-07,0.000344,
+PowerSimulationsDynamics.jl/test/data_tests/ThreeBusPSCAD.raw,33,3,,0.00747,3.33,1.31e-05,0.000129,
+PowerSimulationsDynamics.jl/test/data_tests/ThreeBusRenewable.raw,33,3,,0.0106,0.877,3.74e-08,6.19e-05,
+PowerSimulationsDynamics.jl/test/data_tests/ThreeBusRenewable_RENA.raw,33,3,,0.0106,1.69,3.74e-08,6.19e-05,
+PowerSimulationsDynamics.jl/test/data_tests/WSCC 9 bus.raw,33,9,,4.97e-06,4.92e-05,2.75e-05,0.00546,
+PowerSimulationsDynamics.jl/test/data_tests/mod_ren14.raw,32,16,,0.00688,2.68,9.63e-06,0.000536,
+matpower/lib/t/t_case9_save2psse.raw,33,9,two-terminal DC lines,0.0278,12.7,2.29e-05,0.0047,
+matpower/lib/t/t_psse_case.raw,,,,,,,,t_psse_case.raw: revision 0 is not supported. Save the case as revision 33 in PSS/E
+matpower/lib/t/t_psse_case2.raw,,,,,,,,t_psse_case2.raw: revision 0 is not supported. Save the case as revision 33 in PSS/E
+matpower/lib/t/t_psse_case3.raw,30,46,"two-terminal DC lines, VSC DC lines, multi-terminal DC lines, FACTS devices",,,,,the power flow does not converge
+powsybl-core/psse/psse-converter/src/test/resources/ExampleVersion32_exported.raw,32,8,,0.363,4.77,,,line 3-3: both ends of a conductor are on the same node
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_118_bus.raw,33,118,,5.95e-06,0.00822,6.35e-05,0.00345,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_118_bus_updated_exported.raw,33,118,,5.95e-06,0.00822,6.35e-05,0.00345,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_bus_delimiter.raw,33,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_bus_nodeBreaker_rev35_exported.raw,35,14,,0.06,4.98,2.93e-05,0.00062,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_bus_nodeBreaker_rev35_split_bus_exported.raw,35,14,,0.06,4.98,2.93e-05,0.00062,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_buses_badly_connected_equipment.raw,,,,,,,,"IEEE_14_buses_badly_connected_equipment.raw, line 20: there is no bus 200"
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_buses_badly_defined_controlled_buses.raw,33,15,"VSC DC lines, FACTS devices",1.01,39.3,,,"IEEE_14_buses_badly_defined_controlled_buses: transformer 101 cannot take part in a run over time, because of a negative resistance or reactance. Correct the case, or name them in leave_out"
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_buses_duplicate_ids.raw,,,,,,,,duplicate bus numbers
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_buses_duplicate_ids_rev35.raw,35,14,"two-terminal DC lines, VSC DC lines, multi-terminal DC lines, FACTS devices, GNE devices, induction machines",0.0209,3.45,2.42e-05,0.000476,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_14_buses_zip_load.raw,33,14,,3.89e-05,0.307,2.96e-05,0.000628,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_24_bus_updated_exported.raw,33,24,,,,,,the power flow does not converge
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_30_bus.raw,32,30,,4.92e-06,0.000163,3.28e-05,0.000815,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_30_bus_updated_exported.raw,32,30,,4.92e-06,0.000163,3.28e-05,0.000815,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_57_bus.raw,33,57,,4.97e-06,4.86e-05,4.34e-05,0.00103,
+powsybl-core/psse/psse-converter/src/test/resources/IEEE_57_bus_updated_exported.raw,33,57,,4.97e-06,4.86e-05,4.34e-05,0.00103,
+powsybl-core/psse/psse-converter/src/test/resources/IsolatedSlackBus.raw,33,3,,,,,,no reference bus and no PV bus to replace it
+powsybl-core/psse/psse-converter/src/test/resources/NonTranformerBranchZeroX.raw,33,2,,0.015,4.98,1.24e-09,1.07e-05,
+powsybl-core/psse/psse-converter/src/test/resources/RawCaseWithSpecialCharacters.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/RawCaseWithSpecialCharacters_exported.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/SubstationWithThreeBusesAtTheSameNominalVoltageInTwoDifferentAreas.raw,33,5,,0.0435,9.93,6.11e-06,0.000384,
+powsybl-core/psse/psse-converter/src/test/resources/SwitchedShunt.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/SwitchedShuntWithZeroVswlo.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/SwitchedShunt_exported.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/ThreeMIB_T3W_modified.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/ThreeMIB_T3W_modified_exported.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/ThreeMIB_T3W_phase.raw,33,8,,0.03,19.1,0.00111,0.00232,
+powsybl-core/psse/psse-converter/src/test/resources/ThreeMIB_T3W_phase_exported.raw,33,8,,0.03,19.1,0.00111,0.00232,
+powsybl-core/psse/psse-converter/src/test/resources/TransformersWithVoltageControlAndNotDefinedControlledBus.raw,33,8,,0.03,21.1,0.00111,0.00231,
+powsybl-core/psse/psse-converter/src/test/resources/TransformersWithZeroNomV.raw,33,8,,0.03,21.1,0.00111,0.00232,
+powsybl-core/psse/psse-converter/src/test/resources/TwoWindingsTransformerPhase.raw,33,2,,9.51e-06,0.00179,8.06e-08,7.77e-05,
+powsybl-core/psse/psse-converter/src/test/resources/TwoWindingsTransformerPhase_exported.raw,33,2,,9.51e-06,0.00179,8.06e-08,7.77e-05,
+powsybl-core/psse/psse-converter/src/test/resources/TwoWindingsTransformerSecondRatio.raw,33,2,,2.68e-06,3.57e-05,4.41e-08,3.96e-05,
+powsybl-core/psse/psse-converter/src/test/resources/TwoWindingsTransformerSecondRatio_exported.raw,33,2,,2.68e-06,3.57e-05,4.41e-08,3.96e-05,
+powsybl-core/psse/psse-converter/src/test/resources/busWithoutInjectionInBusBreakerModel.raw,35,3,,3e-06,0.000573,8.13e-09,2.35e-05,
+powsybl-core/psse/psse-converter/src/test/resources/busWithoutInjectionInNodeBreakerModelWithIsolatedInternalConnection.raw,35,4,,3e-06,0.000573,8.13e-09,2.35e-05,
+powsybl-core/psse/psse-converter/src/test/resources/busWithoutInjectionInNodeBreakerModelWithSwitches.raw,35,3,,3e-06,0.000573,8.13e-09,2.35e-05,
+powsybl-core/psse/psse-converter/src/test/resources/busWithoutInjectionInNodeBreakerModelWithoutSwitches.raw,35,3,,3e-06,0.000573,8.13e-09,2.35e-05,
+powsybl-core/psse/psse-converter/src/test/resources/case-flag-not-supported.raw,,,,,,,,case-flag-not-supported.raw: this is not a RAW file of PSS/E. Save a RAWX file as RAW first
+powsybl-core/psse/psse-converter/src/test/resources/fake.raw,,,,,,,,fake.raw: this is not a RAW file of PSS/E. Save a RAWX file as RAW first
+powsybl-core/psse/psse-converter/src/test/resources/five_bus_nodeBreaker_rev35_exported.raw,35,6,two-terminal DC lines,,,,,island containing bus 5 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/five_bus_nodeBreaker_rev35_split_buses_exported.raw,35,6,two-terminal DC lines,,,,,island containing bus 5 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/full_export.raw,35,13,"two-terminal DC lines, VSC DC lines, FACTS devices",,,,,expected positive finite magnitudes and finite angles
+powsybl-core/psse/psse-converter/src/test/resources/parallelTwoTerminalDcBetweenSameAcBuses.raw,33,9,two-terminal DC lines,,,,,island containing bus 8 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/parallelTwoTerminalDcBetweenSameAcBuses_updated_exported.raw,33,9,two-terminal DC lines,,,,,island containing bus 8 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/raw-export-failing.raw,35,3,,0.000131,0.0264,1.88e-08,3.57e-05,
+powsybl-core/psse/psse-converter/src/test/resources/remoteControl.raw,33,9,,8.61e-08,5.35e-06,3.81e-05,0.00322,
+powsybl-core/psse/psse-converter/src/test/resources/remoteControl_updated_exported.raw,33,9,,1.39e-05,3.94e-05,3.81e-05,0.00322,
+powsybl-core/psse/psse-converter/src/test/resources/twoSubstations_rev35.raw,35,6,,,,,,no reference bus and no PV bus to replace it
+powsybl-core/psse/psse-converter/src/test/resources/twoTerminalDc.raw,33,9,two-terminal DC lines,,,,,island containing bus 8 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/twoTerminalDc_updated_exported.raw,33,9,two-terminal DC lines,,,,,island containing bus 8 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/twoTerminalDc_with_negative_setvl.raw,33,9,two-terminal DC lines,,,,,island containing bus 8 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/twoTerminalDcwithTwoAreas.raw,33,9,two-terminal DC lines,,,,,island containing bus 8 has no reference or online PV bus
+powsybl-core/psse/psse-converter/src/test/resources/two_area_case.raw,33,10,,7.49e-05,0.0162,0.000235,0.00444,
+powsybl-core/psse/psse-converter/src/test/resources/two_area_case_trf3w.raw,33,14,,0.0239,3.8,2.98e-05,0.000609,
+powsybl-core/psse/psse-converter/src/test/resources/two_terminal_dc_vsc_with_zero_resistance.raw,33,2,"two-terminal DC lines, VSC DC lines",,,,,island containing bus 2 has no reference or online PV bus
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_Q_record_rev35.raw,35,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_completed_rev35.raw,35,14,"two-terminal DC lines, VSC DC lines, multi-terminal DC lines, FACTS devices, GNE devices, induction machines",5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_completed_rev35_exported.raw,35,14,"two-terminal DC lines, VSC DC lines, multi-terminal DC lines, FACTS devices, GNE devices, induction machines",5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_invalid.raw,,,,,,,,"IEEE_14_bus_invalid.raw, line 31: there is no bus 16"
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_nodeBreaker_rev35_exported.raw,35,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_non_induction_machine_data.raw,33,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_non_induction_machine_data_rev35.raw,35,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_whitespaceAsDelimiter.raw,33,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_bus_whitespaceAsDelimiter_exported.raw,33,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_14_isolated_buses_exported.raw,33,16,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_24_bus_exported.raw,33,24,,0.000429,0.00651,3.52e-05,0.00185,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_24_bus_rev35.raw,35,24,,0.000429,0.00651,3.52e-05,0.00185,
+powsybl-core/psse/psse-model/src/test/resources/IEEE_24_bus_rev35_exported.raw,35,24,,0.000429,0.00651,3.52e-05,0.00185,
+powsybl-core/psse/psse-model-test/src/main/resources/ExampleVersion32.raw,32,8,,0.363,4.77,,,line 3-3: both ends of a conductor are on the same node
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_14_bus.raw,33,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_14_bus_completed.raw,33,14,"two-terminal DC lines, VSC DC lines, multi-terminal DC lines, FACTS devices, GNE devices, induction machines",5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_14_bus_completed_exported.raw,33,14,"two-terminal DC lines, VSC DC lines, multi-terminal DC lines, FACTS devices, GNE devices, induction machines",5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_14_bus_nodeBreaker_rev35.raw,35,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_14_bus_rev35.raw,35,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_14_bus_rev35_exported.raw,35,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_14_isolated_buses.raw,33,16,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/IEEE_24_bus.raw,33,24,,0.000429,0.00651,3.52e-05,0.00185,
+powsybl-core/psse/psse-model-test/src/main/resources/five_bus_nodeBreaker_rev35.raw,35,6,,,,,,island containing bus 5 has no reference or online PV bus
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE 118 Bus.RAW,33,118,,5.95e-06,0.00822,6.35e-05,0.00345,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE 14 bus.raw,33,14,,5.38e-06,0.000101,2.93e-05,0.00062,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE 24 bus.RAW,33,24,,0.000429,0.00651,3.52e-05,0.00185,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE 30 bus.RAW,33,30,,4.92e-06,0.000163,3.28e-05,0.000815,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE 39 bus.RAW,33,39,,5.46e-06,8.73e-05,5.15e-05,0.00287,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE 57 bus.RAW,33,57,,4.97e-06,4.86e-05,4.34e-05,0.00103,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE RTS 96 bus (1).RAW,33,73,,6.52e-06,0.00014,0.000308,0.0376,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/literature-based/IEEE300Bus.raw,33,300,two-terminal DC lines,0.0119,2.69,0.000198,0.0137,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/synthetic/Illinois200.RAW,33,200,,5.26e-05,3.84e-05,6.21e-05,0.00217,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/synthetic/SouthCarolina500.RAW,33,500,,2.14e-06,0.000268,0.000123,0.00275,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/synthetic/Texas2000_June2016.RAW,32,2007,,4.22e-05,0.00903,0.000207,0.00663,
+powsybl-core/psse/psse-model-test/src/main/resources/illinois/synthetic/uiuc-150bus.RAW,33,150,,5.44e-05,0.00408,0.000103,0.00186,
+powsybl-core/psse/psse-model-test/src/main/resources/version-not-supported.raw,,,,,,,,version-not-supported.raw: revision 29 is not supported. Save the case as revision 33 in PSS/E

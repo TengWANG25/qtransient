@@ -1,0 +1,191 @@
+case,reference,quantity,unit,dt_s,max_error,peak
+"IEEE 9-bus, voltage sources",power flow,voltage,per unit,5e-05,2.7413e-05,1
+"IEEE 9-bus, voltage sources",power flow,angle,degrees,5e-05,0.00517279,14.0187
+"IEEE 9-bus, voltage sources",power flow,voltage,per unit,2e-05,1.68485e-05,1
+"IEEE 9-bus, voltage sources",power flow,angle,degrees,2e-05,0.00427843,14.0187
+"IEEE 9-bus, voltage sources",power flow,voltage,per unit,1e-05,1.57991e-05,1
+"IEEE 9-bus, voltage sources",power flow,angle,degrees,1e-05,0.00418026,14.0187
+"IEEE 9-bus, voltage sources",power flow,voltage,per unit,5e-06,1.55391e-05,1
+"IEEE 9-bus, voltage sources",power flow,angle,degrees,5e-06,0.00414578,14.0187
+"IEEE 9-bus, generators",power flow,voltage,per unit,5e-05,1.6065e-05,1
+"IEEE 9-bus, generators",power flow,angle,degrees,5e-05,0.0122052,14.0187
+"IEEE 9-bus, generators",power flow,voltage,per unit,2e-05,2.7736e-06,1
+"IEEE 9-bus, generators",power flow,angle,degrees,2e-05,0.0105494,14.0187
+"IEEE 9-bus, generators",power flow,voltage,per unit,1e-05,3.40933e-06,1
+"IEEE 9-bus, generators",power flow,angle,degrees,1e-05,0.0103143,14.0187
+"IEEE 9-bus, generators",power flow,voltage,per unit,5e-06,3.63045e-06,1
+"IEEE 9-bus, generators",power flow,angle,degrees,5e-06,0.0102417,14.0187
+"IEEE 9-bus, generators, pi sections",power flow,voltage,per unit,5e-05,2.00936e-06,1
+"IEEE 9-bus, generators, pi sections",power flow,angle,degrees,5e-05,0.000200629,14.0187
+"IEEE 9-bus, generators, pi sections",power flow,voltage,per unit,2e-05,3.21411e-07,1
+"IEEE 9-bus, generators, pi sections",power flow,angle,degrees,2e-05,3.49054e-05,14.0187
+"IEEE 9-bus, generators, pi sections",power flow,voltage,per unit,1e-05,8.02874e-08,1
+"IEEE 9-bus, generators, pi sections",power flow,angle,degrees,1e-05,1.12316e-05,14.0187
+"IEEE 9-bus, generators, pi sections",power flow,voltage,per unit,5e-06,2.0007e-08,1
+"IEEE 9-bus, generators, pi sections",power flow,angle,degrees,5e-06,6.93197e-06,14.0187
+"IEEE 14-bus, voltage sources",power flow,voltage,per unit,5e-05,2.06174e-05,1
+"IEEE 14-bus, voltage sources",power flow,angle,degrees,5e-05,0.000537961,16.0336
+"IEEE 14-bus, voltage sources",power flow,voltage,per unit,2e-05,6.26668e-06,1
+"IEEE 14-bus, voltage sources",power flow,angle,degrees,2e-05,0.000205838,16.0336
+"IEEE 14-bus, voltage sources",power flow,voltage,per unit,1e-05,1.57379e-06,1
+"IEEE 14-bus, voltage sources",power flow,angle,degrees,1e-05,0.000132668,16.0336
+"IEEE 14-bus, voltage sources",power flow,voltage,per unit,5e-06,4.87779e-07,1
+"IEEE 14-bus, voltage sources",power flow,angle,degrees,5e-06,0.000122631,16.0336
+"IEEE 14-bus, generators",power flow,voltage,per unit,5e-05,1.47075e-05,1
+"IEEE 14-bus, generators",power flow,angle,degrees,5e-05,0.0018769,16.0336
+"IEEE 14-bus, generators",power flow,voltage,per unit,2e-05,2.80298e-06,1
+"IEEE 14-bus, generators",power flow,angle,degrees,2e-05,0.000710655,16.0336
+"IEEE 14-bus, generators",power flow,voltage,per unit,1e-05,1.12423e-06,1
+"IEEE 14-bus, generators",power flow,angle,degrees,1e-05,0.000299644,16.0336
+"IEEE 14-bus, generators",power flow,voltage,per unit,5e-06,4.73402e-07,1
+"IEEE 14-bus, generators",power flow,angle,degrees,5e-06,0.000209801,16.0336
+"IEEE 14-bus, generators, pi sections",power flow,voltage,per unit,5e-05,1.04513e-06,1
+"IEEE 14-bus, generators, pi sections",power flow,angle,degrees,5e-05,0.000499238,16.0336
+"IEEE 14-bus, generators, pi sections",power flow,voltage,per unit,2e-05,1.4372e-07,1
+"IEEE 14-bus, generators, pi sections",power flow,angle,degrees,2e-05,8.17872e-05,16.0336
+"IEEE 14-bus, generators, pi sections",power flow,voltage,per unit,1e-05,2.97724e-08,1
+"IEEE 14-bus, generators, pi sections",power flow,angle,degrees,1e-05,2.21535e-05,16.0336
+"IEEE 14-bus, generators, pi sections",power flow,voltage,per unit,5e-06,3.0418e-08,1
+"IEEE 14-bus, generators, pi sections",power flow,angle,degrees,5e-06,7.32723e-06,16.0336
+"IEEE 30-bus, voltage sources",power flow,voltage,per unit,5e-05,2.21835e-05,1
+"IEEE 30-bus, voltage sources",power flow,angle,degrees,5e-05,0.000650818,5.43437
+"IEEE 30-bus, voltage sources",power flow,voltage,per unit,2e-05,3.53421e-06,1
+"IEEE 30-bus, voltage sources",power flow,angle,degrees,2e-05,0.000160449,5.43437
+"IEEE 30-bus, voltage sources",power flow,voltage,per unit,1e-05,9.99033e-07,1
+"IEEE 30-bus, voltage sources",power flow,angle,degrees,1e-05,9.06581e-05,5.43437
+"IEEE 30-bus, voltage sources",power flow,voltage,per unit,5e-06,2.98196e-07,1
+"IEEE 30-bus, voltage sources",power flow,angle,degrees,5e-06,7.70371e-05,5.43437
+"IEEE 30-bus, generators",power flow,voltage,per unit,5e-05,2.37568e-05,1
+"IEEE 30-bus, generators",power flow,angle,degrees,5e-05,0.00062053,5.43437
+"IEEE 30-bus, generators",power flow,voltage,per unit,2e-05,3.77649e-06,1
+"IEEE 30-bus, generators",power flow,angle,degrees,2e-05,0.000161927,5.43437
+"IEEE 30-bus, generators",power flow,voltage,per unit,1e-05,1.07375e-06,1
+"IEEE 30-bus, generators",power flow,angle,degrees,1e-05,9.09213e-05,5.43437
+"IEEE 30-bus, generators",power flow,voltage,per unit,5e-06,3.13005e-07,1
+"IEEE 30-bus, generators",power flow,angle,degrees,5e-06,7.21298e-05,5.43437
+"IEEE 30-bus, generators, pi sections",power flow,voltage,per unit,5e-05,1.41191e-07,1
+"IEEE 30-bus, generators, pi sections",power flow,angle,degrees,5e-05,0.000142387,5.43437
+"IEEE 30-bus, generators, pi sections",power flow,voltage,per unit,2e-05,3.95698e-08,1
+"IEEE 30-bus, generators, pi sections",power flow,angle,degrees,2e-05,2.56701e-05,5.43437
+"IEEE 30-bus, generators, pi sections",power flow,voltage,per unit,1e-05,3.95699e-08,1
+"IEEE 30-bus, generators, pi sections",power flow,angle,degrees,1e-05,9.11155e-06,5.43437
+"IEEE 30-bus, generators, pi sections",power flow,voltage,per unit,5e-06,3.95699e-08,1
+"IEEE 30-bus, generators, pi sections",power flow,angle,degrees,5e-06,5.64773e-06,5.43437
+"IEEE 39-bus, voltage sources",power flow,voltage,per unit,5e-05,4.7507e-05,1
+"IEEE 39-bus, voltage sources",power flow,angle,degrees,5e-05,0.00274118,19.0037
+"IEEE 39-bus, voltage sources",power flow,voltage,per unit,2e-05,1.16679e-05,1
+"IEEE 39-bus, voltage sources",power flow,angle,degrees,2e-05,0.00154362,19.0037
+"IEEE 39-bus, voltage sources",power flow,voltage,per unit,1e-05,6.52495e-06,1
+"IEEE 39-bus, voltage sources",power flow,angle,degrees,1e-05,0.00137023,19.0037
+"IEEE 39-bus, voltage sources",power flow,voltage,per unit,5e-06,6.01194e-06,1
+"IEEE 39-bus, voltage sources",power flow,angle,degrees,5e-06,0.00132724,19.0037
+"IEEE 39-bus, generators",power flow,voltage,per unit,5e-05,4.82645e-05,1
+"IEEE 39-bus, generators",power flow,angle,degrees,5e-05,0.016745,19.0037
+"IEEE 39-bus, generators",power flow,voltage,per unit,2e-05,1.23033e-05,1
+"IEEE 39-bus, generators",power flow,angle,degrees,2e-05,0.00946824,19.0037
+"IEEE 39-bus, generators",power flow,voltage,per unit,1e-05,5.18748e-06,1
+"IEEE 39-bus, generators",power flow,angle,degrees,1e-05,0.008097,19.0037
+"IEEE 39-bus, generators",power flow,voltage,per unit,5e-06,3.34146e-06,1
+"IEEE 39-bus, generators",power flow,angle,degrees,5e-06,0.00780075,19.0037
+"IEEE 39-bus, generators, pi sections",power flow,voltage,per unit,5e-05,1.83589e-06,1
+"IEEE 39-bus, generators, pi sections",power flow,angle,degrees,5e-05,0.000600697,19.0037
+"IEEE 39-bus, generators, pi sections",power flow,voltage,per unit,2e-05,2.84798e-07,1
+"IEEE 39-bus, generators, pi sections",power flow,angle,degrees,2e-05,0.000107468,19.0037
+"IEEE 39-bus, generators, pi sections",power flow,voltage,per unit,1e-05,6.32245e-08,1
+"IEEE 39-bus, generators, pi sections",power flow,angle,degrees,1e-05,3.70102e-05,19.0037
+"IEEE 39-bus, generators, pi sections",power flow,voltage,per unit,5e-06,3.31268e-08,1
+"IEEE 39-bus, generators, pi sections",power flow,angle,degrees,5e-06,2.00926e-05,19.0037
+"IEEE 57-bus, voltage sources",power flow,voltage,per unit,5e-05,4.14192e-05,1
+"IEEE 57-bus, voltage sources",power flow,angle,degrees,5e-05,0.000948034,19.3838
+"IEEE 57-bus, voltage sources",power flow,voltage,per unit,2e-05,6.31883e-06,1
+"IEEE 57-bus, voltage sources",power flow,angle,degrees,2e-05,0.000262414,19.3838
+"IEEE 57-bus, voltage sources",power flow,voltage,per unit,1e-05,2.19222e-06,1
+"IEEE 57-bus, voltage sources",power flow,angle,degrees,1e-05,0.000198482,19.3838
+"IEEE 57-bus, voltage sources",power flow,voltage,per unit,5e-06,1.20087e-06,1
+"IEEE 57-bus, voltage sources",power flow,angle,degrees,5e-06,0.000179266,19.3838
+"IEEE 57-bus, generators",power flow,voltage,per unit,5e-05,3.02207e-05,1
+"IEEE 57-bus, generators",power flow,angle,degrees,5e-05,0.00353617,19.3838
+"IEEE 57-bus, generators",power flow,voltage,per unit,2e-05,6.05482e-06,1
+"IEEE 57-bus, generators",power flow,angle,degrees,2e-05,0.000920192,19.3838
+"IEEE 57-bus, generators",power flow,voltage,per unit,1e-05,1.61937e-06,1
+"IEEE 57-bus, generators",power flow,angle,degrees,1e-05,0.000680694,19.3838
+"IEEE 57-bus, generators",power flow,voltage,per unit,5e-06,9.82229e-07,1
+"IEEE 57-bus, generators",power flow,angle,degrees,5e-06,0.000611313,19.3838
+"IEEE 57-bus, generators, pi sections",power flow,voltage,per unit,5e-05,1.61843e-06,1
+"IEEE 57-bus, generators, pi sections",power flow,angle,degrees,5e-05,0.000691169,19.3838
+"IEEE 57-bus, generators, pi sections",power flow,voltage,per unit,2e-05,1.64057e-07,1
+"IEEE 57-bus, generators, pi sections",power flow,angle,degrees,2e-05,0.000110342,19.3838
+"IEEE 57-bus, generators, pi sections",power flow,voltage,per unit,1e-05,1.27727e-07,1
+"IEEE 57-bus, generators, pi sections",power flow,angle,degrees,1e-05,2.73693e-05,19.3838
+"IEEE 57-bus, generators, pi sections",power flow,voltage,per unit,5e-06,1.46571e-07,1
+"IEEE 57-bus, generators, pi sections",power flow,angle,degrees,5e-06,8.22056e-06,19.3838
+"IEEE 118-bus, voltage sources",power flow,voltage,per unit,5e-05,6.42504e-05,1
+"IEEE 118-bus, voltage sources",power flow,angle,degrees,5e-05,0.00314023,32.6968
+"IEEE 118-bus, voltage sources",power flow,voltage,per unit,2e-05,8.13978e-06,1
+"IEEE 118-bus, voltage sources",power flow,angle,degrees,2e-05,0.002401,32.6968
+"IEEE 118-bus, voltage sources",power flow,voltage,per unit,1e-05,4.21463e-06,1
+"IEEE 118-bus, voltage sources",power flow,angle,degrees,1e-05,0.00229666,32.6968
+"IEEE 118-bus, voltage sources",power flow,voltage,per unit,5e-06,3.96798e-06,1
+"IEEE 118-bus, voltage sources",power flow,angle,degrees,5e-06,0.00227244,32.6968
+"IEEE 118-bus, generators",power flow,voltage,per unit,5e-05,4.71713e-05,1
+"IEEE 118-bus, generators",power flow,angle,degrees,5e-05,0.0439599,32.6968
+"IEEE 118-bus, generators",power flow,voltage,per unit,2e-05,8.22684e-06,1
+"IEEE 118-bus, generators",power flow,angle,degrees,2e-05,0.028257,32.6968
+"IEEE 118-bus, generators",power flow,voltage,per unit,1e-05,7.21081e-06,1
+"IEEE 118-bus, generators",power flow,angle,degrees,1e-05,0.0258451,32.6968
+"IEEE 118-bus, generators",power flow,voltage,per unit,5e-06,6.81082e-06,1
+"IEEE 118-bus, generators",power flow,angle,degrees,5e-06,0.0253749,32.6968
+"IEEE 118-bus, generators, pi sections",power flow,voltage,per unit,5e-05,1.39402e-06,1
+"IEEE 118-bus, generators, pi sections",power flow,angle,degrees,5e-05,0.000686975,32.6968
+"IEEE 118-bus, generators, pi sections",power flow,voltage,per unit,2e-05,2.15858e-07,1
+"IEEE 118-bus, generators, pi sections",power flow,angle,degrees,2e-05,0.000123582,32.6968
+"IEEE 118-bus, generators, pi sections",power flow,voltage,per unit,1e-05,6.22046e-08,1
+"IEEE 118-bus, generators, pi sections",power flow,angle,degrees,1e-05,4.74364e-05,32.6968
+"IEEE 118-bus, generators, pi sections",power flow,voltage,per unit,5e-06,6.22049e-08,1
+"IEEE 118-bus, generators, pi sections",power flow,angle,degrees,5e-06,3.02196e-05,32.6968
+"IEEE 300-bus, voltage sources",power flow,voltage,per unit,5e-05,0.000208808,1
+"IEEE 300-bus, voltage sources",power flow,angle,degrees,5e-05,0.0132854,72.6149
+"IEEE 300-bus, voltage sources",power flow,voltage,per unit,2e-05,5.08418e-05,1
+"IEEE 300-bus, voltage sources",power flow,angle,degrees,2e-05,0.0127651,72.6149
+"IEEE 300-bus, voltage sources",power flow,voltage,per unit,1e-05,5.42862e-05,1
+"IEEE 300-bus, voltage sources",power flow,angle,degrees,1e-05,0.0125865,72.6149
+"IEEE 300-bus, voltage sources",power flow,voltage,per unit,5e-06,5.44133e-05,1
+"IEEE 300-bus, voltage sources",power flow,angle,degrees,5e-06,0.0125531,72.6149
+"IEEE 300-bus, generators",power flow,voltage,per unit,5e-05,0.000185889,1
+"IEEE 300-bus, generators",power flow,angle,degrees,5e-05,0.281132,72.6149
+"IEEE 300-bus, generators",power flow,voltage,per unit,2e-05,8.76426e-05,1
+"IEEE 300-bus, generators",power flow,angle,degrees,2e-05,0.201164,72.6149
+"IEEE 300-bus, generators",power flow,voltage,per unit,1e-05,7.8455e-05,1
+"IEEE 300-bus, generators",power flow,angle,degrees,1e-05,0.189832,72.6149
+"IEEE 300-bus, generators",power flow,voltage,per unit,5e-06,7.61734e-05,1
+"IEEE 300-bus, generators",power flow,angle,degrees,5e-06,0.18676,72.6149
+"IEEE 300-bus, generators, pi sections",power flow,voltage,per unit,5e-05,1.14836e-05,1
+"IEEE 300-bus, generators, pi sections",power flow,angle,degrees,5e-05,0.00129539,72.6149
+"IEEE 300-bus, generators, pi sections",power flow,voltage,per unit,2e-05,1.86777e-06,1
+"IEEE 300-bus, generators, pi sections",power flow,angle,degrees,2e-05,0.000258514,72.6149
+"IEEE 300-bus, generators, pi sections",power flow,voltage,per unit,1e-05,1.04662e-06,1
+"IEEE 300-bus, generators, pi sections",power flow,angle,degrees,1e-05,0.000110394,72.6149
+"IEEE 300-bus, generators, pi sections",power flow,voltage,per unit,5e-06,1.06188e-06,1
+"IEEE 300-bus, generators, pi sections",power flow,angle,degrees,5e-06,7.74977e-05,72.6149
+"IEEE 39-bus, YNyn0, fault of three phases",symmetrical components,fault current,A,5e-05,0.999689,10499
+"IEEE 39-bus, YNyn0, fault of one phase",symmetrical components,fault current,A,5e-05,6.54309,8761.91
+"IEEE 39-bus, YNyn0, fault of three phases",symmetrical components,fault current,A,2e-05,0.244631,11060.5
+"IEEE 39-bus, YNyn0, fault of one phase",symmetrical components,fault current,A,2e-05,0.188286,8991.32
+"IEEE 39-bus, YNyn0, fault of three phases",symmetrical components,fault current,A,1e-05,0.0807561,11060.5
+"IEEE 39-bus, YNyn0, fault of one phase",symmetrical components,fault current,A,1e-05,0.0602591,8991.32
+"IEEE 39-bus, YNyn0, fault of three phases",symmetrical components,fault current,A,5e-06,0.0309523,8347.84
+"IEEE 39-bus, YNyn0, fault of one phase",symmetrical components,fault current,A,5e-06,0.0326535,7718.16
+"IEEE 39-bus, YNd1, fault of three phases",symmetrical components,fault current,A,5e-05,0.999776,10499
+"IEEE 39-bus, YNd1, fault of one phase",symmetrical components,fault current,A,5e-05,4.80676,9382.62
+"IEEE 39-bus, YNd1, fault of three phases",symmetrical components,fault current,A,2e-05,0.244846,11060.5
+"IEEE 39-bus, YNd1, fault of one phase",symmetrical components,fault current,A,2e-05,0.243378,11362.8
+"IEEE 39-bus, YNd1, fault of three phases",symmetrical components,fault current,A,1e-05,0.0809713,11060.5
+"IEEE 39-bus, YNd1, fault of one phase",symmetrical components,fault current,A,1e-05,0.0776053,11362.8
+"IEEE 39-bus, YNd1, fault of three phases",symmetrical components,fault current,A,5e-06,0.0310381,8347.84
+"IEEE 39-bus, YNd1, fault of one phase",symmetrical components,fault current,A,5e-06,0.0350502,7359.52
+"IEEE 9-bus, generators",first sample,voltage,per unit,5e-05,1.1335e-10,1.00337
+"IEEE 9-bus, generators",first sample,frequency,Hz,5e-05,1.20728e-10,60
+"IEEE 14-bus, generators",first sample,voltage,per unit,5e-05,7.72715e-14,1.09
+"IEEE 14-bus, generators",first sample,frequency,Hz,5e-05,0,60
+"IEEE 39-bus, generators",first sample,voltage,per unit,5e-05,2.4174e-10,1.0636
+"IEEE 39-bus, generators",first sample,frequency,Hz,5e-05,3.42048e-10,60
