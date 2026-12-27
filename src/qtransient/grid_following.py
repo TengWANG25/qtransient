@@ -33,10 +33,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._operating import BACK, TURN, Device
 from .sources import as_waveform
 
-TURN = cmath.exp(2j * math.pi / 3)
-BACK = TURN.conjugate()
 #: Share of the rated voltage at which the inverter starts, with the angle that it finds then.
 AWAKE = 0.01
 #: The current references stop growing when the filtered voltage falls below this share of the rated one.
@@ -58,6 +57,7 @@ class GridFollowing:
     name: str
     nodes: tuple
     volts: float
+    amps: float
     omega: float
     ohm: float  # filter inductor
     henry: float
@@ -136,6 +136,24 @@ class Running:
     def signals(self):
         """Names and values of what it measured, one value per sample."""
         return [(f"{self.data.name}.{signal}", self.samples[:, k].copy()) for k, signal in enumerate(self.SIGNALS)]
+
+    def at_work(self):
+        return GridFollowingAtWork(self)
+
+    def steady(self, level, i, omega, volts, part=1.0):
+        """Current that the controls reach from i at this filtered voltage, and the DC current.
+
+        ``part`` is the share of the powers that they get.
+        """
+        return self.data.reference(part * self.orders[self.p](0.0), part * self.orders[self.q](0.0), level), 0.0
+
+    def settle(self, v, i, omega, volts):
+        """Be in steady state one step before the first sample. v and i are space vectors at t = 0."""
+        self.awake, self.level, self.angle = True, abs(v), cmath.phase(v) - omega * self.stepper.dt
+        self.omega, self.drift = omega, omega - self.data.omega
+        self.v, self.i = complex(self.level), i * cmath.exp(-1j * cmath.phase(v))
+        for source, turn in zip(self.sources, (1, BACK, TURN)):
+            self.stepper.preset(source, (i * turn).real)
 
     @staticmethod
     def vector(x):
@@ -218,6 +236,36 @@ class Running:
             now.source(source, (i * turn).real)
 
 
+class GridFollowingAtWork(Device):
+    """A grid-following inverter in steady state. Its current follows from the voltage."""
+
+    def __init__(self, running):
+        data = running.data
+        super().__init__(running, data.nodes, ("0",) * 3, data.volts, data.amps, data.omega)
+        self.dc = data.dc
+
+    def sleeps(self, v, u):
+        return u < abs(v)
+
+    def guess(self, v):
+        orders, names = self.running.orders, (self.running.p, self.running.q)
+        p, q = (self.part * orders[name](0.0) for name in names)
+        return self.running.data.reference(p, q, abs(v) * self.volts) / self.amps * v / abs(v)
+
+    def misses(self, v, i, u, field, more):
+        size = abs(v)
+        if size <= AWAKE:
+            return i, 0.0
+        turn = v / size
+        reached, taken = self.running.steady(size * self.volts, i * self.amps * turn.conjugate(), field.w,
+                                             math.sqrt(3) * self.volts * u, self.part)
+        return i - reached * turn / self.amps, taken / (math.sqrt(0.75) * self.amps)
+
+    def begin(self, v, i, u, field, zero):
+        if abs(v) > AWAKE:
+            self.running.settle(v * self.volts, i * self.amps, field.w, math.sqrt(3) * self.volts * u)
+
+
 class OnDC(Running):
     """The same controls on a bridge that takes its power from a DC side.
 
@@ -272,9 +320,23 @@ class OnDC(Running):
         self.v = v + 2 * self.part * (self.v - v)
         self.omega = data.omega + self.drift + data.pll_kp * self.v.imag / data.volts
 
+    def steady(self, level, i, omega, volts, part=1.0):
+        reference = self.within(super().steady(level, i, omega, volts, part)[0], level, volts)
+        share, reachable = self.bridge(reference, level, i, omega, volts)
+        return reachable, self.draw(share, i)
+
+    def settle(self, v, i, omega, volts):
+        super().settle(v, i, omega, volts)
+        self.on, self.volts, self.reachable = True, volts, self.i
+        self.ahead, self.drawn = self.i, self.steady(self.level, self.i, omega, volts)[1]
+        self.given = self.drawn
+        self.stepper.preset(self.feed, self.drawn)
+
     def reference(self, t, level, volts=None):
-        most = HOLD * max(self.volts if volts is None else volts, 0.0) / math.sqrt(3)
-        return self.data.within(super().reference(t, level), level, most)
+        return self.within(super().reference(t, level), level, self.volts if volts is None else volts)
+
+    def within(self, reference, level, volts):
+        return self.data.within(reference, level, HOLD * max(volts, 0.0) / math.sqrt(3))
 
     def bridge(self, reference, v, i, omega, volts):
         """Share of the largest voltage that the bridge gives, as d + jq, and the reference that it can reach."""
@@ -300,7 +362,7 @@ class OnDC(Running):
             part = self.part
             first, last = 2 * part * first, last + (1 - 2 * part) * first
         start, i = kept * self.i + first * self.reachable, self.ahead
-        reference = self.reference(now.t - ASIDE * now.dt, self.level)
+        reference = self.reference(max(now.t - ASIDE * now.dt, 0.0), self.level)
         for _ in range(ROUNDS):
             share, reachable = self.bridge(reference, self.v, i, self.omega, self.volts)
             i = start + last * reachable
@@ -400,7 +462,7 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, p_w, q_var, dc
         + (f", DC side {dc[0]} -> {dc[1]}" if dc else ""),
         frozenset(inside), frozenset(inside), currents)
     circuit._controlled[name] = GridFollowing(
-        name=name, nodes=phases, volts=volts, omega=omega, ohm=r * ohm, henry=x * ohm / omega,
+        name=name, nodes=phases, volts=volts, amps=amps, omega=omega, ohm=r * ohm, henry=x * ohm / omega,
         shunt=1 / (damping * ohm + 1 / (1j * omega * farad)), current_loop_s=loop_s,
         pll_kp=math.sqrt(2) * bandwidth, pll_ki=bandwidth ** 2, voltage_filter_s=filter_s, limit=limit * amps,
         active_first=priority == "p", orders=orders, dc=dc)

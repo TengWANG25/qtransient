@@ -46,7 +46,7 @@ from scipy.sparse.linalg import splu
 
 from ._coupling import Coupling, Response
 from ._sparse import csr, on_diagonal
-from ._steady import steady_sample
+from ._steady import Sources, steady_sample
 from .emt import _check_floating, _compile, _start_values, _time_grid
 from .line import Waves
 from .linsolve.base import _solve_real
@@ -246,18 +246,28 @@ class Stepper:
             p.x, p.dx = u[:count], y[:count]
         return p
 
-    def steady_state(self):
-        """The network in steady state at t = 0. Models and diodes carry no current until then."""
+    def steady_state(self, models):
+        """The network in steady state at t = 0, together with those of the models that can tell theirs.
+
+        All others and the diodes carry no current until then.
+        """
         net, p = self.net, self.zero()
         self.matrix(self.dt)  # which finds nodes without a connection
+        sources = Sources(net, self.ideal, [wf for _, wf in self.norton], self.currents)
+        devices = [device for device in (model.at_work() for model in models) if device is not None]
         v, ib, (_, emf, p.amps), p.iw = steady_sample(
-            net, self.dt, self.y_r, self.waves if self.lines is not None else None, self.ideal,
-            [wf for _, wf in self.norton], self.currents)
+            net, self.dt, self.y_r, self.waves if self.lines is not None else None, sources, devices)
         for (b, _), value in zip(self.norton, emf):
             ib[b] -= self.y_r[b] * value
+        for name, source in self.sources.items():  # what the devices drive from now on
+            if name in self.injected:
+                p.amps[self.injected[name]] = source.last
         p.vu, p.vk, p.vb, p.ib = v[net.unknown], v[net.known], v[net.br_a] - v[net.br_c], ib
         if self.coupling is not None:
-            self.coupling.connect(self.coupling.volts(p.vu, p.vk))
+            self.coupling.connect(self.coupling.volts(p.vu, p.vk),
+                                  [(device.running, device.states) for device in devices if device.states is not None])
+            _, u, p.im = self.coupling.path[-1]
+            p.x, p.dx = u[:self.coupling.count], self.coupling.probe[2][:self.coupling.count]
         return p
 
     def _nodal(self, y):
@@ -770,7 +780,7 @@ def _run(circuit, m, Now, controls, steps, start, started):
     if m.queue and (max(m.queue)[0] >= t[-1] or _coincident(max(m.queue)[0], t[-1])):
         raise ValueError("events must occur before t_end")
     models = [data.start(m, steps) for data in circuit._controlled.values()]
-    p = _pscad_sample(m) if start == "pscad" else m.steady_state() if m.steady else m.zero()
+    p = _pscad_sample(m) if start == "pscad" else m.steady_state(models) if m.steady else m.zero()
     vu, vk, ib, amps, iw, im = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps, p.iw, p.im))
     vu[0], vk[0], ib[0], amps[0], iw[0], im[0] = p.vu, p.vk, p.ib, p.amps, p.iw, p.im
     m.remember(0, p)

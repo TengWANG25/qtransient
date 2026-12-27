@@ -138,7 +138,9 @@ The last three rows follow from the equivalent circuit at rated voltage.
 
 ## Start with a running motor
 
-A motor has no flux at the start of a run, also with [`start="steady"`](steady_start.md). So the flux of a running motor has to build up first. Until `hold_s` its speed stays constant. With `running=True` it is the speed at which the motor carries its load at rated voltage. During this time the rotor flux also settles faster than in reality, with a time constant of at most 10 ms. For the 1000 hp motor above it is really 90 ms on a stiff grid. So the motor is close to its steady state when it becomes free. Let faults begin after that.
+In a run that [starts in steady state](steady_start.md) a motor with `running=True` carries its load from the first sample on, with the speed that belongs to its voltage. It does not need `hold_s`.
+
+In a run from rest a motor has no flux at the start. So the flux of a running motor has to build up first. Until `hold_s` its speed stays constant. With `running=True` it is the speed at which the motor carries its load at rated voltage. During this time the rotor flux also settles faster than in reality, with a time constant of at most 10 ms. For the 1000 hp motor above it is really 90 ms on a stiff grid. So the motor is close to its steady state when it becomes free. Let faults begin after that.
 
 If you give the speed as a number, the motor keeps its real equations from the beginning. The motors of PSCAD behave the same way in speed control mode. Then choose `hold_s` long enough for the flux to settle. With a `hold_s` longer than the run the speed stays constant.
 

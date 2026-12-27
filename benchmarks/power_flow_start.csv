@@ -1,0 +1,123 @@
+case,reference,quantity,unit,dt_s,max_error,peak
+two areas,power flow,voltage,per unit,5e-05,5.67311e-06,1
+two areas,power flow,angle,degrees,5e-05,0.0020724,52.4224
+two areas,power flow,voltage,per unit,2e-05,9.02222e-07,1
+two areas,power flow,angle,degrees,2e-05,0.000315168,52.4224
+two areas,power flow,voltage,per unit,1e-05,2.20569e-07,1
+two areas,power flow,angle,degrees,1e-05,6.43137e-05,52.4224
+two areas,power flow,voltage,per unit,5e-06,5.10941e-08,1
+two areas,power flow,angle,degrees,5e-06,9.78345e-06,52.4224
+IEEE 14-bus,power flow,voltage,per unit,5e-05,1.6384e-07,1
+IEEE 14-bus,power flow,angle,degrees,5e-05,0.000484245,16.3531
+IEEE 14-bus,power flow,voltage,per unit,2e-05,4.7097e-08,1
+IEEE 14-bus,power flow,angle,degrees,2e-05,7.9312e-05,16.3531
+IEEE 14-bus,power flow,voltage,per unit,1e-05,3.77234e-08,1
+IEEE 14-bus,power flow,angle,degrees,1e-05,2.14664e-05,16.3531
+IEEE 14-bus,power flow,voltage,per unit,5e-06,3.77234e-08,1
+IEEE 14-bus,power flow,angle,degrees,5e-06,7.16767e-06,16.3531
+IEEE 39-bus,power flow,voltage,per unit,5e-05,1.25919e-06,1
+IEEE 39-bus,power flow,angle,degrees,5e-05,0.000467279,19.989
+IEEE 39-bus,power flow,voltage,per unit,2e-05,1.84258e-07,1
+IEEE 39-bus,power flow,angle,degrees,2e-05,8.56883e-05,19.989
+IEEE 39-bus,power flow,voltage,per unit,1e-05,5.61504e-08,1
+IEEE 39-bus,power flow,angle,degrees,1e-05,3.11775e-05,19.989
+IEEE 39-bus,power flow,voltage,per unit,5e-06,5.61505e-08,1
+IEEE 39-bus,power flow,angle,degrees,5e-06,1.85548e-05,19.989
+IEEE 118-bus,power flow,voltage,per unit,5e-05,7.61068e-07,1
+IEEE 118-bus,power flow,angle,degrees,5e-05,0.000668426,32.6356
+IEEE 118-bus,power flow,voltage,per unit,2e-05,1.73312e-07,1
+IEEE 118-bus,power flow,angle,degrees,2e-05,0.000118211,32.6356
+IEEE 118-bus,power flow,voltage,per unit,1e-05,1.73312e-07,1
+IEEE 118-bus,power flow,angle,degrees,1e-05,4.1981e-05,32.6356
+IEEE 118-bus,power flow,voltage,per unit,5e-06,1.73312e-07,1
+IEEE 118-bus,power flow,angle,degrees,5e-06,2.5149e-05,32.6356
+synchronous generator,differential equations,phase current,A,5e-05,1.25595,41794.9
+synchronous generator,differential equations,voltage,V,5e-05,0.197671,19595.9
+synchronous generator,differential equations,torque,N m,5e-05,58.6197,2.15557e+06
+synchronous generator,differential equations,speed,rpm,5e-05,0.000276363,3610.55
+synchronous generator,differential equations,field voltage,per unit,5e-05,1.64013e-05,3.79337
+synchronous generator,differential equations,turbine power,W,5e-05,99.7334,4.45083e+08
+synchronous generator,differential equations,phase current,A,2e-05,0.201089,41794.9
+synchronous generator,differential equations,voltage,V,2e-05,0.0311495,19595.9
+synchronous generator,differential equations,torque,N m,2e-05,9.33104,2.15557e+06
+synchronous generator,differential equations,speed,rpm,2e-05,4.42696e-05,3610.55
+synchronous generator,differential equations,field voltage,per unit,2e-05,2.59421e-06,3.79337
+synchronous generator,differential equations,turbine power,W,2e-05,15.9634,4.45083e+08
+synchronous generator,differential equations,phase current,A,1e-05,0.0503979,41794.9
+synchronous generator,differential equations,voltage,V,1e-05,0.00736409,19595.9
+synchronous generator,differential equations,torque,N m,1e-05,2.29082,2.15557e+06
+synchronous generator,differential equations,speed,rpm,1e-05,1.11143e-05,3610.55
+synchronous generator,differential equations,field voltage,per unit,1e-05,6.2018e-07,3.79337
+synchronous generator,differential equations,turbine power,W,1e-05,3.9967,4.45083e+08
+synchronous generator,differential equations,phase current,A,5e-06,0.0127249,41794.9
+synchronous generator,differential equations,voltage,V,5e-06,0.00142109,19595.9
+synchronous generator,differential equations,torque,N m,5e-06,0.556783,2.15557e+06
+synchronous generator,differential equations,speed,rpm,5e-06,2.82563e-06,3610.55
+synchronous generator,differential equations,field voltage,per unit,5e-06,1.27311e-07,3.79337
+synchronous generator,differential equations,turbine power,W,5e-06,1.00511,4.45083e+08
+induction motor,differential equations,phase current,A,5e-05,0.0166376,249.192
+induction motor,differential equations,voltage,V,5e-05,0.0345796,3385.43
+induction motor,differential equations,torque,N m,5e-05,0.2318,3616.61
+induction motor,differential equations,speed,rpm,5e-05,0.0499141,1770.26
+induction motor,differential equations,phase current,A,2e-05,0.00266276,249.192
+induction motor,differential equations,voltage,V,2e-05,0.00563592,3385.43
+induction motor,differential equations,torque,N m,2e-05,0.0371754,3616.61
+induction motor,differential equations,speed,rpm,2e-05,0.00798584,1770.26
+induction motor,differential equations,phase current,A,1e-05,0.000666507,249.192
+induction motor,differential equations,voltage,V,1e-05,0.00151078,3385.43
+induction motor,differential equations,torque,N m,1e-05,0.00937945,3616.61
+induction motor,differential equations,speed,rpm,1e-05,0.00199619,1770.26
+induction motor,differential equations,phase current,A,5e-06,0.000167455,249.192
+induction motor,differential equations,voltage,V,5e-06,0.00048418,3385.43
+induction motor,differential equations,torque,N m,5e-06,0.00243124,3616.61
+induction motor,differential equations,speed,rpm,5e-06,0.000498774,1770.26
+grid-following inverter,differential equations,phase current,A,5e-05,2.17375,1980.65
+grid-following inverter,differential equations,voltage,V,5e-05,0.981575,467.655
+grid-following inverter,differential equations,frequency,Hz,5e-05,0.0325762,60.2389
+grid-following inverter,differential equations,bridge voltage,V,5e-05,1.01987,586.111
+grid-following inverter,differential equations,phase current,A,2e-05,0.34603,1980.65
+grid-following inverter,differential equations,voltage,V,2e-05,0.156154,467.655
+grid-following inverter,differential equations,frequency,Hz,2e-05,0.00517476,60.2389
+grid-following inverter,differential equations,bridge voltage,V,2e-05,0.162567,586.111
+grid-following inverter,differential equations,phase current,A,1e-05,0.0863801,1980.65
+grid-following inverter,differential equations,voltage,V,1e-05,0.038979,467.655
+grid-following inverter,differential equations,frequency,Hz,1e-05,0.00129163,60.2389
+grid-following inverter,differential equations,bridge voltage,V,1e-05,0.0405858,586.111
+grid-following inverter,differential equations,phase current,A,5e-06,0.0215801,1980.65
+grid-following inverter,differential equations,voltage,V,5e-06,0.0097381,467.655
+grid-following inverter,differential equations,frequency,Hz,5e-06,0.000322609,60.2389
+grid-following inverter,differential equations,bridge voltage,V,5e-06,0.0101393,586.111
+grid-forming inverter with a battery,differential equations,phase current,A,5e-05,1.32338,2087.92
+grid-forming inverter with a battery,differential equations,voltage,V,5e-05,0.598906,398.428
+grid-forming inverter with a battery,differential equations,frequency,Hz,5e-05,8.88507e-05,60.8589
+grid-forming inverter with a battery,differential equations,bridge voltage,V,5e-05,0.532209,516.888
+grid-forming inverter with a battery,differential equations,DC voltage,V,5e-05,0.14696,780.821
+grid-forming inverter with a battery,differential equations,battery current,A,5e-05,2.68841,1766
+grid-forming inverter with a battery,differential equations,phase current,A,2e-05,0.190419,2087.92
+grid-forming inverter with a battery,differential equations,voltage,V,2e-05,0.0879991,398.428
+grid-forming inverter with a battery,differential equations,frequency,Hz,2e-05,1.64019e-05,60.8589
+grid-forming inverter with a battery,differential equations,bridge voltage,V,2e-05,0.0771596,516.888
+grid-forming inverter with a battery,differential equations,DC voltage,V,2e-05,0.0233325,780.821
+grid-forming inverter with a battery,differential equations,battery current,A,2e-05,0.426499,1766
+grid-forming inverter with a battery,differential equations,phase current,A,1e-05,0.0483551,2087.92
+grid-forming inverter with a battery,differential equations,voltage,V,1e-05,0.0222806,398.428
+grid-forming inverter with a battery,differential equations,frequency,Hz,1e-05,4.02856e-06,60.8589
+grid-forming inverter with a battery,differential equations,bridge voltage,V,1e-05,0.0195896,516.888
+grid-forming inverter with a battery,differential equations,DC voltage,V,1e-05,0.00585292,780.821
+grid-forming inverter with a battery,differential equations,battery current,A,1e-05,0.107115,1766
+grid-forming inverter with a battery,differential equations,phase current,A,5e-06,0.0118296,2087.92
+grid-forming inverter with a battery,differential equations,voltage,V,5e-06,0.00547349,398.428
+grid-forming inverter with a battery,differential equations,frequency,Hz,5e-06,1.03533e-06,60.8589
+grid-forming inverter with a battery,differential equations,bridge voltage,V,5e-06,0.00479547,516.888
+grid-forming inverter with a battery,differential equations,DC voltage,V,5e-06,0.00145899,780.821
+grid-forming inverter with a battery,differential equations,battery current,A,5e-06,0.0267701,1766
+"synchronous generator, balanced",last cycle,phase current,A,4.16667e-05,9.88587e-08,1362.99
+"synchronous generator, unbalanced",last cycle,phase current,A,4.16667e-05,1.30571,1421.55
+"induction motor, balanced",last cycle,phase current,A,4.16667e-05,2.18859e-07,1769.72
+"induction motor, unbalanced",last cycle,phase current,A,4.16667e-05,0.0853871,1851.61
+"grid-following inverter, balanced",last cycle,phase current,A,4.16667e-05,1.03682e-10,1354.68
+"grid-following inverter, unbalanced",last cycle,phase current,A,4.16667e-05,1.84194,1359.47
+"grid-forming inverter, balanced",last cycle,phase current,A,4.16667e-05,9.95897e-11,1359.74
+"grid-forming inverter, unbalanced",last cycle,phase current,A,4.16667e-05,1.68859,1442.09
+"single-phase motors, load of 0.4",last cycle,phase current,A,4.16667e-05,2.16767,457.883
+"single-phase motors, load of 0.8",last cycle,phase current,A,4.16667e-05,1.79829,869.317

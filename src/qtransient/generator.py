@@ -17,6 +17,7 @@ import cmath
 import math
 from dataclasses import dataclass, fields
 
+from ._operating import SHARE, Device
 from .models import Model, Placed, Running
 from .sources import as_waveform, constant
 
@@ -180,8 +181,11 @@ class Generator(Model):
     terminals = "a", "b", "c"
 
     def __init__(self, *, rated_va, rated_v, frequency_hz, poles, ra, xl, d_axis, q_axis, inertia_s, damping_pu, x0,
-                 exciter, governor, p_w, v_pu, angle_deg, hold_s):
-        """``d_axis``, ``q_axis``: synchronous, transient and subtransient reactance, then two open-circuit times."""
+                 exciter, governor, p_w, v_pu, angle_deg, hold_s, loose):
+        """``d_axis``, ``q_axis``: synchronous, transient and subtransient reactance, then two open-circuit times.
+
+        ``loose`` tells that nobody gave the power.
+        """
         w0 = self._w0 = 2 * math.pi * frequency_hz
         self._va, self._line_v = rated_va, rated_v
         self._volts, self._amps = math.sqrt(2 / 3) * rated_v, math.sqrt(2 / 3) * rated_va / rated_v  # peak values
@@ -203,7 +207,7 @@ class Generator(Model):
         self._exciter, self._governor, self._field_stop, self._valve_stop = exciter, governor, 0, 0
         self.p_w, self.v_pu, self.efd_pu = p_w, v_pu, None  # set-points as functions of time
         self._more_v = self._more_p = 0.0  # what the controls need above their set-points in steady state
-        self._held, self._until = hold_s > 0, hold_s
+        self._held, self._until, self._loose = hold_s > 0, hold_s, loose
         self._source_x = (self._xd2 + self._xq2) / 2
         # The source changes its frequency with its power like the governor, as far as its reactance allows
         self._droop = min(governor.r_pu if governor else math.inf, SWING * self._source_x / w0)
@@ -341,13 +345,16 @@ class Generator(Model):
         """Torque with which the machine delivers the current i at the voltage u."""
         return ((u * i.conjugate()).real + self._ra * abs(i) ** 2) / speed
 
-    def excited(self, u, i, speed):
-        """Angle from the voltage u to the q axis, field voltage, and the current in the frame of the rotor."""
-        behind = u + complex(self._ra, speed * self._xq) * i
+    def excited(self, u, i, speed, extra=0.0):
+        """Angle from the voltage u to the q axis, field voltage, and the current in the frame of the rotor.
+
+        ``extra`` is what the trapezoidal rule adds to the speed at the subtransient reactances.
+        """
+        behind = u + complex(self._ra, speed * self._xq + extra * self._xd2) * i
         angle = cmath.phase(behind) if behind else 0.0
         back = cmath.exp(-1j * angle)
         u, i = u * back, i * back
-        return angle, (u.real + self._ra * i.real) / speed - self._xd * i.imag, i
+        return angle, (u.real + self._ra * i.real - extra * self._xq2 * i.imag) / speed - self._xd * i.imag, i
 
     def take_over(self, t, x, u, i, speed, torque):
         """Become the machine that is in steady state with these mean values. Return its states and its excitation.
@@ -362,6 +369,23 @@ class Generator(Model):
         states = [*values[:2], gap_d + self._xfd / self._xad * efd, gap_d, gap_q, gap_q, speed, values[7] + angle,
                   *values[self._zero:self._exc.start]]
         return states + self.controls_at_rest(t, abs(u), efd, power, speed), efd, power
+
+    def settle(self, u, i, second, zero, speed, extra):
+        """Be the machine that delivers the current i at the voltage u in steady state. Return its states.
+
+        All are space vectors at t = 0. ``second`` and ``zero`` are currents of the other sequences.
+        """
+        angle, efd, own = self.excited(u, i, speed, extra)
+        i_d, i_q = -own.imag, own.real
+        gap_d, gap_q = efd - self._xad * i_d, -self._xaq * i_q
+        torque = efd * i_q + (self._xq - self._xd) * i_d * i_q
+        power = speed * (torque + self._damping * (speed - 1))
+        if self._loose:
+            self.p_w = constant((u * i.conjugate()).real * self._va)
+        self._held, self._seen, i = False, None, i + second
+        states = [i.real, i.imag, gap_d + self._xfd / self._xad * efd, gap_d, gap_q, gap_q, speed, angle + math.pi / 2]
+        return states + [zero] * (self._x0 is not None) + self.controls_at_rest(0.0, abs(u), efd, power, speed), (
+            efd, power)
 
     # ------------------------------------------------------------------- results
     def outputs(self, t, v, x):
@@ -391,8 +415,40 @@ class PlacedGenerator(Placed):
         return RunningGenerator(self, stepper.coupling, steps)
 
 
+class GeneratorAtWork(Device):
+    """A generator in steady state. It holds its power and its voltage."""
+
+    forms = True
+
+    def __init__(self, running):
+        model = self.model = running.model
+        super().__init__(running, running.data.nodes, running.data.back, model._volts, model._amps, model._w0)
+        self.power = None if model._loose else model.p_w(0.0) / model._va
+        self.droop = model._governor.r_pu if model._governor else None
+        self.level, self.angle = model.v_pu(0.0), model.states["_delta"] - math.pi / 2
+
+    def others(self, field):
+        model, rate = self.model, 1j * field.rate / self.w0
+        return (1 / (model._ra + rate * (model._xd2 + model._xq2) / 2),
+                0j if model._x0 is None else 1 / (model._ra + rate * model._x0))
+
+    def misses(self, v, i, u, field, more):
+        power = v * i.conjugate()
+        return complex(self.wanted(field, more) - power.real, self.level - SHARE * power.imag - abs(v)), 0.0
+
+    def begin(self, v, i, u, field, zero):
+        second, single = self.others(field)
+        states, needs = self.model.settle(v, i, -(second * self.second).conjugate(), -(single * zero).real,
+                                          field.w / self.w0, (field.rate - field.w) / self.w0)
+        self.running.within_limits(*needs, "in steady state")
+        return states
+
+
 class RunningGenerator(Running):
     """A generator during a run."""
+
+    def at_work(self):
+        return GeneratorAtWork(self)
 
     def __init__(self, data, coupling, steps):
         super().__init__(data, coupling, steps)
@@ -431,12 +487,17 @@ class RunningGenerator(Running):
         if t < model._until - 1e-6 * now.dt:
             return
         states, efd, power = model.take_over(t, x, *self.means(t - cycle))
+        self.within_limits(efd, power, f"at t = {t:g} s")
+        self.coupling.jump(self.place.start, states)
+
+    def within_limits(self, efd, power, when):
+        """Raise an error if the exciter or the governor cannot give this."""
+        model = self.model
         for control, value, what in ((model._exciter, efd, "field voltage"), (model._governor, power, "turbine power")):
             if control and control._clip(value) != value:
                 low, high = control._limits
-                raise ValueError(f"{self.data.name}: at t = {t:g} s the load needs a {what} of {value:.3g} per unit, "
+                raise ValueError(f"{self.data.name}: {when} the load needs a {what} of {value:.3g} per unit, "
                                  f"but {type(control).__name__} gives {low:g} to {high:g}")
-        self.coupling.jump(self.place.start, states)
 
     def means(self, begin):
         """Mean values from ``begin`` to the last sample, by the trapezoidal rule."""
@@ -496,7 +557,7 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, poles, xd_pu, 
         if control is not None and not isinstance(control, kind):
             raise TypeError(f"{name}: {label} must be a qtransient.{kind.__name__} or None")
 
-    p_w, angle_deg = None if p_w is None else as_waveform(p_w), float(angle_deg)
+    loose, p_w, angle_deg = p_w is None, None if p_w is None else as_waveform(p_w), float(angle_deg)
     if hold_s is None:
         hold_s = HOLD if p_w is not None and p_w(0.0) else 0.0
     hold_s, shortest = number("hold_s", hold_s, zero=True), FEWEST / base["frequency_hz"]
@@ -518,7 +579,7 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, poles, xd_pu, 
     machine = Generator(
         **base, poles=int(poles), ra=number("ra_pu", ra_pu, zero=True), xl=data["xl_pu"], d_axis=d_axis, q_axis=q_axis,
         inertia_s=data["inertia_s"], damping_pu=number("damping_pu", damping_pu, zero=True), x0=x0_pu, exciter=exciter,
-        governor=governor, p_w=p_w, v_pu=as_waveform(v_pu), angle_deg=angle_deg, hold_s=hold_s)
+        governor=governor, p_w=p_w, v_pu=as_waveform(v_pu), angle_deg=angle_deg, hold_s=hold_s, loose=loose)
 
     labels = tuple(f"{name}:{phase}" for phase in machine.terminals)  # currents into the machine
     ends = [*zip(machine.terminals, nodes), *([("neutral", neutral)] if neutral else [])]

@@ -13,6 +13,7 @@ import math
 
 import numpy as np
 
+from ._operating import Device
 from .models import Model, Placed, Running
 
 #: Below about this speed, in per unit, a constant load torque fades. So it can hold the shaft but never turn it.
@@ -24,26 +25,45 @@ SETTLE = 10e-3
 ROOT = math.sqrt(3)
 
 
-def speed_under_load(name, torque, load):
-    """Speed at which the steady torque of a motor equals that of its load, both given as functions of the speed."""
+class Overloaded(ValueError):
+    """The load of a motor is larger than its largest torque ``most``, which it has at the speed ``at``."""
+
+    def __init__(self, most, at):
+        super().__init__(f"the largest torque is {most:.3g} per unit")
+        self.most, self.at = most, at
+
+
+def balance(torque, load, field=1.0):
+    """Speed at which the steady torque of a motor equals that of its load, both given as functions of the speed.
+
+    ``field`` is the speed of the field. The search begins there, where a motor works.
+    """
     def surplus(speed):
         return torque(speed) - load(speed)
 
-    side = -1 if surplus(1.0) < 0 else 1  # a motor turns below the synchronous speed, a generator above it
-    slips = np.geomspace(1e-6, 1.0, 400)
-    near = 1.0
-    for far in 1 + side * slips:
+    side = -1 if surplus(field) < 0 else 1  # a motor turns slower than the field, a generator faster
+    speeds = field * (1 + side * np.geomspace(1e-6, 1.0, 400))
+    near = field
+    for far in speeds:
         if side * surplus(far) <= 0:
             break
         near = far
     else:
-        most = max(abs(torque(speed)) for speed in 1 + side * slips)
-        raise ValueError(f"{name}: at rated voltage the motor cannot carry this load. Its largest torque is "
-                         f"{most:.3g} per unit")
+        most, at = max((abs(torque(speed)), speed) for speed in speeds)
+        raise Overloaded(most, float(at))
     for _ in range(80):
         middle = (near + far) / 2
         near, far = (middle, far) if side * surplus(middle) > 0 else (near, middle)
     return float(far)
+
+
+def speed_under_load(name, torque, load):
+    """The same at rated voltage and frequency."""
+    try:
+        return balance(torque, load)
+    except Overloaded as error:
+        raise ValueError(f"{name}: at rated voltage the motor cannot carry this load. Its largest torque is "
+                         f"{error.most:.3g} per unit") from None
 
 
 class Motor(Model):
@@ -71,6 +91,7 @@ class Motor(Model):
         self._ohms, self._x = list(ohms), np.array(reactances)
         self._twice_h = 2 * inertia_s
         self._held, self._until = False, 0.0  # whether the speed stays constant, and until when
+        self._loaded = False  # whether the speed at the start follows from the load
         self._hurry = 1.0  # how many times faster than in reality the flux of the cages settles until then
         self.load_pu = load_pu
         # Currents from flux linkages. The second cage of a motor with one cage carries no current.
@@ -134,7 +155,7 @@ class Motor(Model):
     def turn_from_the_start(self, speed, hold_s, hurry):
         """Start with this speed and keep it for ``hold_s`` seconds. With ``hurry`` the flux settles faster."""
         self.states = {**self.states, "_speed": speed}
-        self._held, self._until = hold_s > 0, hold_s
+        self._held, self._until, self._loaded = hold_s > 0, hold_s, hurry
         if hurry:
             ohms, per_x = np.array(self._ohms[1:]), np.linalg.inv(self._x)[1:, 1:]
             slowest = min(np.linalg.eigvals(self._w0 * ohms[:, None] * per_x).real)  # 1/s, at a stiff voltage
@@ -146,6 +167,108 @@ class Motor(Model):
         return speed_under_load(name, self.steady_torque, lambda speed: load(t, speed) if callable(load) else load)
 
 
+class RotatingLoad(Device):
+    """A motor in steady state. Its speed follows from the voltage and its load, unless somebody gave it."""
+
+    def __init__(self, running, amps):
+        model, data = self.model, _ = running.model, running.data
+        super().__init__(running, data.nodes, data.back, model._volts, amps, model._w0)
+        self.speed, self.seen, self.takes = model.states["_speed"], None, 0j
+        self.held = model._held and not model._loaded  # whether the speed stays constant
+
+    def torque(self, v, speed, field):
+        """Mean torque at a constant speed."""
+        raise NotImplementedError
+
+    def load(self, speed):
+        raise NotImplementedError
+
+    def turn(self, v, field):
+        """Find the speed at which the motor carries its load at this voltage."""
+        self.trouble = None
+        if not self.model._loaded:
+            return
+        torque, load = lambda speed: self.torque(v, speed, field), lambda speed: self.part * self.load(speed)
+        speed, step = self.speed, math.inf
+        for _ in range(12):  # the last speed is mostly close
+            left = torque(speed) - load(speed)
+            slope = (torque(speed + 1e-6) - load(speed + 1e-6) - left) / 1e-6
+            if not slope < 0:
+                break  # beyond the largest torque
+            before, step = abs(step), left / slope
+            speed -= step
+            if abs(step) < 1e-15 or before <= abs(step) < 1e-12:
+                self.speed = speed
+                return
+        try:
+            self.speed = balance(torque, load, field.rate / self.w0)
+        except Overloaded as error:
+            self.speed = error.at
+            self.trouble = (f"there is no steady state: at {abs(v):.3g} times its rated voltage the motor "
+                            f"{self.name!r} cannot carry its load. Its largest torque is {error.most:.3g} per unit")
+
+    def drawn(self, v, field):
+        """Current that the motor draws at the present speed."""
+        raise NotImplementedError
+
+    def misses(self, v, i, u, field, more):
+        seen = v, field.w, self.part, self.second
+        if seen != self.seen:  # its current depends on nothing else
+            self.turn(v, field)
+            self.seen, self.takes = seen, self.drawn(v, field)
+        return i + self.takes, 0.0
+
+    def guess(self, v):
+        return -0.5 * v
+
+    def begin(self, v, i, u, field, zero):
+        self.turn(v, field)
+        if self.trouble:
+            raise ValueError(self.trouble)
+        self.model._held = self.held
+        return self.settled(v, field)
+
+
+class MotorAtWork(RotatingLoad):
+    """A three-phase motor in steady state."""
+
+    def __init__(self, running):
+        super().__init__(running, running.model._amps)
+        self.ohms, self.per_x = np.array(self.model._ohms), np.linalg.inv(self.model._x)
+
+    def windings(self, v, speed, spin):
+        """Flux linkages and currents of the windings in a field that turns with ``spin``, all in per unit."""
+        rotor = np.r_[0.0, np.ones(len(self.ohms) - 1)]
+        matrix = self.ohms[:, None] * self.per_x + np.diag(1j * (spin - speed * rotor))
+        flux = np.linalg.solve(matrix, np.r_[v, 0 * rotor[1:]])
+        return flux, self.per_x @ flux
+
+    def both(self, v, speed, field):
+        """The same for the positive and the negative sequence."""
+        spin = field.rate / self.w0
+        return self.windings(v, speed, spin), self.windings(self.second.conjugate(), speed, -spin)
+
+    def torque(self, v, speed, field):
+        return sum((flux[0].conjugate() * amps[0]).imag for flux, amps in self.both(v, speed, field))
+
+    def load(self, speed):
+        return self.model.load(0.0, speed)
+
+    def others(self, field):
+        return self.windings(1.0, self.speed, -field.rate / self.w0)[1][0].conjugate(), 0j
+
+    def drawn(self, v, field):
+        return complex(self.windings(v, self.speed, field.rate / self.w0)[1][0])
+
+    def settled(self, v, field):
+        (flux, amps), (other, more) = self.both(v, self.speed, field)
+        # The two sequences together make the torque pulsate, and with it the speed
+        swing = (other[0].conjugate() * amps[0] - flux[0] * more[0].conjugate()).real
+        speed = self.speed - (0.0 if self.held else swing / (self.model._twice_h * field.twice))
+        total = np.r_[flux + other, 0j][:3]
+        return [*np.column_stack((total.real, total.imag)).ravel().tolist(), speed]
+
+
 class PlacedMotor(Placed):
     """A motor and its place in a circuit."""
 
@@ -155,6 +278,9 @@ class PlacedMotor(Placed):
 
 class RunningMotor(Running):
     """A motor during a run."""
+
+    def at_work(self):
+        return MotorAtWork(self) if self.model.states["_speed"] else None  # a motor that stands still starts
 
     def measure(self, now):
         super().measure(now)

@@ -85,7 +85,7 @@ Per-unit values refer to `rated_va` and `rated_v`.
 | `voltage_loop_s` | Time constant with which the control corrects the voltage at the terminals. Default 0.17 s |
 | `current_limit_pu` | Largest current of the bridge. Default 1.2 |
 | `current_loop_s` | Time constant with which the current follows its reference at the limit. Default 1 ms |
-| `start_s` | Time at which the bridge starts. Default 50 ms |
+| `start_s` | Time at which the bridge starts. Default 50 ms. In a run that [starts in steady state](steady_start.md) it works from the beginning, unless you give a time |
 | `rise_s`, `angle_deg` | Time in which it builds up a voltage and the angle of phase a, as for `qt.sine`, if it finds no voltage. Default 0.1 s and 0° |
 
 Replace the default values by data of your inverter. Many of them are the example values of [REGFM_A1](https://www.pnnl.gov/main/publications/external/technical_reports/PNNL-35110.pdf), a model for studies of large grids that the [Western Electricity Coordinating Council has approved](https://www.pnnl.gov/publications/new-grid-forming-inverter-models-help-utilities-plan-renewable-future). Its description also gives usual ranges:
@@ -281,7 +281,7 @@ So the current stays below its limit at every instant. If the fault lasts, it ta
 
 **DC side.** With `dc` the peak value of a phase is at most $v_{dc}/\sqrt 3$. If $e$ is larger, the bridge gives this voltage in the same direction. The DC side gives the power of the bridge, $v_{dc} i_{dc} = \tfrac{3}{2} \mathrm{Re}(e i^\ast)$ with the complex conjugate of the current.
 
-**Start.** Until `start_s` only the capacitors are connected. If the terminals then have at least 10 % of the rated voltage, the source takes over the magnitude, the angle and the frequency of the last cycle, and no current flows at first. Otherwise its voltage rises to $V_0$ within `rise_s`. With `start_s=0` it always does this in a run from rest. If the run [starts in steady state](steady_start.md), it takes over the voltage at once. With `dc` the bridge also waits until the DC voltage reaches the peak of the voltage between two phases.
+**Start.** In a run from rest only the capacitors are connected until `start_s`. If the terminals then have at least 10 % of the rated voltage, the source takes over the magnitude, the angle and the frequency of the last cycle, and no current flows at first. Otherwise its voltage rises to $V_0$ within `rise_s`. With `start_s=0` it always does this. With `dc` the bridge also waits until the DC voltage reaches the peak of the voltage between two phases. If the run [starts in steady state](steady_start.md), it begins at the point where its droops fit the network.
 
 **Together with the network.** The simulation solves these equations and those of the network at once in every step, like the equations of a [user-defined model](models.md#how-the-equations-are-solved). So no control acts late. The inverter does not enter the nodal matrix, and circuits with it run with every linear solver, also with a simulated [quantum solver](quantum_solvers.md).
 

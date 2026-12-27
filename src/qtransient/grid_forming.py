@@ -20,11 +20,14 @@ from __future__ import annotations
 import cmath
 import math
 
+from ._operating import Device
 from .models import Model, Placed, Running
 from .sources import as_waveform, constant
 
 #: Share of the rated voltage from which the terminals count as live.
 LIVE = 0.1
+#: Time (s) at which the bridge starts in a run from rest.
+START = 0.05
 #: Time constant (s) with which the reactance grows until the current keeps its limit.
 GROW = 5e-3
 #: Resistance from the star point of the capacitors to ground, in per unit. It is the path to ground of an island
@@ -51,7 +54,10 @@ class GridForming(Model):
         self._p_droop, self._q_droop = p_droop, q_droop
         self._p_filter, self._q_filter, self._v_filter = p_filter_s, q_filter_s, voltage_filter_s
         self._v_loop, self._limit, self._quick = voltage_loop_s, limit, current_loop_s * self._w0 / x
-        self._start, self._rise_s, self._angle, self._dc = start_s, rise_s, math.radians(angle_deg), dc
+        self._start, self._rise_s, self._angle, self._dc = start_s or 0.0, rise_s, math.radians(angle_deg), dc
+        self._waits = bool(start_s)  # also in a run that begins in steady state
+        if start_s is None:
+            self._start = START
         self.terminals = ("a", "b", "c", "dc") if dc else ("a", "b", "c")
         self.states = dict.fromkeys(("_alpha", "_beta", "_delta", "_p", "_q", "_v", "_e", "_more"), 0.0)
         self._on, self._rising = False, 0.0  # whether the bridge works, and the slope of its voltage at the start
@@ -137,6 +143,16 @@ class GridForming(Model):
         return [0.0, 0.0, angle, power.real, power.imag, size or e, e, 0.0], until
 
 
+    def settle(self, u, i, second, e):
+        """Be in steady state with the voltage e of the bridge, the voltage u and the current i. Return the states.
+
+        All are space vectors at t = 0. ``second`` is a current of the negative sequence.
+        """
+        self._on, self._seen = True, None
+        power, i = u * (i - self._shunt * u).conjugate(), i + second
+        return [i.real, i.imag, cmath.phase(e) + math.pi / 2, power.real, power.imag, abs(u), abs(e), 0.0]
+
+
 class PlacedGridForming(Placed):
     """A grid-forming inverter and its place in a circuit."""
 
@@ -144,8 +160,51 @@ class PlacedGridForming(Placed):
         return RunningGridForming(self, stepper.coupling, steps)
 
 
+class GridFormingAtWork(Device):
+    """A grid-forming inverter in steady state. Its droops tie its power and its voltage."""
+
+    forms = True
+
+    def __init__(self, running):
+        data, model = running.data, running.model
+        super().__init__(running, data.nodes[:3], data.back[:3], model._volts, model._amps, model._w0)
+        self.model = model
+        self.power, self.droop = model.p_w(0.0) / model._va, model._p_droop
+        self.reactive, self.level = model.q_var(0.0) / model._va, model.v_pu(0.0)
+        self.angle = model._angle - math.pi / 2
+        if model._dc:
+            self.dc = data.nodes[3], data.back[3]
+
+    def others(self, field):
+        return 1 / complex(self.model._r, field.rate / self.w0 * self.model._x), 0j
+
+    def mark(self, v, i, field):
+        """The voltage of the bridge."""
+        return v + complex(self.model._r, field.rate / self.w0 * self.model._x) * i
+
+    def misses(self, v, i, u, field, more):
+        power = v * (i - self.model._shunt * v).conjugate()
+        droops = self.level - self.model._q_droop * (power.imag - self.part * self.reactive)
+        e = self.mark(v, i, field)
+        return (complex(self.wanted(field, more) - power.real, droops - abs(v)),
+                (e * i.conjugate()).real / max(abs(e), u) if self.dc else 0.0)
+
+    def begin(self, v, i, u, field, zero):
+        model, e, line_v = self.model, self.mark(v, i, field), ROOT * self.volts
+        if abs(i) > model._limit:
+            raise ValueError(f"there is no steady state: {self.name!r} would need {abs(i):.3g} times its rated "
+                             f"current, but it can give {model._limit:g} times")
+        if self.dc and abs(e) > u:
+            raise ValueError(f"there is no steady state: {self.name!r} needs a DC voltage of {line_v * abs(e):.4g} V, "
+                             f"but it has {line_v * u:.4g} V")
+        return model.settle(v, i, -(self.others(field)[0] * self.second).conjugate(), e)
+
+
 class RunningGridForming(Running):
     """A grid-forming inverter during a run."""
+
+    def at_work(self):
+        return None if self.model._waits else GridFormingAtWork(self)
 
     def __init__(self, data, coupling, steps):
         super().__init__(data, coupling, steps)
@@ -239,7 +298,8 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, p_w, q_var, v_
         q_droop=number("q_droop_pu", q_droop_pu, zero=True), p_filter_s=number("p_filter_s", p_filter_s),
         q_filter_s=number("q_filter_s", q_filter_s), voltage_filter_s=number("voltage_filter_s", voltage_filter_s),
         voltage_loop_s=number("voltage_loop_s", voltage_loop_s), limit=number("current_limit_pu", current_limit_pu),
-        current_loop_s=number("current_loop_s", current_loop_s), start_s=number("start_s", start_s, zero=True),
+        current_loop_s=number("current_loop_s", current_loop_s),
+        start_s=None if start_s is None else number("start_s", start_s, zero=True),
         rise_s=number("rise_s", rise_s, zero=True), angle_deg=angle, dc=dc is not None)
 
     ohm = line_v ** 2 / power

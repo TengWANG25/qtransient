@@ -88,7 +88,10 @@ class Case:
             p_w=lambda t: self.va * self.p(t), q_var=lambda t: self.va * self.q(t), **self.options)
 
     def grid_voltage(self, size, shift):
-        return lambda t: self.volts * size(t) * cos(W * t + radians(shift + self.angle(t)))
+        def wave(t):
+            return self.volts * size(t) * cos(W * t + radians(shift + self.angle(t)))
+        wave.before_start = qt.sine(self.volts * size(0.0), 60, 90 + shift + self.angle(0.0))
+        return wave
 
     # ------------------------------------------------------------- the differential equations
     def reference(self, p, q, level):
@@ -136,12 +139,12 @@ class Case:
         a, b, c = (self.grid_voltage(size, shift)(t) for size, shift in zip(self.size, ANGLES))
         return 2 / 3 * (a + b * TURN + c / TURN), self.p(t), self.q(t)
 
-    def solve(self, times, tolerance=1e-11, waits=True):
+    def solve(self, times, tolerance=1e-11, waits=True, first=None):
         """What the package reports, at these times: currents and voltages in A and V, the loop in Hz.
 
         With ``waits`` the inverter starts like that of the package, when the voltage
-        reaches 1 % of the rated one. Otherwise its controls run from t = 0, with all
-        their states at zero.
+        reaches 1 % of the rated one. Otherwise its controls run from t = 0, with the
+        states ``first`` or with zero for all of them.
         """
         scale, out = self.scale, np.zeros((len(times), len(self.scale)))
         kinks = {0.0, *times[-1:], *(t for f in self.shapes for t in f.times)}
@@ -167,7 +170,7 @@ class Case:
             return abs(complex(y[4], y[5]) + self.damping / (self.volts / self.amps) * complex(y[0], y[1])) - AWAKE
 
         awake.terminal, awake.direction = True, 1
-        y, started = np.zeros(len(scale)), None if waits else 0.0
+        y, started = np.zeros(len(scale)) if first is None else first, None if waits else 0.0
         for start, end in zip(ends, ends[1:]):
             if started is None:
                 t, y = advance(start, end, y, False, awake)

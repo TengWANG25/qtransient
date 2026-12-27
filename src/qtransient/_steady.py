@@ -16,6 +16,9 @@ and a run from rest approaches the same samples.
 For constant sources inductors are short circuits and capacitors open ones. Their currents
 and voltages then follow from charge and energy, see :func:`_constant`.
 
+Motors, generators and inverters are not linear. :mod:`qtransient._operating` finds the
+point at which they work.
+
 docs/steady_start.md has the use, the checks and the limits.
 """
 
@@ -57,50 +60,87 @@ def _before(name, waveform) -> dict:
     return phasors
 
 
-def steady_sample(net, dt, y_r, waves, ideal, series, currents):
+class Sources:
+    """All sources as they were before t = 0.
+
+    ``ideal``, ``series`` and ``currents`` are the waveforms of the ideal voltage sources, of
+    those with a series resistance and of the current sources, in the order of ``net``.
+    """
+
+    def __init__(self, net, ideal, series, currents):
+        self.net = net
+        self.kinds = [[_before(name, wf) for (name, *_), wf in zip(rows, waveforms)]
+                      for rows, waveforms in ((net.ideal_v, ideal), (net.norton, series), (net.isrc, currents))]
+        self.hertz = sorted({hertz for kind in self.kinds for source in kind
+                             for hertz, phasor in source.items() if phasor})
+
+    def at(self, hertz):
+        """Values of the three kinds at one frequency: complex phasors, or real numbers at zero."""
+        return [np.array([source.get(hertz, 0) for source in kind], dtype=complex if hertz else float)
+                for kind in self.kinds]
+
+    def into_nodes(self, given):
+        """Currents of these sources into every node, ground last."""
+        _, emf, amps = given
+        drive = np.zeros(len(self.net.nodes) + 1, dtype=emf.dtype)
+        for (_, plus, minus, _, ohm, _), value in zip(self.net.norton, emf):
+            drive[plus] += value / ohm
+            drive[minus] -= value / ohm
+        for (_, plus, minus, _), value in zip(self.net.isrc, amps):
+            drive[minus] += value
+            drive[plus] -= value
+        return drive
+
+
+def steady_sample(net, dt, y_r, waves, sources, devices=()):
     """Voltages and currents at t = 0 in steady state.
 
     ``y_r`` has the conductances of resistors, switches and diodes and is zero for all other
-    branches. ``ideal``, ``series`` and ``currents`` are the waveforms of the ideal voltage
-    sources, of those with a series resistance and of the current sources, in the order of ``net``.
-    ``waves`` gets the waves that travel on the lines at t = 0, if there are lines.
+    branches. ``waves`` gets the waves that travel on the lines at t = 0, if there are lines.
+    ``devices`` are the motors, generators and inverters at work, see :mod:`qtransient._operating`.
 
     Return the node voltages with ground last, the branch currents without what sources in the
     branches add, the values of the three kinds of sources and the currents into the lines.
     """
-    kinds = [[_before(name, wf) for (name, *_), wf in zip(rows, waveforms)]
-             for rows, waveforms in ((net.ideal_v, ideal), (net.norton, series), (net.isrc, currents))]
     n = len(net.nodes)
-    v, ib = np.zeros(n + 1), np.zeros(len(net.br_names))
-    values = [np.zeros(len(kind)) for kind in kinds]
-    iw = np.zeros(0 if waves is None else len(net.lines.nodes))
-    for hertz in sorted({hertz for kind in kinds for source in kind for hertz, phasor in source.items() if phasor}):
-        turn = 2 * math.pi * hertz * dt
-        if turn >= math.pi:
+    v, ib, iw = np.zeros(n + 1), np.zeros(len(net.br_names)), np.zeros(0 if waves is None else len(net.lines.nodes))
+    for hertz in sources.hertz:
+        if 2 * math.pi * hertz * dt >= math.pi:
             raise ValueError(f"the time step of {dt:.4g} s is too long for a source of {hertz:g} Hz")
-        given = [np.array([source.get(hertz, 0) for source in kind], dtype=complex if hertz else float)
-                 for kind in kinds]
-        volts, emf, amps = given
-        drive = np.zeros(n + 1, dtype=complex if hertz else float)  # into every node, from the sources
-        for (_, plus, minus, _, ohm, _), value in zip(net.norton, emf):
-            drive[plus] += value / ohm
-            drive[minus] -= value / ohm
-        for (_, plus, minus, _), value in zip(net.isrc, amps):
-            drive[minus] += value
-            drive[plus] -= value
-        if hertz:
-            try:
-                found = _alternating(net, turn, y_r, waves, volts, drive)
-            except (RuntimeError, ArithmeticError):  # the matrix is singular, or the solution is not finite
-                raise ValueError(f"there is no steady state: inductors and capacitors without losses resonate at the "
-                                 f"{hertz:g} Hz of a source") from None
-        else:
-            found = _constant(net, dt, y_r, waves, volts, drive)
-        v, ib, iw = (total + part.real for total, part in zip((v, ib, iw), found))
+    parts, drained = [], np.zeros(n + 1)  # voltages that turn alike, and constant currents that devices take
+    if devices:
+        from ._operating import find
+
+        try:
+            parts, drained = find(net, dt, y_r, waves, sources, devices)
+        except (RuntimeError, ArithmeticError):
+            raise _resonance("the frequency of the machines and inverters") from None
+    done = {hertz for hertz, *_ in parts}
+    values = [np.zeros(len(kind)) for kind in sources.kinds]
+    for hertz in sources.hertz:
+        given = sources.at(hertz)
         values = [total + part.real for total, part in zip(values, given)]
+        if hertz and hertz not in done:
+            try:
+                network = Phasors(net, 2 * math.pi * hertz * dt, y_r, waves)
+                parts.append((hertz, network, network.volts(given[0], sources.into_nodes(given))))
+            except (RuntimeError, ArithmeticError):
+                raise _resonance(f"the {hertz:g} Hz of a source") from None
+    found = [(network.turn, volts, *network.currents(volts)) for _, network, volts in parts]
+    given = sources.at(0.0)
+    drive = sources.into_nodes(given) - drained
+    if given[0].any() or drive.any():
+        found.append((0.0, *_constant(net, dt, y_r, waves, given[0], drive)))
+    for turn, *part in found:
+        v, ib, iw = (total + new.real for total, new in zip((v, ib, iw), part))
         if waves is not None:
-            waves.precede(turn, found[0], found[2])
+            waves.precede(turn, part[0], part[2])
     return v, ib, values, iw
+
+
+def _resonance(where):
+    """The error for a singular matrix, or for a solution that is not finite."""
+    return ValueError(f"there is no steady state: inductors and capacitors without losses resonate at {where}")
 
 
 def _incidence(net):
@@ -110,11 +150,11 @@ def _incidence(net):
     return csr(np.r_[ones, -ones], np.r_[order, order], np.r_[net.br_a, net.br_c], (count, len(net.nodes) + 1))
 
 
-def _solve(matrix, rhs):
+def _solve(matrix, rhs, factors=None):
     """Solution of a sparse system, corrected once."""
     if not rhs.size:
         return rhs
-    factors = splu(matrix.tocsc())
+    factors = splu(matrix.tocsc()) if factors is None else factors
     x = factors.solve(rhs)
     x = x + factors.solve(rhs - matrix @ x)
     if not np.isfinite(x).all():
@@ -122,27 +162,43 @@ def _solve(matrix, rhs):
     return x
 
 
-def _alternating(net, turn, y_r, waves, volts, drive):
-    """Node voltages, branch currents and currents into the lines, if all sources turn by this angle per step."""
-    rate = 1j * math.tan(turn / 2)
-    y = y_r + rate * np.where(net.is_c, net.br_g, 0.0)
-    if net.br_matrix is None:
-        branches = on_diagonal(y + np.where(net.is_l, net.br_g, 0.0) / rate)
-    else:
-        coils = on_diagonal(net.is_l.astype(float))
-        branches = on_diagonal(y) + coils @ net.br_matrix @ coils / rate
-    inc = _incidence(net)
-    matrix, iw = inc.T @ branches @ inc, np.zeros(0)
-    if waves is not None:
-        ends = waves.steady(turn)
-        matrix = matrix + net.lines.at.T @ ends @ net.lines.at
-    v = np.zeros(len(drive), dtype=complex)
-    v[net.known] = volts
-    rows = matrix.tocsr()[net.unknown]
-    v[net.unknown] = _solve(rows[:, net.unknown], drive[net.unknown] - rows[:, net.known] @ volts)
-    if waves is not None:
-        iw = ends @ (net.lines.at @ v)
-    return v, branches @ (inc @ v), iw
+class Phasors:
+    """The network for voltages and currents that turn by the same angle in every step.
+
+    ``shunt`` is a matrix from the node voltages to further currents out of the nodes, ground last.
+    """
+
+    def __init__(self, net, turn, y_r, waves, shunt=None):
+        self.net, self.turn = net, turn
+        rate = 1j * math.tan(turn / 2)
+        y = y_r + rate * np.where(net.is_c, net.br_g, 0.0)
+        if net.br_matrix is None:
+            self.branches = on_diagonal(y + np.where(net.is_l, net.br_g, 0.0) / rate)
+        else:
+            coils = on_diagonal(net.is_l.astype(float))
+            self.branches = on_diagonal(y) + coils @ net.br_matrix @ coils / rate
+        self.inc, self.ends = _incidence(net), None
+        matrix = self.inc.T @ self.branches @ self.inc
+        if waves is not None:
+            self.ends = waves.steady(turn)
+            matrix = matrix + net.lines.at.T @ self.ends @ net.lines.at
+        if shunt is not None:
+            matrix = matrix + shunt
+        rows = matrix.tocsr()[net.unknown]
+        self.inner, self.outer = rows[:, net.unknown], rows[:, net.known]
+        self.factors = splu(self.inner.tocsc())
+
+    def volts(self, known, drive):
+        """Node voltages, ground last, from those of the ideal sources and the currents into every node."""
+        v = np.zeros(drive.shape, dtype=complex)
+        v[self.net.known] = known
+        v[self.net.unknown] = _solve(self.inner, drive[self.net.unknown] - self.outer @ v[self.net.known], self.factors)
+        return v
+
+    def currents(self, v):
+        """Currents of the branches and into the lines."""
+        into = np.zeros(0) if self.ends is None else self.ends @ (self.net.lines.at @ v)
+        return self.branches @ (self.inc @ v), into
 
 
 def _joined(count, a, c):

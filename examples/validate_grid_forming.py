@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-from math import atan2, cos, hypot, pi, radians, sin, sqrt
+from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt
 from pathlib import Path
 
 import numpy as np
@@ -85,8 +85,9 @@ class Case:
         net = qt.Circuit("grid-forming inverter")
         for k, phase in enumerate("abc"):
             if self.size:
-                net.add_voltage_source(f"V{phase}", f"s{phase}", "0", lambda t, k=k: self.grid(t)[k],
-                                       r_series=self.branch_r)
+                wave = lambda t, k=k: self.grid(t)[k]
+                wave.before_start = qt.sine(self.volts * self.size[k](0.0), 60, degrees(SHIFTS[k]) + self.angle(0.0))
+                net.add_voltage_source(f"V{phase}", f"s{phase}", "0", wave, r_series=self.branch_r)
                 net.add_inductor(f"L{phase}", f"s{phase}", phase, self.branch_l)
             else:
                 net.add_switch(f"S{phase}", phase, f"s{phase}", on_ohm=SWITCH, closed=False)
@@ -189,18 +190,23 @@ class Case:
         return [(behind - v_rc - (data["r_ohm"] + cable_r) * i_b - v_dc) / cable_l, (i_b - v_rc / r) / c,
                 (i_b - (power / v_dc if power else 0.0)) / data["farad"], i_b / (3600 * data["ah"])]
 
-    def solve(self, times, tolerance=1e-11):
-        """What the package reports, at these times. It has the values from before a change of a switch."""
+    def solve(self, times, tolerance=1e-11, first=None):
+        """What the package reports, at these times. It has the values from before a change of a switch.
+
+        With the states ``first`` the bridge works from t = 0.
+        """
         scale, out = self.scale, np.zeros((len(times), len(self.scale)))
         begin, until = self.start_s, self.start_s + (0.0 if self.joins else self.rise_s)
+        if first is not None:
+            begin = until = 0.0
         kinks = {0.0, times[-1], begin, until, self.closing, *(t for f in self.shapes for t in f.times)}
         if self.battery:
             kinks |= set(self.battery["rise"].times)
         ends = sorted(t for t in kinks if t <= times[-1])
-        y, last = np.zeros(len(scale)), None
+        y, last = np.zeros(len(scale)) if first is None else first, None
         for start, end in zip(ends, ends[1:]):
             mode = "waits" if end <= begin else "rises" if end <= until else "works"
-            if start == begin:
+            if start == begin and first is None:
                 y = self.joined(y, last, begin) if self.joins else np.r_[y[:9], self.first, y[10:]]
             # The functions of time are read inside the interval, so not beyond a jump.
             f = lambda t, y: np.array(self.slopes((y * scale).tolist(), min(max(t, start + 1e-12), end - 1e-12),
@@ -213,7 +219,7 @@ class Case:
             if now.any():
                 out[now] = (last.sol(times[now]) * scale[:, None]).T
             y = last.y[:, -1] * scale
-        return self.reported(times, out)
+        return self.reported(times, out, first is not None)
 
     def joined(self, y, last, t):
         """The states with which the bridge joins the voltage that it finds: its mean over the last half cycle."""
@@ -231,11 +237,11 @@ class Case:
         y[12] = y[13] = size
         return y
 
-    def reported(self, times, out):
+    def reported(self, times, out, working):
         amps, volts, hz, bridge = [], [], [], []
         for t, state in zip(times, out.tolist()):
             t -= 1e-12
-            v, on = self.terminals(state, t), t > self.start_s
+            v, on = self.terminals(state, t), working or t > self.start_s
             speed, e_d, e_q, *_ = self.bridge(state, t, v, W * t + state[9])
             amps.append([i - (a - u) / self.damping for i, a, u in zip(state[:3], v, state[3:6])])
             volts.append(v)
@@ -248,25 +254,37 @@ class Case:
         return found
 
     # ------------------------------------------------------------- small signals
-    def eigenvalues(self, p):
-        """Eigenvalues in 1/s at the operating point with the power p, in a frame that turns with the grid."""
-        two, three = np.array([[1, 0], [-0.5, sqrt(0.75)], [-0.5, -sqrt(0.75)]]), slice(9, 15)
-        size, scale = 12, np.r_[np.repeat([self.amps, self.volts, self.amps], 2), self.scale[three]]
+    def operating_point(self, p):
+        """Slopes in a frame that turns with the grid, where they are zero, and all states there at t = 0.
+
+        The charge of a battery stays as it is.
+        """
+        two, own = np.array([[1, 0], [-0.5, sqrt(0.75)], [-0.5, -sqrt(0.75)]]), slice(9, 18 if self.battery else 15)
+        scale = np.r_[np.repeat([self.amps, self.volts, self.amps], 2), self.scale[own]]
+
+        def states(z):
+            z = z * scale
+            return np.r_[(two @ z[:6].reshape(3, 2).T).T.ravel(), z[6:], [0.0] * bool(self.battery)]
 
         def f(z):
             """Slopes of two components for each group of three phases, at the instant when both frames agree."""
-            z = z * scale
-            slopes = np.array(self.slopes([*(two @ z[:6].reshape(3, 2).T).T.ravel(), *z[6:]], 0.0, "works"))
+            slopes, z = np.array(self.slopes(states(z).tolist(), 0.0, "works")), z * scale
             turning = 2 / 3 * slopes[:9].reshape(3, 3) @ two + W * z[:6].reshape(3, 2) @ np.array([[0, -1], [1, 0]])
-            return np.r_[turning.ravel(), slopes[three]] / scale
+            return np.r_[turning.ravel(), slopes[own]] / scale
 
         guess = np.r_[0, -p, 0, -1, 0, -p, p * hypot(self.branch_r, W * self.branch_l) / (self.volts / self.amps),
                       p, 0, 1, 1, 0]
-        point = root(f, guess, tol=1e-13)
-        if not np.abs(f(point.x)).max() < 1e-6:
+        if self.battery:
+            guess = np.r_[guess, p, 0, self.battery["volts"](self.battery["soc"]) / self.scale[17]]
+        point = root(f, guess, tol=1e-13).x
+        if not np.abs(f(point)).max() < 1e-6:
             raise ArithmeticError("no operating point")
-        h = 1e-5
-        jacobian = np.column_stack([(f(point.x + h * e) - f(point.x - h * e)) / (2 * h) for e in np.eye(size)])
+        return f, point, states(point)
+
+    def eigenvalues(self, p):
+        """Eigenvalues in 1/s at the operating point with the power p."""
+        (f, point, _), h = self.operating_point(p), 1e-5
+        jacobian = np.column_stack([(f(point + h * e) - f(point - h * e)) / (2 * h) for e in np.eye(point.size)])
         return np.linalg.eigvals(jacobian)
 
 

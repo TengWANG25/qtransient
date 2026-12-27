@@ -53,7 +53,7 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 
 - Transients in fixed linear circuits, with [results that match PSCAD/EMTDC](https://github.com/TengWANG25/qtransient/blob/main/docs/pscad.md) on two test circuits
 - [Events, controls and diodes](https://github.com/TengWANG25/qtransient/blob/main/docs/control.md): faults and breakers at set times, relays and converters with digital controllers
-- A [start in steady state](https://github.com/TengWANG25/qtransient/blob/main/docs/steady_start.md) of sources, lines, transformers and loads, so that a fault can come right away
+- A [start in steady state](https://github.com/TengWANG25/qtransient/blob/main/docs/steady_start.md) at the operating point of a power flow, so that a fault can come right away
 - [Transmission lines](https://github.com/TengWANG25/qtransient/blob/main/docs/line.md) with travelling waves, for one conductor or three phases, with the same results as PSCAD's Bergeron model
 - [Three-phase transformers](https://github.com/TengWANG25/qtransient/blob/main/docs/transformer.md) from their nameplate, in every vector group of wye and delta windings, with the same results as PSCAD's classical model in seven of them
 - [Diode rectifiers](https://github.com/TengWANG25/qtransient/blob/main/docs/rectifier.md) for one or three phases, checked against exact solutions and PSCAD

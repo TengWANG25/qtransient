@@ -34,7 +34,7 @@ from scipy.linalg import cho_factor, cho_solve
 from scipy.linalg.blas import dnrm2
 
 from ._sparse import csr, on_diagonal
-from ._steady import steady_sample
+from ._steady import Sources, steady_sample
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
 from .line import Lines, Waves
@@ -368,11 +368,11 @@ def simulate(
         voltage and branch current is zero at t = 0, and sources act from
         the first step on.
 
-        ``"steady"``: the network is in the steady state that a run from rest
-        would reach after a long time, so nothing has to settle first. This holds
-        for resistors, switches, coils, capacitors, transformers, lines and
-        batteries. Inverters, motors, generators, diodes and user-defined models
-        carry no current at t = 0 and start then. Every source counts as if it had
+        ``"steady"``: everything is in steady state, so nothing has to settle
+        first. Generators and inverters deliver the power and hold the voltage of
+        their set-points, and motors turn with their loads, as in a power flow. A
+        motor that stands still starts at t = 0. Diodes and user-defined models
+        carry no current until then. Every source counts as if it had
         been a sine or a constant for ever, which :func:`qtransient.sine`,
         :func:`qtransient.constant` and :func:`qtransient.step` know by themselves.
         Give a function of your own an attribute that tells what it was before
@@ -528,8 +528,9 @@ def simulate(
 
     if start == "steady":
         v0, ib0, (_, emf, i_src[0]), i_ends = steady_sample(
-            net, dt, np.where(dynamic, 0.0, net.br_g), waves, [wf for *_, wf in net.ideal_v],
-            [wf for _, _, _, wf, _, _ in net.norton], [wf for *_, wf in net.isrc])
+            net, dt, np.where(dynamic, 0.0, net.br_g), waves, Sources(
+                net, [wf for *_, wf in net.ideal_v], [wf for _, _, _, wf, _, _ in net.norton],
+                [wf for *_, wf in net.isrc]))
         vb0 = v0[net.br_a] - v0[net.br_c]
         leaving = np.zeros(n + 1)  # currents that the ideal sources deliver at their nodes
         np.add.at(leaving, net.br_a, ib0)
