@@ -220,7 +220,7 @@ The voltage and both powers follow from the values of the three phases at one in
 
 ## Start with a load
 
-Every run starts with all voltages and currents at zero.
+A generator has no current at the start of a run, also with [`start="steady"`](steady_start.md).
 
 **Without `p_w`** the machine turns with its full flux from the start and has no load. Connect the rest of the circuit with switches, or let it take the inrush.
 

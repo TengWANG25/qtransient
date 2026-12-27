@@ -63,6 +63,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | --- | --- | --- |
 | Energization and other transients in fixed circuits | `qt.simulate` | [First simulation](#first-simulation), [tutorial 1](notebooks/01_line.ipynb) |
 | Faults, breakers and load changes at set times | `qt.simulate` with `events` | [Example](#apply-and-clear-a-fault), [guide](docs/control.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
+| Changes in a network that is in steady state | `qt.simulate` with `start="steady"` | [Example](#start-in-steady-state), [guide](docs/steady_start.md) |
 | Controllers, relays and converters in closed loop | `qt.simulate` with `control` | [Example](#close-a-control-loop), [guide](docs/control.md) |
 | Diode rectifiers for one or three phases | `add_rectifier` | [Example](#add-a-rectifier), [guide](docs/rectifier.md) |
 | Grid-following inverters of solar plants, with their controls | `add_grid_following_inverter` | [Example](#add-a-grid-following-inverter), [guide](docs/grid_following.md) |
@@ -86,7 +87,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 - **More ready-made converters.** Grid-following and grid-forming inverters with an averaged bridge and a PI controller are included. There is no thyristor bridge, so you write its control yourself.
 - **Nonlinear devices.** There is no built-in surge arrester. Write it as a [user-defined model](docs/models.md). The cores of transformers and machines do not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
 - **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
-- **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow. Motors and generators can [settle at their load](docs/synchronous_generator.md#start-with-a-load) first.
+- **Initial conditions.** A run starts at rest or in the [steady state](docs/steady_start.md) of its sources, lines, transformers and loads, not from a power flow. Inverters, motors and generators join at t = 0. Motors and generators can [settle at their load](docs/synchronous_generator.md#start-with-a-load) first.
 - **Reactive limits.** AC power flow does not enforce the reactive power limits of generators.
 
 The [roadmap](ROADMAP.md) lists planned work.
@@ -97,7 +98,7 @@ The [roadmap](ROADMAP.md) lists planned work.
 | --- | --- |
 | PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)). In 24 runs with diode rectifiers both programs approach the exact solution as the step shrinks. At 20 µs their line currents are at most 0.38 A apart, with peaks of up to 1.54 kA ([study](docs/rectifier.md#against-pscad)). With a grid-following inverter PSCAD approaches the exact solution too, but its control blocks act one step late. During a sag its current is up to 29 A off at 20 µs, with a peak of 1.90 kA. On a weak grid the delay hides an instability at every step from 50 down to 5 µs ([study](docs/grid_following.md#against-pscad)). With an almost empty battery behind the inverter PSCAD's current is up to 34 A off at 20 µs, with a peak of 1.39 kA ([study](docs/battery.md#against-pscad)). PSCAD's induction motors use the voltage of the step before. During a start its current is up to 2.4 A off at 20 µs, with a peak of 445 A ([study](docs/induction_motor.md#against-pscad)). So do its synchronous generators. When one of them feeds an island, its current is up to 59 A off at 20 µs, with a peak of 3.60 kA ([study](docs/synchronous_generator.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and a rectifier during a voltage sag within 0.13 A of 2.40 kA ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a single-phase motor that rides through a sag within 0.036 A of 220 A ([study](docs/single_phase_motor.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and within 2.8 A of 1.92 kA if the run starts in steady state ([study](docs/steady_start.md#checks)). A rectifier during a voltage sag comes within 0.13 A of 2.40 kA at that step ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a single-phase motor that rides through a sag within 0.036 A of 220 A ([study](docs/single_phase_motor.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)) |
 | PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
@@ -125,6 +126,36 @@ print(round(run.v("out")[cleared].max(), 1), "V after clearing")
 ```text
 79.1 V after clearing
 ```
+
+## Start in steady state
+
+By default all voltages and currents are zero at the start, so a run first energizes the network. With `start="steady"` the network has been in operation for a long time. Here a breaker switches off a 230 kV cable with a shunt reactor, which takes 80 % of the charging current.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("cable")
+net.add_voltage_source("V", "grid", "0", qt.sine(188e3, 60), r_series=0.5)
+net.add_inductor("L", "grid", "bus", 17.6e-3)
+net.add_switch("breaker", "bus", "near")
+net.add_inductor("reactor", "near", "coil", 1.03).add_resistor("loss", "coil", "0", 0.98)
+net.add_line("cable", "near", "far", length_km=50, r_ohm_per_km=0.03, l_h_per_km=0.4e-3, c_f_per_km=0.17e-6)
+
+def trip(now):
+    if now.t > 50e-3:
+        now.trip("breaker")  # it opens at the next current zero
+
+for start in ("rest", "steady"):
+    run = qt.simulate(net, dt=20e-6, t_end=1.5, start=start, control=trip)
+    print(f"start={start!r}: open {1e3 * (run.events[0].time_s - 50e-3):.0f} ms after the command")
+```
+
+```text
+start='rest': open 908 ms after the command
+start='steady': open 4 ms after the command
+```
+
+From rest the reactor still carries a constant current from its energization. So the current of the breaker does not cross zero for almost a second. The [guide](docs/steady_start.md) says which elements start in steady state and shows a source that changes later. Version 1.0.0rc6 on PyPI does not have this option yet, so it needs the [development version](docs/steady_start.md).
 
 The exact solution of this circuit gives 79.1 V as well. [Tutorial 5](notebooks/05_fault_clearing.ipynb) runs the circuit with `simulate_switched`, the older first-order loop, and compares linear solvers.
 
@@ -502,7 +533,7 @@ Start with [line energization](notebooks/01_line.ipynb), [fault clearing](notebo
 ## How it works
 
 - **Fixed circuits.** Dommel's trapezoidal companion models ([1969](https://doi.org/10.1109/TPAS.1969.292459)) replace inductors and capacitors by conductances and history currents. Each step solves `G_uu v_u = i_u − G_uk v_k` for the unknown node voltages. The matrix stays constant, so [SuperLU in SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.splu.html) factors it once.
-- **First sample.** By default sources act from the first step on, so a step at time zero enters as a ramp over the first interval. With `start="pscad"` the first sample is formed [as PSCAD/EMTDC does](docs/pscad.md#how-pscad-forms-the-first-sample).
+- **First sample.** By default sources act from the first step on, so a step at time zero enters as a ramp over the first interval. With `start="steady"` the first sample lies on the [steady state of the trapezoidal rule](docs/steady_start.md#how-it-works). With `start="pscad"` it is formed [as PSCAD/EMTDC does](docs/pscad.md#how-pscad-forms-the-first-sample).
 - **Changes during a run.** Events, controls and diodes cut a step at the instant of each change. Two short backward Euler steps and a two-stage Runge-Kutta step carry the run on. This avoids numerical oscillation and keeps second order ([guide](docs/control.md#how-a-change-is-computed)). The older `simulate_switched` uses backward Euler throughout and also accepts the quantum solvers ([guide](docs/switching.md)).
 - **Motors and user-defined models.** Their equations stay out of the nodal matrix. The compensation method ([Dommel, 1971](https://doi.org/10.1109/TPAS.1971.292905)) and Newton's method solve them together with the network ([guide](docs/models.md#how-the-equations-are-solved)).
 - **Sources.** An ideal voltage source needs a grounded terminal. With `r_series` a source can sit between any two nodes.

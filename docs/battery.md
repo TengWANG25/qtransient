@@ -91,7 +91,7 @@ Averaged over a cycle, the power of the grid changes by up to 73 MW per second w
 | `soc` | State of charge at the start. Default 0.5 |
 | `r_ohm` | Resistance that acts at once |
 | `rc` | Pairs of a resistor in ohms and a capacitor in farads. Each pair is in parallel, and all are in series with the battery. They let the voltage settle slowly. Default none |
-| `rise_s` | Time in which the voltage grows from zero, because every run starts at rest. Default 20 ms |
+| `rise_s` | Time in which the voltage grows from zero in a run that starts at rest. Default 20 ms. With [`start="steady"`](steady_start.md) it is there from the beginning |
 
 All values belong to the whole battery. With $n_s$ cells in series and $n_p$ of these strings in parallel, multiply the voltage of a cell by $n_s$, its resistances by $n_s/n_p$, its capacitors by $n_p/n_s$ and its capacity by $n_p$. A [paper by Chen and Rincón-Mora](https://rincon-mora.gatech.edu/publicat/jrnls/tec05_batt_mdl.pdf) has measured values of a lithium-ion cell for all of them (equations 2 to 7). The voltage of the cell above is its equation 2, and the script of the data center uses all six.
 

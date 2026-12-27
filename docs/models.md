@@ -268,7 +268,7 @@ Every model adds a few Python calls per step. So put many similar devices into o
 
 ## Limits
 
-- **Initial conditions.** Every run starts with all voltages at zero. Choose initial states that fit, such as a motor without flux.
+- **Initial conditions.** A run starts with all voltages at zero, or [in steady state](steady_start.md) as if the models were not connected before. Choose initial states that fit, such as a motor without flux.
 - **Path to ground.** Every node needs one that does not lead through a user-defined model. Behind an open breaker add a large resistor to ground. The built-in motor has one at each terminal.
 - **Constant-power loads.** Their current falls when the voltage rises. So they need a capacitor at their terminals, like the input filter of a real converter. Behind an inductor alone the voltage can jump, and the run may stop with an error.
 - **Fast states.** The time step has to resolve the time constants of the model. The trapezoidal rule does not damp much faster states, so they can cause numerical oscillation.

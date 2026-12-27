@@ -85,8 +85,9 @@ PSCAD's start is not closer to the exact answer, so use it to compare with
 PSCAD, not for accuracy. Its sample at t = 0 averages the states half a step
 and a full step after switch-on, so its waveform runs roughly three quarters
 of a step early, while the default start runs half a step late. The
-[voltage error bound](accuracy.md) assumes the default start, so `simulate`
-rejects `accuracy` together with `start="pscad"`.
+[voltage error bound](accuracy.md) assumes a start at rest or in
+[steady state](steady_start.md), so `simulate` rejects `accuracy` together with
+`start="pscad"`.
 
 Two backward Euler half steps at a discontinuity is the critical damping
 adjustment of [Martí and Lin (1989)](https://doi.org/10.1109/59.193849). The

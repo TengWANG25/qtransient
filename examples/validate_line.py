@@ -32,18 +32,21 @@ FAULT_OHM, BREAKER_OHM = 1.0, 1e-3
 CLOSE, FAULT, TRIP, CLEAR, RECLOSE, END = 0.0, 20.0137e-3, 30e-3, 45e-3, 55.0137e-3, 75e-3
 
 
-def network():
-    """The line with its source and breakers, and the changes at known times."""
+def network(steady=False):
+    """The line with its source and breakers, and the changes at known times.
+
+    With ``steady`` the breakers are closed from the beginning.
+    """
     net = qt.Circuit("fault, trip and reclosing")
     for phase, angle in zip("abc", ANGLES):
         net.add_voltage_source(f"V{phase}", f"s{phase}", "0", qt.sine(SOURCE_V, HZ, angle),
                                r_series=SOURCE_OHM - BREAKER_OHM)
         net.add_inductor(f"L{phase}", f"s{phase}", f"x{phase}", SOURCE_H)
-        net.add_switch(f"B{phase}", f"x{phase}", f"k{phase}", on_ohm=BREAKER_OHM, closed=False)
+        net.add_switch(f"B{phase}", f"x{phase}", f"k{phase}", on_ohm=BREAKER_OHM, closed=steady)
     net.add_line("line", ("ka", "kb", "kc"), ("ma", "mb", "mc"), length_km=KM,
                  r_ohm_per_km=OHM, l_h_per_km=HENRY, c_f_per_km=FARAD)
     net.add_switch("fault", "ma", "0", on_ohm=FAULT_OHM, closed=False)
-    changes = [(at, f"B{phase}", True) for at in (CLOSE, RECLOSE) for phase in "abc"]
+    changes = [(at, f"B{phase}", True) for at in (CLOSE, RECLOSE)[steady:] for phase in "abc"]
     changes += [(FAULT, "fault", True), (CLEAR, "fault", False)]
     return net, [qt.SwitchEvent(*change) for change in changes]
 
@@ -77,7 +80,21 @@ def polynomial(values, at):
     return np.tensordot(basis, values, axes=1)
 
 
-def exact(times, end=END):
+def before(times, z, h):
+    """Voltages, currents into the line and waves w at both ends before t = 0, if the breakers are closed for ever.
+
+    Phasors solve the equations of the source and of the waves. All phases do the same, one after the other.
+    """
+    late, unit = np.exp(-1j * W * TRAVEL[0]), np.eye(6)
+    v, i, w = (unit[k:k + 2] for k in (0, 2, 4))  # rows that pick them at both ends from the unknowns
+    j = -late * ((1 + h) / 2 * w[::-1] + (1 - h) / 2 * w)
+    rows = np.vstack([v / z + j - i, v / z + h * i - w, [v[0] + (SOURCE_OHM + 1j * W * SOURCE_H) * i[0]], [i[1]]])
+    phasors = np.linalg.solve(rows, [0, 0, 0, 0, -1j * SOURCE_V, 0])
+    turns = np.exp(1j * (W * np.asarray(times)[:, None] + np.radians(ANGLES)))  # by time and phase
+    return np.split((phasors[None, :, None] * turns[:, None]).real, 3, axis=1)
+
+
+def exact(times, end=END, steady=False):
     """Voltages at both ends and currents into the start at these times, the opening times and the highest voltage.
 
     The state is the current of each source. At both ends v = Y^-1 (i - j) with the currents i into the
@@ -94,6 +111,14 @@ def exact(times, end=END):
     out = {name: np.zeros((len(times), 3)) for name in ("start", "far end", "current")}
     begun, pieces, opened, highest = [], [], [], 0.0
     t, i0 = 0.0, np.zeros(3)
+    if steady:  # the breakers have been closed for ever, and waves are on their way
+        *_, w = before((SPOTS - 1) / 2 * max(TRAVEL), z[0], h[0])
+        begun.append(-max(TRAVEL))
+        pieces.append((-max(TRAVEL), 0.0, [w, 0 * w]))
+        v, i, _ = before([0.0], z[0], h[0])
+        closed[:], i0 = 1.0, i[0, 0]
+        for name, values in zip(out, (v[0, 0], v[0, 1], i0)):
+            out[name][times == 0] = values
     while t < end - TINY:
         for at, what in plan.items():
             if abs(at - t) < TINY:
