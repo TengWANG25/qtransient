@@ -307,7 +307,7 @@ def test_blocks_of_the_controls():
     from scipy.integrate import solve_ivp
 
     def response(control, start, *signal):
-        drives = lambda t, x: control._slopes(control._drives(*signal, x), 0)
+        drives = lambda t, x: control._slopes(control._drives(*signal, *[0.0] * isinstance(control, qt.SEXS), x), 0)
         return solve_ivp(drives, (0, 2.0), start, rtol=1e-10, atol=1e-12, max_step=0.01)
 
     # 0.01 of voltage error passes (1 + s) / (1 + 10 s), then 100 / (1 + 0.05 s)
@@ -399,10 +399,10 @@ def test_a_load_that_the_controls_cannot_carry(study, options, message):
     (dict(rated_v=float("nan")), "rated_v must be finite and positive"),
     (dict(frequency_hz=-60), "frequency_hz must be finite and positive"),
     (dict(poles=3), "poles must be an even number"),
-    (dict(xd1_pu=3.0), "xd_pu > xd1_pu > xd2_pu > xl_pu"),
-    (dict(xl_pu=0.13), "xd_pu > xd1_pu > xd2_pu > xl_pu"),
-    (dict(xq2_pu=1.65), "xq_pu > xq2_pu > xl_pu"),
-    (dict(xq1_pu=0.2, tq10_s=0.5), "xq_pu > xq1_pu > xq2_pu > xl_pu"),
+    (dict(xd1_pu=3.0), "xd_pu > xd1_pu >= xd2_pu > xl_pu"),
+    (dict(xl_pu=0.13), "xd_pu > xd1_pu >= xd2_pu > xl_pu"),
+    (dict(xq2_pu=1.7), "xq_pu >= xq2_pu > xl_pu"),
+    (dict(xq1_pu=0.2, tq10_s=0.5), "xq_pu >= xq1_pu >= xq2_pu > xl_pu"),
     (dict(xq1_pu=0.5), "needs both xq1_pu and tq10_s"),
     (dict(tq10_s=0.5), "needs both xq1_pu and tq10_s"),
     (dict(xl_pu=0), "xl_pu must be finite and positive"),
@@ -446,9 +446,9 @@ def test_wrong_controls(control, change, message):
 
 def test_exciter_and_governor_have_their_own_types(study):
     for wrong in (dict(exciter=qt.TGOV1()), dict(exciter="SEXS")):
-        with pytest.raises(TypeError, match="G: exciter must be a qtransient.SEXS or None"):
+        with pytest.raises(TypeError, match="G: exciter must be one of qtransient.SEXS, .*, or None"):
             generator(qt.Circuit("x"), study.GENSET, **wrong)
-    with pytest.raises(TypeError, match="G: governor must be a qtransient.TGOV1 or None"):
+    with pytest.raises(TypeError, match="G: governor must be one of qtransient.TGOV1, .*, or None"):
         generator(qt.Circuit("x"), study.GENSET, governor=qt.SEXS())
 
 

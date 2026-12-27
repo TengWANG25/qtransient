@@ -101,6 +101,7 @@ class Coupling:
             self.moves.append((np.array([own[k] for own in seen]), np.concatenate(seen), which))
         self.derivatives = None  # dy/du, a new array each time
         self.reach = np.zeros((self.count, size))  # largest change of a state in half a step, per unit of u
+        self.chain = max(getattr(data.model, "_chain", 2) for data in models)  # states in a row that act on each other
         self.path = [(0.0, rest, np.zeros(size - self.count))]  # time, u and currents of up to three solutions
         self.first = self.here = rest  # where the next search begins, and u at the present sample
         self.sizes = np.zeros(size), np.full(size, TINY)  # largest values so far, and what counts as large
@@ -427,6 +428,6 @@ class Coupling:
         n, top = self.count, np.maximum(top, size)
         top[n:] = top[n:].max()
         scale = np.maximum(top, TINY)
-        for _ in range(2):  # a voltage can act on a state through another one
+        for _ in range(self.chain):  # a voltage can act on a state through another one
             scale[:n] = np.maximum(scale[:n], self.reach @ scale)
         return top, scale

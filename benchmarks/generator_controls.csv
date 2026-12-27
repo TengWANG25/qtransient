@@ -1,0 +1,88 @@
+case,reference,quantity,unit,dt_s,max_error,peak,swing
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,phase current,A,0.0001,8.08501,75928.8,151510
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,voltage,V,0.0001,0.432408,20600.5,7983.53
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,speed,rpm,0.0001,0.0137639,3633.91,76.9934
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,field voltage,per unit,0.0001,0.00180543,4.54939,2.66372
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,field current,per unit,0.0001,0.000264215,3.41019,1.69545
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,turbine power,W,0.0001,4152.07,7.21533e+08,2.91257e+07
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,phase current,A,5e-05,2.02502,75928.8,151510
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,voltage,V,5e-05,0.108749,20600.5,7983.53
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,speed,rpm,5e-05,0.0034465,3633.91,76.9934
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,field voltage,per unit,5e-05,0.000452296,4.54939,2.66372
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,field current,per unit,5e-05,6.59965e-05,3.41019,1.69545
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,turbine power,W,5e-05,1056.57,7.21533e+08,2.91257e+07
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,phase current,A,2e-05,0.328038,75928.8,151510
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,voltage,V,2e-05,0.018136,20600.5,7983.53
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,speed,rpm,2e-05,0.000557994,3633.91,76.9934
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,field voltage,per unit,2e-05,7.34818e-05,4.54939,2.66372
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,field current,per unit,2e-05,1.05038e-05,3.41019,1.69545
+"GENROU, EXST1, IEEEG1, IEEEST",differential equations,turbine power,W,2e-05,189.571,7.21533e+08,2.91257e+07
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,phase current,A,0.0001,7.46328,75923.1,151177
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,voltage,V,0.0001,0.402454,20787.9,8241.01
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,speed,rpm,0.0001,0.0101711,3633.31,72.9701
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,field voltage,per unit,0.0001,0.000826662,4.67017,4.67017
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,field current,per unit,0.0001,0.000214007,3.38906,1.55354
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,turbine power,W,0.0001,12501,7.32925e+08,4.6785e+07
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,phase current,A,5e-05,1.86778,75923.1,151177
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,voltage,V,5e-05,0.100923,20787.9,8241.01
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,speed,rpm,5e-05,0.00253825,3633.31,72.9701
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,field voltage,per unit,5e-05,0.000205995,4.67017,4.67017
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,field current,per unit,5e-05,5.19794e-05,3.38906,1.55354
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,turbine power,W,5e-05,3126.2,7.32925e+08,4.6785e+07
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,phase current,A,2e-05,0.301104,75923.1,151177
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,voltage,V,2e-05,0.0165267,20787.9,8241.01
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,speed,rpm,2e-05,0.00040889,3633.31,72.9701
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,field voltage,per unit,2e-05,3.30407e-05,4.67017,4.67017
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,field current,per unit,2e-05,8.23948e-06,3.38906,1.55354
+"GENROE, ESAC1A, TGOV1, IEEEST",differential equations,turbine power,W,2e-05,502.845,7.32925e+08,4.6785e+07
+"GENSAL, ESDC2A, HYGOV",differential equations,phase current,A,0.0001,0.910152,11043,21491.1
+"GENSAL, ESDC2A, HYGOV",differential equations,voltage,V,0.0001,0.12403,15213.8,4987.87
+"GENSAL, ESDC2A, HYGOV",differential equations,speed,rpm,0.0001,0.00444304,3617.88,35.8346
+"GENSAL, ESDC2A, HYGOV",differential equations,field voltage,per unit,0.0001,0.000160628,2.29564,1.88018
+"GENSAL, ESDC2A, HYGOV",differential equations,field current,per unit,0.0001,0.000105141,2.34194,0.872598
+"GENSAL, ESDC2A, HYGOV",differential equations,turbine power,W,0.0001,597.533,8.78429e+07,4.10513e+06
+"GENSAL, ESDC2A, HYGOV",differential equations,phase current,A,5e-05,0.229622,11043,21491.1
+"GENSAL, ESDC2A, HYGOV",differential equations,voltage,V,5e-05,0.0308873,15213.8,4987.87
+"GENSAL, ESDC2A, HYGOV",differential equations,speed,rpm,5e-05,0.0010922,3617.88,35.8346
+"GENSAL, ESDC2A, HYGOV",differential equations,field voltage,per unit,5e-05,4.02208e-05,2.29564,1.88018
+"GENSAL, ESDC2A, HYGOV",differential equations,field current,per unit,5e-05,2.6121e-05,2.34194,0.872598
+"GENSAL, ESDC2A, HYGOV",differential equations,turbine power,W,5e-05,154.077,8.78429e+07,4.10513e+06
+"GENSAL, ESDC2A, HYGOV",differential equations,phase current,A,2e-05,0.0372471,11043,21491.1
+"GENSAL, ESDC2A, HYGOV",differential equations,voltage,V,2e-05,0.00507945,15213.8,4987.87
+"GENSAL, ESDC2A, HYGOV",differential equations,speed,rpm,2e-05,0.00015229,3617.88,35.8346
+"GENSAL, ESDC2A, HYGOV",differential equations,field voltage,per unit,2e-05,9.89241e-06,2.29564,1.88018
+"GENSAL, ESDC2A, HYGOV",differential equations,field current,per unit,2e-05,4.87318e-06,2.34194,0.872598
+"GENSAL, ESDC2A, HYGOV",differential equations,turbine power,W,2e-05,30.5884,8.78429e+07,4.10513e+06
+"GENSAE, ESDC1A, GAST",differential equations,phase current,A,0.0001,1.16814,13169.6,26006.9
+"GENSAE, ESDC1A, GAST",differential equations,voltage,V,0.0001,0.299892,14226.3,5188.58
+"GENSAE, ESDC1A, GAST",differential equations,speed,rpm,0.0001,0.0108004,3637.53,78.9441
+"GENSAE, ESDC1A, GAST",differential equations,field voltage,per unit,0.0001,0.000278195,2.68998,1.02694
+"GENSAE, ESDC1A, GAST",differential equations,field current,per unit,0.0001,0.000146537,2.51454,0.888984
+"GENSAE, ESDC1A, GAST",differential equations,turbine power,W,0.0001,2351.21,1.00842e+08,1.77523e+07
+"GENSAE, ESDC1A, GAST",differential equations,phase current,A,5e-05,0.291788,13169.6,26006.9
+"GENSAE, ESDC1A, GAST",differential equations,voltage,V,5e-05,0.0751686,14226.3,5188.58
+"GENSAE, ESDC1A, GAST",differential equations,speed,rpm,5e-05,0.00270256,3637.53,78.9441
+"GENSAE, ESDC1A, GAST",differential equations,field voltage,per unit,5e-05,6.94469e-05,2.68998,1.02694
+"GENSAE, ESDC1A, GAST",differential equations,field current,per unit,5e-05,3.65101e-05,2.51454,0.888984
+"GENSAE, ESDC1A, GAST",differential equations,turbine power,W,5e-05,588.269,1.00842e+08,1.77523e+07
+"GENSAE, ESDC1A, GAST",differential equations,phase current,A,2e-05,0.0469977,13169.6,26006.9
+"GENSAE, ESDC1A, GAST",differential equations,voltage,V,2e-05,0.0122297,14226.3,5188.58
+"GENSAE, ESDC1A, GAST",differential equations,speed,rpm,2e-05,0.000435368,3637.53,78.9441
+"GENSAE, ESDC1A, GAST",differential equations,field voltage,per unit,2e-05,1.09782e-05,2.68998,1.02694
+"GENSAE, ESDC1A, GAST",differential equations,field current,per unit,2e-05,5.73169e-06,2.51454,0.888984
+"GENSAE, ESDC1A, GAST",differential equations,turbine power,W,2e-05,95.1487,1.00842e+08,1.77523e+07
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,phase current,A,0.0001,7.49471,72584.6,133281
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,voltage,V,0.0001,0.171568,20629.8,7599.57
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,speed,rpm,0.0001,0.00601777,3623.58,49.6341
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,field voltage,per unit,0.0001,0.00108963,4.11274,2.93837
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,field current,per unit,0.0001,0.000175876,3.28932,1.51585
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,phase current,A,5e-05,1.87558,72584.6,133281
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,voltage,V,5e-05,0.0431534,20629.8,7599.57
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,speed,rpm,5e-05,0.00150365,3623.58,49.6341
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,field voltage,per unit,5e-05,0.000269559,4.11274,2.93837
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,field current,per unit,5e-05,4.41326e-05,3.28932,1.51585
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,phase current,A,2e-05,0.302293,72584.6,133281
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,voltage,V,2e-05,0.0075455,20629.8,7599.57
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,speed,rpm,2e-05,0.000245473,3623.58,49.6341
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,field voltage,per unit,2e-05,4.19962e-05,4.11274,2.93837
+"GENROU, SEXS fed by the bus, IEEEST",differential equations,field current,per unit,2e-05,7.24509e-06,3.28932,1.51585

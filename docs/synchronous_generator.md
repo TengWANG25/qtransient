@@ -1,6 +1,6 @@
 # Synchronous generators
 
-`add_synchronous_generator` adds a three-phase synchronous machine with its turbine or engine, such as a standby generator or a turbine generator. It has a field winding and two or three damper windings. An exciter can control its voltage and a governor its power. Synchronous generators need version 1.0.0rc5 or later. The interface is experimental and can still change.
+`add_synchronous_generator` adds a three-phase synchronous machine with its turbine or engine, such as a standby generator or a turbine generator. It has a field winding and two or three damper windings. An exciter can control its voltage and a governor its power, and a stabilizer can damp its swings. For a grid with PSS/E files, the [data come from the files](psse.md#read-dynamic-data). Synchronous generators need version 1.0.0rc5 or later. The interface is experimental and can still change.
 
 ## How far does the voltage dip?
 
@@ -137,8 +137,10 @@ at least 59.13 Hz, at the end 60.00 Hz
 | `tq10_s`, `tq20_s` | The same for the q axis: $T_{q0}'$, $T_{q0}''$. `tq10_s` belongs to `xq1_pu` |
 | `inertia_s` | Inertia constant $H$ of generator and turbine: the kinetic energy at rated speed over `rated_va` |
 | `damping_pu` | Torque that resists a deviation of the speed, per per unit of it. Default 0 |
-| `exciter` | `qt.SEXS(...)`. By default the field voltage stays constant |
-| `governor` | `qt.TGOV1(...)`. By default the power of the turbine stays constant |
+| `s10`, `s12`, `saturation` | [Saturation](generator_controls.md#saturation) of the core: how much more field current it takes at 1 and 1.2 per unit, and the model. By default the core does not saturate |
+| `exciter` | `qt.SEXS(...)` or [another one](generator_controls.md#choose-a-control). By default the field voltage stays constant |
+| `governor` | `qt.TGOV1(...)` or [another one](generator_controls.md#choose-a-control). By default the power of the turbine stays constant |
+| `stabilizer` | `qt.IEEEST(...)`, a [power system stabilizer](generator_controls.md#stabilizer). It needs an exciter. By default there is none |
 | `p_w` | Active power at the start in W. Later it is the load reference of the governor or the power of the turbine. A number or a function of time |
 | `v_pu` | Voltage of the terminals at the start. Later it is the set-point of the exciter. A number or a function of time. Default 1 |
 | `angle_deg` | Phase angle of the voltage at the start, like that of `qt.sine`. With `p_w` it adjusts itself, and a [start in steady state](steady_start.md#how-it-works) takes it as a first guess. Default 0 |
@@ -146,6 +148,8 @@ at least 59.13 Hz, at the end 60.00 Hz
 | `neutral`, `x0_pu` | Node of the star point, such as `"0"` if it is grounded, and the zero-sequence reactance, by default `xl_pu`. Without `neutral` the star point is not connected |
 
 ## Exciter and governor
+
+The simplest models are `qt.SEXS` and `qt.TGOV1`. The [guide to the controls](generator_controls.md) has more detailed ones, the stabilizer and the saturation of the core, which are newer than version 1.0.0rc8.
 
 `qt.SEXS` is the simplified excitation system SEXS. The voltage error passes a lead-lag block and then the exciter, whose output is the field voltage:
 
@@ -161,6 +165,7 @@ $$
 | `te_s` | Time constant $T_e$ of the exciter | 0.05 s |
 | `emin_pu`, `emax_pu` | Limits of the field voltage. 1 per unit gives rated voltage without a load | −5, 5 |
 | `tr_s` | Time constant $T_r$ of the voltage measurement | 0 |
+| `bus_fed` | Whether the output is multiplied by the voltage of the terminals, as in the model SCRX | `False` |
 
 `qt.TGOV1` is the simplified steam turbine with governor TGOV1. A deviation $\Delta\omega$ of the speed moves the valve, and the turbine follows:
 
@@ -212,7 +217,8 @@ These are the data of the two generators above. The first column is from the [da
 | `run.signals["G1.delta"]` | Angle of the rotor in degrees: that of its q axis against `qt.sine` with rated frequency and angle zero |
 | `run.signals["G1.v"]` | Voltage between phases in V (RMS), at every instant |
 | `run.signals["G1.p"]`, `run.signals["G1.q"]` | Active and reactive power that the generator delivers, in W and var |
-| `run.signals["G1.efd"]`, `run.signals["G1.ifd"]` | Field voltage and field current. 1 per unit gives rated voltage without a load |
+| `run.signals["G1.efd"]`, `run.signals["G1.ifd"]` | Field voltage and field current. 1 per unit gives rated voltage without a load, if the core does not saturate |
+| `run.signals["G1.vs"]` | Signal of the stabilizer in per unit, if there is one |
 | `run.signals["G1.torque"]` | Torque of the machine in N m |
 | `run.signals["G1.pm"]` | Power of the turbine or engine in W |
 
@@ -282,7 +288,7 @@ $$
 \frac{d\delta}{dt} = \omega_0 (\omega - 1) .
 $$
 
-With `neutral`, the zero-sequence current flows through $r_a$ and $X_0$.
+With `neutral`, the zero-sequence current flows through $r_a$ and $X_0$. [Saturation](generator_controls.md#saturation) adds a voltage to the equations of the field winding and of the first damper winding of the q axis.
 
 **Together with the network.** The simulation solves these equations and those of the network at once in every step, like the equations of a [user-defined model](models.md#how-the-equations-are-solved). The exciter and the governor belong to them, so they act without a delay. The generator does not enter the nodal matrix. So circuits with generators run with every linear solver, also with a simulated [quantum solver](quantum_solvers.md).
 
@@ -292,7 +298,7 @@ With `neutral`, the zero-sequence current flows through $r_a$ and $X_0$.
 
 The reference in the [validation script](../examples/validate_generator.py) does not use the d and q axes for the stator. It describes the machine by the three phases of the stator and the windings of the rotor, whose mutual inductances change with the angle of the rotor. SciPy solves these differential equations together with those of the network, the exciter and the governor, with a tolerance of 1e-11. It shares no code with the model. The [recorded results](../benchmarks/generator.csv) hold every time step and quantity.
 
-The [tests](../tests/test_generator.py) compare four more runs with this reference, among them faults to a grounded neutral and controls at each of their limits. They also compare
+The other exciters and governors, the stabilizer and the saturation have [checks of their own](generator_controls.md#checks). The [tests](../tests/test_generator.py) compare four more runs with this reference, among them faults to a grounded neutral and controls at each of their limits. They also compare
 
 - the reactances and resistances of the rotor windings with those that Kundur gives for the 555 MVA generator,
 - the steady state after a start with `p_w` with the phasors of the circuit, for two machines,
@@ -354,8 +360,8 @@ These are medians of seven runs with 2,000 steps each, on one thread of a cloud 
 
 ## Limits
 
-- **No saturation.** The core is linear. The reactances that you give hold at every voltage, and the field current is too low when the voltage is high.
-- **Two controls.** SEXS and TGOV1 are included. Write others as a [control](#change-the-set-points-or-write-your-own-control), which acts one step late. There is no power system stabilizer.
+- **Saturation.** Without `s10` and `s12` the core is linear, and the field current is too low when the voltage is high. With them the flux linkage across the air gap saturates, but the leakage reactances do not.
+- **Controls.** Write one that is [not included](generator_controls.md#limits-of-the-models) as a [control](#change-the-set-points-or-write-your-own-control), which acts one step late.
 - **Losses.** There are no core losses and no friction. The losses in the stator and the rotor count.
 - **One mass.** The shaft does not twist. Generator and turbine turn together.
 - **No protection.** The generator never trips by itself, not even at overspeed.
