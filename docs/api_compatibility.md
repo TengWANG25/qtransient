@@ -85,7 +85,11 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](steady_start.md)), which came with 1.0.0rc7, including the operating
 points of machines and inverters at the start, and for
 `powerflow.to_circuit` ([guide](case_to_circuit.md)) and
-`powerflow.load_psse_raw` ([guide](psse.md)), which are new in 1.0.0rc8. Pin an exact
+`powerflow.load_psse_raw` ([guide](psse.md)), which are new in 1.0.0rc8. The
+same holds for `powerflow.load_psse_dyr` with the option `dynamics` of
+`to_circuit` ([guide](psse.md#read-dynamic-data)), and for `EXST1`, `ESDC1A`,
+`ESDC2A`, `ESAC1A`, `GAST`, `HYGOV`, `IEEEG1`, `IEEEST` and the saturation of
+generators ([guide](generator_controls.md)), which are newer than 1.0.0rc8. Pin an exact
 version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,

@@ -62,13 +62,13 @@ The open end of phase a reaches 2.31 times the peak of the source voltage. The [
 - [Battery storage](https://github.com/TengWANG25/qtransient/blob/main/docs/battery.md) with its state of charge, on the DC side of an inverter, checked against exact solutions and PSCAD
 - [Induction motors](https://github.com/TengWANG25/qtransient/blob/main/docs/induction_motor.md) with one or two cages, their shaft and load, checked against exact solutions and PSCAD
 - [Single-phase motors](https://github.com/TengWANG25/qtransient/blob/main/docs/single_phase_motor.md) of air conditioners, which can stall after a fault and delay the recovery of the voltage, checked against exact solutions
-- [Synchronous generators](https://github.com/TengWANG25/qtransient/blob/main/docs/synchronous_generator.md) with their exciter, governor and turbine, checked against exact solutions and PSCAD
+- [Synchronous generators](https://github.com/TengWANG25/qtransient/blob/main/docs/synchronous_generator.md) with their exciter, governor, turbine and stabilizer, checked against exact solutions and PSCAD
 - [User-defined models](https://github.com/TengWANG25/qtransient/blob/main/docs/models.md): write the equations of a surge arrester or a load in Python, and the simulation solves them together with the network
 - A ready-made [three-phase PWM inverter](https://github.com/TengWANG25/qtransient/blob/main/docs/inverter.md) and a synchronous buck converter
 - AC and DC [power flow](https://github.com/TengWANG25/qtransient/blob/main/docs/power_flow.md), with cases from MATPOWER and [PSS/E files](https://github.com/TengWANG25/qtransient/blob/main/docs/psse.md)
-- [Faults in a known grid](https://github.com/TengWANG25/qtransient/blob/main/docs/case_to_circuit.md): a power flow case becomes a circuit with three phases that starts at its operating point
+- [Faults in a known grid](https://github.com/TengWANG25/qtransient/blob/main/docs/case_to_circuit.md): a power flow case becomes a circuit with three phases that starts at its operating point, with generators from a [DYR file of PSS/E](https://github.com/TengWANG25/qtransient/blob/main/docs/psse.md#read-dynamic-data)
 
-It has no saturating cores, thyristor bridges or frequency-dependent lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
+It has no transformers with saturation, thyristor bridges or frequency-dependent lines yet. The [project page](https://github.com/TengWANG25/qtransient#what-it-cannot-do-yet) lists all limits.
 
 ## Quantum solver research
 
