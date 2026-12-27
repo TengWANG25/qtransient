@@ -46,7 +46,7 @@ For your own grid, `pf.load_psse_raw("grid.raw")` reads a [PSS/E file](psse.md#r
 | `load 16`, `shunt 9`, `generator 30` | Elements at a bus |
 | `line 7-8 2`, `generator 15 3` | The second of several parallel lines, the third generator at a bus |
 | `line 16-17.start.a`, `transformer 2-30.hv.a`, `load 16.a` | Currents in `run.i`. They count into the element, and those of generators into the network |
-| `breaker line 16-17.start.a` | A pole of a breaker. The node behind it is `line 16-17.start.a` |
+| `breaker line 16-17.start.a` | A pole of a breaker. The node behind it is `line 16-17.start.a`. A line without capacitance also gets a large resistance to ground there, so that the breakers at both ends can open |
 
 ## Generators
 
@@ -54,6 +54,7 @@ By default every generator is a voltage source behind an impedance. [E-TRAN](htt
 
 | Option | Generators |
 | --- | --- |
+| `dynamics=pf.load_psse_dyr("grid.dyr")` | All have the machines, exciters, governors and stabilizers of a [DYR file of PSS/E](psse.md#read-dynamic-data). `machines` and `inverters` can replace the data of some. This option is newer than version 1.0.0rc8 |
 | `machines="typical"` | All are [synchronous generators](synchronous_generator.md) with typical data, an exciter `SEXS` and a governor `TGOV1` |
 | `machines={30: {"inertia_s": 4.2}, 31: {}}` | Only those at buses 30 and 31 are. The data replace typical ones |
 | `inverters=[37, 38]` | Those at buses 37 and 38 are [grid-following inverters](grid_following.md) that keep their power. This also works together with `machines="typical"` |
@@ -139,7 +140,7 @@ A case does not have the lengths of the lines either. The summary shows the leng
 **Phase shifts.** Three coils on each side share three cores. With the angle $\varphi$ the coupling of the coils is
 
 $$
-M(\varphi) = \cos\varphi \; I + \frac{\sin\varphi}{\sqrt 3} \begin{pmatrix} 0 & -1 & 1 \\ 1 & 0 & -1 \\ -1 & 1 & 0 \end{pmatrix} + \frac{1 - \cos\varphi}{3} \begin{pmatrix} 1 & 1 & 1 \\ 1 & 1 & 1 \\ 1 & 1 & 1 \end{pmatrix} .
+M(\varphi) = \cos\varphi\ I + \frac{\sin\varphi}{\sqrt 3} \begin{pmatrix} 0 & -1 & 1 \cr 1 & 0 & -1 \cr -1 & 1 & 0 \end{pmatrix} + \frac{1 - \cos\varphi}{3} \begin{pmatrix} 1 & 1 & 1 \cr 1 & 1 & 1 \cr 1 & 1 & 1 \end{pmatrix} .
 $$
 
 It turns the positive sequence ahead by $\varphi$ and the negative sequence back, and it leaves the zero sequence as it is. $M$ is orthogonal, so it neither adds nor takes energy at any frequency.
@@ -221,6 +222,6 @@ Times are those of one thread of a cloud machine, for a 50 µs step. A run keeps
 
 - **Loads are impedances.** Their power falls with the square of the voltage. For a constant power or for motors, leave a load out and add an [inverter](grid_following.md), a [motor](induction_motor.md) or [your own model](models.md).
 - **DC lines and FACTS devices** have no place in a power flow case. Add your own model for them.
-- **Dynamic data are not read.** The data of machines, exciters and governors come from you or are typical. There is no power system stabilizer.
+- **Not every dynamic model exists.** The [reader for DYR files](psse.md#models-that-the-reader-does-not-know) names those that it does not know. MATPOWER files have no dynamic data, so there the data come from you or are typical.
 - **Some branches cannot take part in a run over time.** Reduced networks have branches with a negative resistance, and some data of three windings fit no transformer. The function stops with an error that names them. Correct the case, or name them in `leave_out`.
 - **Cores do not saturate,** and the data of a line do not depend on the frequency.

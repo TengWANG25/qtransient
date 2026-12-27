@@ -15,14 +15,17 @@ from __future__ import annotations
 
 import cmath
 import math
+import warnings
 from collections import Counter, defaultdict
 from collections.abc import Mapping
+from dataclasses import replace
 
 import numpy as np
 
+from .._operating import SHARE
 from ..circuit import Assembly, Circuit, Element
-from ..generator import SEXS, TGOV1
 from ..line import LIGHT
+from ..regulators import BESIDE, SEXS, TGOV1
 from ..sources import sine
 from ..transformer import connections
 from .case import (
@@ -43,11 +46,13 @@ from .case import (
     PG,
     PMAX,
     QD,
+    QG,
     SHIFT,
     T_BUS,
     TAP,
     Case,
 )
+from .dynamics import Dynamics, _unit
 from .network import _classify_buses, _in_service, make_ybus
 from .newton import newton_power_flow
 
@@ -59,12 +64,19 @@ TYPICAL = dict(poles=2, xd_pu=1.8, xq_pu=1.7, xd1_pu=0.3, xq1_pu=0.55, xd2_pu=0.
                ra_pu=0.0025, td10_s=8.0, tq10_s=0.4, td20_s=0.03, tq20_s=0.05, inertia_s=6.5, neutral="0")
 #: Largest power of a turbine in per unit. It has to cover the losses of the stator, too.
 TURBINE = 1.1
+#: What a dynamic data file does not tell about a generator. Its number of poles only changes the speed in rpm.
+UNTOLD = dict(poles=2, neutral="0")
+#: The reactive powers of the generators in a case count if they add up to that of the power flow within this share
+#: of the ratings.
+SOLVED = 0.01
 #: Impedance of a voltage source in per unit of the rating, if neither the case nor the caller gives one.
 SOURCE_Z = 0.002 + 0.2j
 #: Magnetizing current of a transformer in per unit. A power flow has none, but coupled coils need a little.
 MAGNETIZING = 1e-7
 #: Smallest reactance of a transformer and resistance of a closed breaker, in per unit of the case.
 LEAST_X, CLOSED = 1e-4, 1e-6
+#: Resistance to ground of a line without capacitance behind its open breakers, in per unit of the case.
+LEAK = 1e7
 #: Speed of waves in km/s. It only turns the travel time into a length, which a case does not have.
 SPEED = 0.98 * LIGHT
 #: From this value on, a largest power in MW only says that there is no limit.
@@ -264,6 +276,9 @@ class _Converter:
         if r < 0:
             return self.refuse(name, NEGATIVE)
         start, end = self.end(branch, 0), self.end(branch, 1)
+        if name in self.options["breakers"] and not b:
+            for phase, node in zip(PHASES, start):
+                self.net.add_resistor(f"{name}:leak {phase}", node, "0", LEAK * ohm)
         fastest = min(1.0, math.sqrt(kl * kc))  # share of the travel time that the zero sequence needs
         long = shortest is not None and x > 0 and b > 0 and fastest * math.sqrt(x * b) >= self.w * shortest
         found = _travelling(r, x, b, self.w) if long else None
@@ -422,9 +437,9 @@ class _Converter:
                               f"{at * volts / 1e3:.4g} kV", {f"{name}.{phase}": own
                                                              for phase, own in zip(PHASES, parts)})
 
-    def generators(self, machines, inverters, source_z):
+    def generators(self, machines, inverters, source_z, dynamics):
         """Voltage sources, synchronous generators and inverters with the powers and voltages of the power flow."""
-        case, units = self.case, defaultdict(list)
+        case, units, moved = self.case, defaultdict(list), []
         names = _numbered([f"generator {int(bus)}" for bus in case.gen[:, GEN_BUS]])
         for row, name in enumerate(names):
             k = self.place[int(case.gen[row, GEN_BUS])]
@@ -436,7 +451,8 @@ class _Converter:
                     raise ValueError(f"{option}: no generator is in service at bus {bus}")
         for bus in machines.keys() & inverters.keys():
             raise ValueError(f"bus {bus} is in machines and in inverters")
-        leads = self._leaders(units, machines, inverters)
+        kinds = self._kinds(units, machines, inverters, dynamics)
+        leads = self._leaders(units, kinds)
 
         for k, own in units.items():
             bus, rows = self.numbers[k], [row for row, *_ in own]
@@ -447,34 +463,98 @@ class _Converter:
             size = np.max([self.base(rows), np.where(most < UNLIMITED * 1e6, most, 0), np.abs(power)], 0)
             reactive = total.imag * size / size.sum()
             size = size * max(1.0, (np.abs(power + 1j * reactive) / size).max())  # all alike, so that the shares stay
+            if dynamics is not None:
+                solved = case.gen[rows, QG] * 1e6
+                if abs(total.imag - solved.sum()) <= SOLVED * size.sum():
+                    reactive = solved + (total.imag - solved.sum()) * size / size.sum()
             for (row, name, absent), p, q, va in zip(own, power, reactive, size):
                 if absent:
                     continue
-                data = dict(rated_va=va, rated_v=self.volts[k], frequency_hz=self.hertz)
-                if bus in inverters:
-                    data |= dict(rated_va=max(va, self.converter(k, p, q)), p_w=p, q_var=q)
-                    self.net.add_grid_following_inverter(name, self.nodes(k), **{**data, **inverters[bus]})
-                elif bus in machines:
-                    data |= dict(p_w=p, v_pu=self.vm[k], angle_deg=self.angle[k], exciter=SEXS(),
-                                 governor=TGOV1(vmax_pu=TURBINE) if p > 0 else None)
-                    if name in leads:
-                        data["p_w"] = None
-                    self.net.add_synchronous_generator(name, self.nodes(k), **{**TYPICAL, **data, **machines[bus]})
+                kind, given, known = kinds[row]
+                data = dict(rated_va=self.base([row])[0] if known else va, rated_v=self.volts[k],
+                            frequency_hz=self.hertz)
+                if kind == "inverter":
+                    data |= dict(p_w=p, q_var=q) if known else dict(rated_va=max(va, self.converter(k, p, q)), p_w=p,
+                                                                    q_var=q)
+                    self.net.add_grid_following_inverter(name, self.nodes(k), **{**data, **given})
+                    moved += self.enough(name, k, complex(p, q)) if known else []
+                elif kind == "machine":
+                    data |= dict(p_w=None if name in leads else p, v_pu=self.vm[k], angle_deg=self.angle[k])
+                    if known:  # those at one bus share their reactive power by what each adds to its voltage here
+                        data |= {**UNTOLD, **self.inside(row, given), "v_pu": self.vm[k] + SHARE * q / data["rated_va"]}
+                    else:
+                        data = {**TYPICAL, **data, "exciter": SEXS(),
+                                "governor": TGOV1(vmax_pu=TURBINE) if p > 0 else None}
+                    self.net.add_synchronous_generator(name, self.nodes(k), **{**data, **given})
+                    if known:
+                        machine = self.net._controlled[name].model
+                        volts = float(self.vm[k])
+                        amps = complex(p, -q) / float(machine._va * volts)
+                        moved += [f"{name}: {what}" for what in machine.make_room(volts, amps)]
                 else:
-                    self.source(name, k, complex(p, q), self.behind(row, va, source_z) * self.volts[k] ** 2)
+                    self.source(name, k, complex(p, q), self.behind(row, va, source_z, known) * self.volts[k] ** 2)
+        if moved:
+            warnings.warn(f"{case.name}: the power flow lies outside some limits in the dynamic data, so they were "
+                          f"moved. {'; '.join(moved)}", stacklevel=3)
 
-    def _leaders(self, units, machines, inverters):
+    def _kinds(self, units, machines, inverters, dynamics):
+        """What each generator becomes, its data, and whether they come from a file, by its row in the case."""
+        kinds, missing, names = {}, [], self.case.units()
+        for k, own in units.items():
+            for row, _, absent in own:
+                bus, unit = self.numbers[k], _unit(*names[row])
+                machine, inverter, source = (None, None, False) if dynamics is None else (
+                    dynamics.machines.get(unit), dynamics.inverters.get(unit), unit in dynamics.sources)
+                if bus in inverters:
+                    kinds[row] = "inverter", {**(inverter or {}), **inverters[bus]}, inverter is not None
+                elif bus in machines and (machine is not None or inverter is None and not source or machines[bus]):
+                    kinds[row] = "machine", {**(machine or {}), **machines[bus]}, machine is not None
+                elif machine is not None:
+                    kinds[row] = "machine", machine, True
+                elif inverter is not None:
+                    kinds[row] = "inverter", inverter, True
+                else:
+                    kinds[row] = "source", {}, source
+                    if not (dynamics is None or source or absent):
+                        missing.append(f"{unit[1]!r} at bus {bus}")
+        if missing:
+            raise ValueError(f"dynamics: there are no data for {len(missing)} generators in service: unit "
+                             f"{', '.join(missing[:5])}{', ...' if len(missing) > 5 else ''}. With machines='typical' "
+                             "they get typical data, and at buses named in inverters they keep their powers")
+        return kinds
+
+    def inside(self, row, given):
+        """What the data of a machine leave to the case: its resistance, and the reactances of a classical one."""
+        z = None if self.case.gen_z_pu is None else self.case.gen_z_pu[row]
+        if "xd_pu" in given:
+            return dict(ra_pu=0.0 if z is None else z.real)
+        if z is None or z.imag <= 0:
+            bus, name = self.case.units()[row]
+            raise ValueError(f"dynamics: unit {name!r} at bus {bus} is a GENCLS, so the case has to tell its reactance "
+                             "(ZX in a RAW file)")
+        x = z.imag  # a field winding whose flux stays constant, and no dampers
+        return dict(ra_pu=z.real, xd_pu=2 * x, xq_pu=x, xd1_pu=x, xd2_pu=x, xq2_pu=x, xl_pu=x / 2, td10_s=math.inf,
+                    td20_s=1.0, tq20_s=1.0)
+
+    def enough(self, name, k, power):
+        """Raise the current limit of an inverter if it is in the way of the power flow. Return what has changed."""
+        data, volts = self.net._controlled[name], self.vm[k] * math.sqrt(2 / 3) * self.volts[k]
+        amps = (1 + BESIDE) * abs(2 / 3 * power.conjugate() / volts + data.shunt * volts)
+        if amps <= data.limit:
+            return []
+        self.net._controlled[name] = replace(data, limit=amps)
+        return [f"{name}: current limit from {data.limit / data.amps:.4g} to {amps / data.amps:.4g}"]
+
+    def _leaders(self, units, kinds):
         """In every island without a voltage source, the machine that gives what the others leave."""
         anchor, first = _classify_buses(self.case)[3], {}
         for k, own in units.items():
-            bus, reference = self.numbers[k], anchor[k] == k
-            for order, (_, name, absent) in enumerate(own):
+            reference = anchor[k] == k
+            for order, (row, name, absent) in enumerate(own):
                 if absent:
                     rank = 0 if reference else None  # something of the user sets the frequency in its place
-                elif bus in inverters:
-                    rank = None
                 else:
-                    rank = 0 if bus not in machines else 1 if reference else 2
+                    rank = dict(inverter=None, source=0, machine=1 if reference else 2)[kinds[row][0]]
                 here = first.setdefault(anchor[k], [])
                 if rank is not None:
                     here.append((rank, k, order, name))
@@ -493,12 +573,15 @@ class _Converter:
         """Rating with which an inverter can deliver this power. At a low voltage that takes a larger current."""
         return abs(complex(p, q)) / min(self.vm[k], 1.0)
 
-    def behind(self, row, va, source_z):
-        """Impedance of a voltage source in per unit, over the power to which it refers."""
+    def behind(self, row, va, source_z, meant=False):
+        """Impedance of a voltage source in per unit, over the power to which it refers.
+
+        PSS/E fills in j if a file has none. ``meant`` tells that dynamic data make the generator a source behind it.
+        """
         if source_z is not None:
             return source_z / va
         known = self.case.gen_z_pu
-        if known is not None and known[row].imag > 0 and known[row] != 1j:  # PSS/E fills in j without data
+        if known is not None and known[row].imag > 0 and (meant or known[row] != 1j):
             return known[row] / self.base(row)
         return SOURCE_Z / va
 
@@ -533,9 +616,9 @@ def _names(given):
     return {given} if isinstance(given, str) else set(given)
 
 
-def to_circuit(case: Case, *, frequency_hz=None, machines=None, inverters=None, groups=None, breakers=(),
-               leave_out=(), base_kv=None, waves_from_s=50e-6, zero_sequence=(3.0, 3.0, 0.6), source_z_pu=None,
-               flow=None) -> Circuit:
+def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, inverters=None, groups=None,
+               breakers=(), leave_out=(), base_kv=None, waves_from_s=50e-6, zero_sequence=(3.0, 3.0, 0.6),
+               source_z_pu=None, flow=None) -> Circuit:
     """Build a three-phase circuit from a power flow case.
 
     The nodes of bus 16 are ``"16a"``, ``"16b"`` and ``"16c"``. Elements have names such as
@@ -548,12 +631,17 @@ def to_circuit(case: Case, *, frequency_hz=None, machines=None, inverters=None, 
     ----------
     frequency_hz : float, optional
         Rated frequency. A case from a PSS/E file has it, others need it here.
+    dynamics : Dynamics, optional
+        Data of the generators from a DYR file, see :func:`load_psse_dyr`. Every generator in service
+        needs some, unless ``machines`` or ``inverters`` has its bus. If the power flow lies outside
+        a limit of a control, the limit moves there, and a warning tells it.
     machines : "typical", or data by bus number, optional
         By default every generator is a voltage source behind an impedance. With ``"typical"`` all
         are synchronous generators with typical data of a steam turbine, an exciter SEXS and a
         governor TGOV1, except those in ``inverters``. A dictionary such as
         ``{30: {"inertia_s": 4.2}, 31: {}}`` does this for some buses. It gives data of
-        :meth:`qtransient.Circuit.add_synchronous_generator` that replace typical ones.
+        :meth:`qtransient.Circuit.add_synchronous_generator` that replace typical ones, or those of
+        ``dynamics``.
     inverters : data by bus number, or bus numbers, optional
         Generators that are grid-following inverters instead. They keep the active and reactive
         power of the power flow. A dictionary gives data of
@@ -594,6 +682,8 @@ def to_circuit(case: Case, *, frequency_hz=None, machines=None, inverters=None, 
                          "last one is at most 1")
     if waves_from_s is not None and not 0 < waves_from_s < math.inf:
         raise ValueError("waves_from_s must be a positive time in seconds, or None")
+    if not isinstance(dynamics, (Dynamics, type(None))):
+        raise TypeError(f"dynamics: expected what load_psse_dyr gives, not {dynamics!r}")
     if source_z_pu is not None:
         source_z_pu = complex(source_z_pu)
         if not (source_z_pu.real >= 0 and source_z_pu.imag > 0 and cmath.isfinite(source_z_pu)):
@@ -620,7 +710,7 @@ def to_circuit(case: Case, *, frequency_hz=None, machines=None, inverters=None, 
         else:
             made.line(branch, zero, waves_from_s)
     made.loads()
-    made.generators(machines, inverters, source_z_pu)
+    made.generators(machines, inverters, source_z_pu, dynamics)
     made.check_names()
     made.expect()
     return made.net

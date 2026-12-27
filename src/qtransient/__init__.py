@@ -18,12 +18,12 @@ from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
-from .generator import SEXS, TGOV1
 from .linsolve import (
     DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
 )
 from .models import Model
+from .regulators import ESAC1A, ESDC1A, ESDC2A, EXST1, GAST, HYGOV, IEEEG1, IEEEST, SEXS, TGOV1
 from .result import SimulationResult
 from .single_phase_motor import compressor_load
 from .sources import constant, sine, step
@@ -44,7 +44,15 @@ __all__ = [
     "Element",
     "Model",
     "SEXS",
+    "EXST1",
+    "ESDC1A",
+    "ESDC2A",
+    "ESAC1A",
     "TGOV1",
+    "GAST",
+    "HYGOV",
+    "IEEEG1",
+    "IEEEST",
     "compressor_load",
     "simulate",
     "SimulationResult",

@@ -6,8 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, Union
 
-from . import (battery, generator, grid_following, grid_forming, line, models, motor, rectifier, single_phase_motor,
-               transformer)
+from . import (battery, generator, grid_following, grid_forming, line, models, motor, rectifier, regulators,
+               single_phase_motor, transformer)
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -547,12 +547,15 @@ class Circuit:
                                   frequency_hz: float, poles: int, xd_pu: float, xq_pu: float, xd1_pu: float,
                                   xq1_pu: Optional[float] = None, xd2_pu: float, xq2_pu: float, xl_pu: float,
                                   ra_pu: float = 0.0, td10_s: float, tq10_s: Optional[float] = None, td20_s: float,
-                                  tq20_s: float, inertia_s: float, damping_pu: float = 0.0,
-                                  exciter: Optional[generator.SEXS] = None,
-                                  governor: Optional[generator.TGOV1] = None, p_w: Optional[WaveformLike] = None,
-                                  v_pu: WaveformLike = 1.0, angle_deg: float = 0.0, hold_s: Optional[float] = None,
+                                  tq20_s: float, inertia_s: float, damping_pu: float = 0.0, s10: float = 0.0,
+                                  s12: float = 0.0, saturation: Optional[str] = None,
+                                  exciter: Optional[regulators.Exciter] = None,
+                                  governor: Optional[regulators.Governor] = None,
+                                  stabilizer: Optional[regulators.Stabilizer] = None,
+                                  p_w: Optional[WaveformLike] = None, v_pu: WaveformLike = 1.0,
+                                  angle_deg: float = 0.0, hold_s: Optional[float] = None,
                                   neutral: Optional[str] = None, x0_pu: Optional[float] = None) -> "Circuit":
-        """Three-phase synchronous generator with a linear core, and optionally its exciter and governor.
+        """Three-phase synchronous generator, and optionally its exciter, governor and stabilizer.
 
         Parameters
         ----------
@@ -570,14 +573,22 @@ class Circuit:
             Leakage reactance and resistance of the stator.
         td10_s, td20_s, tq10_s, tq20_s : float
             Open-circuit time constants T'_d0, T''_d0, T'_q0 and T''_q0. ``tq10_s``
-            belongs to ``xq1_pu``.
+            belongs to ``xq1_pu``. With an infinite ``td10_s`` the flux of the field stays
+            constant.
         inertia_s, damping_pu : float
             Inertia constant H of generator and turbine, and the torque that resists a
             deviation of the speed, per per unit of it.
-        exciter : SEXS, optional
+        s10, s12, saturation : float, float and str, optional
+            Saturation factors S(1.0) and S(1.2) of the open-circuit curve, as in PSS/E. By
+            default, or if ``s10`` is 0, the core is linear. ``saturation`` is the model of PSS/E
+            that says how it acts: ``"GENROU"``, ``"GENROE"``, ``"GENSAL"`` or ``"GENSAE"``. By default
+            it is ``"GENROU"`` with ``xq1_pu`` and ``"GENSAL"`` without it.
+        exciter : SEXS, EXST1, ESDC1A, ESDC2A or ESAC1A, optional
             Controls the field voltage. Without it the field voltage is constant.
-        governor : TGOV1, optional
+        governor : TGOV1, GAST, HYGOV or IEEEG1, optional
             Controls the turbine. Without it the power of the turbine is constant.
+        stabilizer : IEEEST, optional
+            Adds a signal to the voltage error of the exciter that damps swings.
         p_w : float or callable, optional
             Active power that the generator delivers at the start. Later it is the load
             reference of the governor, or it sets the power of the turbine directly. In a run
@@ -613,8 +624,9 @@ class Circuit:
         generator.add(self, name, nodes, rated_va=rated_va, rated_v=rated_v, frequency_hz=frequency_hz, poles=poles,
                       xd_pu=xd_pu, xq_pu=xq_pu, xd1_pu=xd1_pu, xq1_pu=xq1_pu, xd2_pu=xd2_pu, xq2_pu=xq2_pu,
                       xl_pu=xl_pu, ra_pu=ra_pu, td10_s=td10_s, tq10_s=tq10_s, td20_s=td20_s, tq20_s=tq20_s,
-                      inertia_s=inertia_s, damping_pu=damping_pu, exciter=exciter, governor=governor, p_w=p_w,
-                      v_pu=v_pu, angle_deg=angle_deg, hold_s=hold_s, neutral=neutral, x0_pu=x0_pu)
+                      inertia_s=inertia_s, damping_pu=damping_pu, s10=s10, s12=s12, saturation=saturation,
+                      exciter=exciter, governor=governor, stabilizer=stabilizer, p_w=p_w, v_pu=v_pu,
+                      angle_deg=angle_deg, hold_s=hold_s, neutral=neutral, x0_pu=x0_pu)
         return self
 
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,

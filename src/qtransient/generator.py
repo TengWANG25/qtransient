@@ -1,9 +1,9 @@
-"""Synchronous generator with its exciter and governor.
+"""Synchronous generator with its exciter, governor and stabilizer.
 
 :meth:`qtransient.Circuit.add_synchronous_generator` connects a :class:`Generator` to
 three nodes. It is a model like those that users write, see :mod:`qtransient.models`, so
-the simulation solves its equations together with those of the network. The exciter and
-the governor belong to these equations, so they act without a delay.
+the simulation solves its equations together with those of the network. The controls of
+:mod:`qtransient.regulators` belong to these equations, so they act without a delay.
 
 A generator that starts with a load is a voltage source at first, as in PSCAD. At the
 handover :class:`RunningGenerator` finds the machine that is in steady state there.
@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import cmath
 import math
-from dataclasses import dataclass, fields
 
 from ._operating import SHARE, Device
 from .models import Model, Placed, Running
+from .regulators import BESIDE, KINDS, curve
 from .sources import as_waveform, constant
 
 #: Resistance from each terminal to ground, in per unit. It is the path to ground of a generator behind an open breaker.
@@ -37,139 +37,42 @@ DAMPING, CALM = 0.5, 10e-3
 SWING, LAG = 100.0, 5e-3
 #: Below this speed, in per unit, the torque of the turbine no longer grows.
 SLOWEST = 0.01
-#: A field voltage or a power at the start may lie outside its limits by this much, because of rounding errors.
-BESIDE = 1e-6
+#: Error of the saturation factor in steady state, and the most rounds to find it.
+SETTLED, ROUNDS = 1e-13, 100
 ROOT = math.sqrt(3)
 
 
-class _Control:
-    """What exciters and governors have in common. A drive moves each state, over the time constant of the state."""
+class Core:
+    """Saturation of the iron, in the way of the models GENROU, GENROE, GENSAL and GENSAE of PSS/E.
 
-    def _check(self, positive, zero):
-        """Turn the data into finite numbers and check their signs."""
-        for field in fields(self):
-            value = float(getattr(self, field.name))
-            strict, loose = field.name in positive, field.name in zero
-            if not math.isfinite(value) or (strict and value <= 0) or (loose and value < 0):
-                need = "finite" + " and positive" * strict + " and not negative" * loose
-                raise ValueError(f"{type(self).__name__}: {field.name} must be {need}")
-            object.__setattr__(self, field.name, value)
-
-    def _clip(self, value):
-        low, high = self._limits
-        return min(max(value, low), high)
-
-    def _slopes(self, drives, stop):
-        """Derivatives of the states. The limited one rests unless ``stop`` is 0."""
-        return [0.0 if not seconds or (stop and k == self._limited) else drive / seconds
-                for k, (drive, seconds) in enumerate(zip(drives, self._seconds))]
-
-    def _after(self, value, drive, stop):
-        """Where the limited state rests after a sample: -1 at its lower limit, 1 at its upper one, or 0."""
-        low, high = self._limits
-        if stop:
-            return stop if stop * drive >= 0 else 0
-        return 1 if value > high else -1 if value < low else 0
-
-
-@dataclass(frozen=True)
-class SEXS(_Control):
-    """Simplified excitation system, known as SEXS.
-
-    The voltage error passes a lead-lag block (1 + s ``ta_tb`` ``tb_s``) / (1 + s ``tb_s``) and
-    then the block ``k`` / (1 + s ``te_s``). Its output is the field voltage, which stays
-    between ``emin_pu`` and ``emax_pu``. 1 per unit gives rated voltage at no load. ``tr_s``
-    is the time constant of the voltage measurement.
+    Without saturation a flux linkage u needs a field voltage u. The factor S(u) tells how much more it takes: it
+    is ``s10`` at 1 per unit and ``s12`` at 1.2. GENROU and GENSAL have a quadratic curve that starts at some flux
+    linkage, GENROE and GENSAE an exponential one. In GENSAL only the flux of the field winding counts, in the others
+    that behind the subtransient reactances. So their q axis saturates, too.
     """
 
-    k: float = 100.0
-    ta_tb: float = 0.1
-    tb_s: float = 10.0
-    te_s: float = 0.05
-    emin_pu: float = -5.0
-    emax_pu: float = 5.0
-    tr_s: float = 0.0
+    MODELS = "GENROU", "GENROE", "GENSAL", "GENSAE"
 
-    _states = "_measured", "_lead", "_efd"
-    _limited = 2
+    def __init__(self, kind, s10, s12):
+        self.field = kind == "GENSAL"
+        if kind in ("GENROE", "GENSAE"):
+            if s12 <= s10:
+                raise ValueError("the saturation must grow with the voltage")
+            self.first, self.steep = s10, math.log(s12 / s10) / math.log(1.2)
+            self.factor = self.exponential
+        else:
+            self.first, self.steep = curve(1.0, s10, 1.2, s12)
+            self.factor = self.quadratic
 
-    def __post_init__(self):
-        self._check(positive=("k", "te_s"), zero=("ta_tb", "tb_s", "tr_s"))
-        if self.emin_pu >= self.emax_pu:
-            raise ValueError("SEXS: emin_pu must be smaller than emax_pu")
+    def quadratic(self, u):
+        return self.steep * (u - self.first) ** 2 / u if u > max(self.first, 0.0) else 0.0
 
-    @property
-    def _seconds(self):
-        return self.tr_s, self.tb_s, self.te_s
-
-    @property
-    def _limits(self):
-        return self.emin_pu, self.emax_pu
-
-    def _drives(self, reference, volts, states):
-        measured, lead, efd = states
-        error = reference - (measured if self.tr_s else volts)
-        if not self.tb_s:
-            lead = error
-        return volts - measured, error - lead, self.k * (lead + self.ta_tb * (error - lead)) - efd
-
-    def _at_rest(self, volts, efd):
-        """Reference and states that give this field voltage in steady state."""
-        return volts + efd / self.k, [volts, efd / self.k, efd]
-
-
-@dataclass(frozen=True)
-class TGOV1(_Control):
-    """Steam turbine with its governor, known as TGOV1.
-
-    The load reference minus the deviation of the speed over the droop ``r_pu`` moves the valve,
-    with the time constant ``t1_s`` and between ``vmin_pu`` and ``vmax_pu``. The turbine follows
-    with (1 + s ``t2_s``) / (1 + s ``t3_s``), and ``dt_pu`` is its damping. If ``t2_s`` and
-    ``t3_s`` are zero, it follows at once.
-    """
-
-    r_pu: float = 0.05
-    t1_s: float = 0.5
-    vmax_pu: float = 1.0
-    vmin_pu: float = 0.0
-    t2_s: float = 3.0
-    t3_s: float = 10.0
-    dt_pu: float = 0.0
-
-    _states = "_valve", "_turbine"
-    _limited = 0
-
-    def __post_init__(self):
-        self._check(positive=("r_pu", "t1_s"), zero=("t2_s", "t3_s", "dt_pu"))
-        if self.vmin_pu >= self.vmax_pu:
-            raise ValueError("TGOV1: vmin_pu must be smaller than vmax_pu")
-        if self.t2_s and not self.t3_s:
-            raise ValueError("TGOV1: t3_s must be positive if t2_s is")
-
-    @property
-    def _seconds(self):
-        return self.t1_s, self.t3_s
-
-    @property
-    def _limits(self):
-        return self.vmin_pu, self.vmax_pu
-
-    def _drives(self, reference, faster, states):
-        valve, turbine = states
-        return reference - faster / self.r_pu - valve, self._clip(valve) - turbine
-
-    def _power(self, faster, states):
-        valve, turbine = self._clip(states[0]), states[1]
-        return turbine + (self.t2_s / self.t3_s if self.t3_s else 1.0) * (valve - turbine) - self.dt_pu * faster
-
-    def _at_rest(self, faster, power):
-        """Reference and states that give this power in steady state, at this deviation of the speed."""
-        valve = power + self.dt_pu * faster
-        return valve + faster / self.r_pu, [valve, valve]
+    def exponential(self, u):
+        return self.first * u ** self.steep if u > 0 else 0.0
 
 
 class Generator(Model):
-    """Synchronous machine with a linear core, a field winding, one damper in the d axis and one or two in the q axis.
+    """Synchronous machine with a field winding, one damper in the d axis and one or two in the q axis.
 
     Its states are the currents of the stator in stationary coordinates, the flux linkages of
     the rotor, the speed, and the angle of the q axis in the frame that turns with the rated
@@ -183,10 +86,10 @@ class Generator(Model):
     terminals = "a", "b", "c"
 
     def __init__(self, *, rated_va, rated_v, frequency_hz, poles, ra, xl, d_axis, q_axis, inertia_s, damping_pu, x0,
-                 exciter, governor, p_w, v_pu, angle_deg, hold_s, loose):
+                 core, exciter, governor, stabilizer, p_w, v_pu, angle_deg, hold_s, loose):
         """``d_axis``, ``q_axis``: synchronous, transient and subtransient reactance, then two open-circuit times.
 
-        ``loose`` tells that nobody gave the power.
+        ``core`` is the saturation or None, and ``loose`` tells that nobody gave the power.
         """
         w0 = self._w0 = 2 * math.pi * frequency_hz
         self._va, self._line_v = rated_va, rated_v
@@ -194,7 +97,8 @@ class Generator(Model):
         self._rpm, self._nm = 120 * frequency_hz / poles, rated_va / (2 * w0 / poles)
         self._ra, self._xl, self._x0, self._twice_h, self._damping = ra, xl, x0, 2 * inertia_s, damping_pu
 
-        # Leakage reactances and resistances of the windings of the rotor, see docs/synchronous_generator.md
+        # Leakage reactances and resistances of the windings of the rotor, see docs/synchronous_generator.md. A damper
+        # that changes no reactance does not exist. Its leakage reactance is infinite, and its flux linkage rests.
         def leakage(before, after):
             return 1 / (1 / (after - xl) - 1 / (before - xl)) if after < before else math.inf
 
@@ -205,28 +109,40 @@ class Generator(Model):
         self._rfd, self._r1d = (self._xad + self._xfd) / (w0 * td10), (xd1 - xl + self._x1d) / (w0 * td20)
         self._r1q = (self._xaq + self._x1q) / (w0 * tq10)
         self._r2q = (xq1 - xl + self._x2q) / (w0 * tq20) if tq20 else 0.0  # there may be no second damper
+        self._r1d, self._r1q, self._r2q = (0.0 if r == math.inf else r for r in (self._r1d, self._r1q, self._r2q))
 
-        self._exciter, self._governor, self._field_stop, self._valve_stop = exciter, governor, 0, 0
+        self._core = core
+        self._transient = self._xad / (self._xad + self._xfd)  # voltage behind X'_d per unit of flux of the field
+        # Share of the saturation of the d axis that the q axis has
+        self._other = 0.0 if core is None or core.field or self._x1q == math.inf else self._xaq / self._xad
+
+        self._given = self._exciter = exciter  # as the caller gave it, and with the data that depend on the start
+        self._governor, self._stabilizer, self._field_stop, self._valve_stop = governor, stabilizer, 0, 0
         self.p_w, self.v_pu, self.efd_pu = p_w, v_pu, None  # set-points as functions of time
         self._more_v = self._more_p = 0.0  # what the controls need above their set-points in steady state
         self._held, self._until, self._loose = hold_s > 0, hold_s, loose
         self._source_x = (self._xd2 + self._xq2) / 2
         # The source changes its frequency with its power like the governor, as far as its reactance allows
-        self._droop = min(governor.r_pu if governor else math.inf, SWING * self._source_x / w0)
+        self._droop = min(governor._droop if governor else math.inf, SWING * self._source_x / w0)
         self._seen = self._when = self._found = None
 
         names = "_alpha", "_beta", "_fd", "_1d", "_1q", "_2q", "_speed", "_delta"
         self._zero = len(names)
         names += ("_zero",) * (x0 is not None)
-        self._exc = slice(len(names), len(names) + (len(exciter._states) if exciter else 0))
-        self._gov = slice(self._exc.stop, self._exc.stop + (len(governor._states) if governor else 0))
-        for control in (exciter, governor):
-            names += control._states if control else ()
+        places = [len(names)]
+        for kind, control in dict(_exciter=exciter, _governor=governor, _stabilizer=stabilizer).items():
+            names += tuple(kind + state for state in control._states) if control else ()
+            places.append(len(names))
+        self._exc, self._gov, self._pss = map(slice, places, places[1:])
+        if stabilizer:  # its input is mostly close to zero and passes one state after the other
+            self._chain = 2 + len(stabilizer._states)
         self.states = {**dict.fromkeys(names, 0.0), "_speed": 1.0, "_delta": math.radians(angle_deg)}
         if not self._held:  # the machine turns without a load
             volts = v_pu(0.0)
-            self.states.update(_fd=volts * (1 + self._xfd / self._xad), _1d=volts)
-            self.states.update(zip(names[self._exc.start:], self.controls_at_rest(0.0, volts, volts, 0.0, 1.0)))
+            fd = volts * (1 + self._xfd / self._xad)
+            efd = volts + self.lost(fd, volts, 0.0)[0]
+            self.states.update(_fd=fd, _1d=volts)
+            self.states.update(zip(names[self._exc.start:], self.controls_at_rest(0.0, volts, efd, 0.0, 1.0, 0.0)))
 
     # ------------------------------------------------------------------ windings
     # The simulation calls these functions several times per step. For so few values plain numbers beat arrays.
@@ -254,15 +170,21 @@ class Generator(Model):
     def derivatives(self, t, v, x):
         values, turn, i = self.stator(t, x)
         volts, zero = self.voltage(v)
-        slopes = (self.source if self._held else self.machine)(t, values, turn, volts * turn.conjugate(), i)
+        u = volts * turn.conjugate()
+        slopes = (self.source if self._held else self.machine)(t, values, turn, u, i)
         if self._x0 is not None:
             slopes.append(-self._w0 / self._x0 * (zero + self._ra * values[self._zero]))
         if self._held:  # the controls wait for the handover
-            return slopes + [0.0] * (self._gov.stop - self._exc.start)
+            return slopes + [0.0] * (self._pss.stop - self._exc.start)
+        volts = abs(volts)
+        heard = self.heard(t, values, volts, u, i) if self._stabilizer else 0.0
         if self._exciter:
-            slopes += self._exciter._slopes(self.field(t, abs(volts), values), self._field_stop)
+            current = self.field_current(values, i) if self._exciter._loaded else 0.0
+            slopes += self._exciter._slopes(self.field(t, volts, current, values, heard), self._field_stop)
         if self._governor:
             slopes += self._governor._slopes(self.valve(t, values), self._valve_stop)
+        if self._stabilizer:
+            slopes += self._stabilizer._slopes(self._stabilizer._drives(heard, values[self._pss]), 0)
         return slopes
 
     def subtransient(self, values):
@@ -270,6 +192,16 @@ class Generator(Model):
         _, _, fd, d1, q1, q2 = values[:6]
         return ((self._xd2 - self._xl) * (fd / self._xfd + d1 / self._x1d),
                 (self._xq2 - self._xl) * (q1 / self._x1q + q2 / self._x2q))
+
+    def lost(self, fd, d, q):
+        """Field voltage that the saturation takes in the d axis, and the same for the first damper of the q axis."""
+        if not self._core:
+            return 0.0, 0.0
+        if self._core.field:
+            behind = self._transient * fd
+            return self._core.factor(behind) * behind, 0.0
+        factor = self._core.factor(math.hypot(d, q))
+        return factor * d, factor * q
 
     def torque(self, d, q, i_d, i_q):
         return d * i_q - q * i_d + (self._xq2 - self._xd2) * i_d * i_q
@@ -280,9 +212,14 @@ class Generator(Model):
         w0, i_d, i_q = self._w0, -i.imag, i.real
         (d, q), part_d, part_q = self.subtransient(values), self._xd2 - self._xl, self._xq2 - self._xl
         gap_d, gap_q = d - part_d * i_d, q - part_q * i_q  # flux linkages across the air gap
-        d_fd = w0 * self._rfd * (self.field_voltage(t, values) / self._xad - (fd - gap_d) / self._xfd)
+        lost_d, lost_q = self.lost(fd, d, q)
+        efd = self.field_voltage(t, values, abs(u), self._xad / self._xfd * (fd - gap_d) + lost_d)
+        d_fd = w0 * self._rfd * (efd / self._xad - (fd - gap_d) / self._xfd)
         d_1d = w0 * self._r1d * (gap_d - d1) / self._x1d
         d_1q, d_2q = w0 * self._r1q * (gap_q - q1) / self._x1q, w0 * self._r2q * (gap_q - q2) / self._x2q
+        if self._core:
+            d_fd -= w0 * self._rfd * lost_d / self._xad
+            d_1q -= w0 * self._r1q * lost_q / self._xad
         # Voltage of the subtransient flux. What the terminals and the resistance leave of it changes the current
         behind = complex(speed * d + part_q / w0 * (d_1q / self._x1q + d_2q / self._x2q),
                          speed * q - part_d / w0 * (d_fd / self._xfd + d_1d / self._x1d))
@@ -309,16 +246,36 @@ class Generator(Model):
                 (wanted - speed) / LAG, self._w0 * (speed - 1)]
 
     # ----------------------------------------------------------------- controls
-    def field(self, t, volts, values):
-        """What drives the states of the exciter."""
-        return self._exciter._drives(self.v_pu(t) + self._more_v, volts, values[self._exc])
+    def heard(self, t, values, volts, u, i):
+        """Input of the stabilizer."""
+        kind = self._stabilizer.signal
+        if kind == "speed":
+            return values[6] - 1
+        if kind == "voltage":
+            return volts
+        power = (u * i.conjugate()).real
+        return power if kind == "power" else self.turbine(t, values) - power
+
+    def field(self, t, volts, current, values, heard):
+        """What drives the states of the exciter. ``heard`` is the input of the stabilizer."""
+        exciter, states, stop = self._exciter, values[self._exc], self._field_stop
+        if stop and exciter._moves:  # the state is where its limit is now
+            states[exciter._limited] = exciter._limits_at(volts)[stop > 0]
+        more = self._stabilizer._signal(heard, volts, values[self._pss]) if self._stabilizer else 0.0
+        return exciter._drives(self.v_pu(t) + self._more_v + more, volts, current, states)
 
     def valve(self, t, values):
         """What drives the states of the governor."""
         return self._governor._drives(self.p_w(t) / self._va + self._more_p, values[6] - 1, values[self._gov])
 
-    def field_voltage(self, t, values):
-        return self._exciter._clip(values[self._exc.stop - 1]) if self._exciter else self.efd_pu(t)
+    def field_current(self, values, i):
+        """In per unit of the one that gives rated voltage without a load, if the core did not saturate."""
+        d, q = self.subtransient(values)
+        return (self._xad / self._xfd * (values[2] - d + (self._xd2 - self._xl) * -i.imag)
+                + self.lost(values[2], d, q)[0])
+
+    def field_voltage(self, t, values, volts, current):
+        return self._exciter._field(volts, current, values[self._exc]) if self._exciter else self.efd_pu(t)
 
     def turbine(self, t, values):
         """Mechanical power in per unit."""
@@ -326,10 +283,14 @@ class Generator(Model):
             return self._governor._power(values[6] - 1, values[self._gov])
         return self.p_w(t) / self._va + self._more_p
 
-    def controls_at_rest(self, t, volts, efd, power, speed):
-        """States of the exciter and the governor in steady state. The set-points keep their values."""
+    def controls_at_rest(self, t, volts, efd, power, speed, delivers):
+        """States of the controls in steady state. The set-points keep their values.
+
+        ``power`` is that of the turbine and ``delivers`` that of the generator.
+        """
         states, reference = [], power
         if self._exciter:
+            self._exciter = self._given._completed(efd)
             wanted, states = self._exciter._at_rest(volts, efd)
             self._more_v = wanted - self.v_pu(t)
         else:
@@ -340,7 +301,26 @@ class Generator(Model):
         if self.p_w is None:
             self.p_w = constant(power * self._va)
         self._more_p = reference - self.p_w(t) / self._va
+        if self._stabilizer:
+            heard = {"speed": speed - 1, "voltage": volts, "power": delivers, "accelerating power": power - delivers}
+            states = states + self._stabilizer._at_rest(heard[self._stabilizer.signal])
         return states
+
+    def missed(self, volts, efd, power, speed):
+        """Controls that cannot carry this load in steady state, and what has to lie between their limits.
+
+        A limit that is missed by no more than small errors moves there.
+        """
+        found = []
+        for place, at in (("_exciter", (volts, efd)), ("_governor", (speed - 1, power))):
+            control = getattr(self, place)
+            if control and (beyond := control._beyond(*at)):
+                upper, value = beyond
+                if abs(value - control._range[upper]) > BESIDE:
+                    found.append((control, value))
+                else:
+                    setattr(self, place, control._with_end(upper, value))
+        return found
 
     # -------------------------------------------------------------- steady state
     def driven(self, u, i, speed):
@@ -348,46 +328,79 @@ class Generator(Model):
         return ((u * i.conjugate()).real + self._ra * abs(i) ** 2) / speed
 
     def excited(self, u, i, speed, extra=0.0):
-        """Angle from the voltage u to the q axis, field voltage, and the current in the frame of the rotor.
+        """Steady state with the voltage u and the current i.
 
-        ``extra`` is what the trapezoidal rule adds to the speed at the subtransient reactances.
+        Return the angle from u to the q axis, the field voltage, the current in the frame of the rotor, the flux
+        linkages of the rotor, and the torque of the machine. ``extra`` is what the trapezoidal rule adds to the
+        speed at the subtransient reactances.
         """
-        behind = u + complex(self._ra, speed * self._xq + extra * self._xd2) * i
-        angle = cmath.phase(behind) if behind else 0.0
-        back = cmath.exp(-1j * angle)
-        u, i = u * back, i * back
-        return angle, (u.real + self._ra * i.real - extra * self._xq2 * i.imag) / speed - self._xd * i.imag, i
+        xq, factor, lost_d, lost_q, more_q = self._xq, 0.0, 0.0, 0.0, 0.0
+        for _ in range(ROUNDS):
+            behind = u + complex(self._ra, speed * xq + extra * self._xd2) * i
+            angle = cmath.phase(behind) if behind else 0.0
+            back = cmath.exp(-1j * angle)
+            across, own = u * back, i * back
+            i_d, i_q = -own.imag, own.real
+            efd = (across.real + self._ra * own.real - extra * self._xq2 * own.imag) / speed - self._xd * own.imag
+            gap_d, gap_q = efd - self._xad * i_d, -self._xaq * i_q
+            fd = gap_d + self._xfd / self._xad * efd
+            if not self._core:
+                break
+            d, q, more_q = efd - (self._xd - self._xd2) * i_d, (self._xq2 - xq) * i_q, (self._xq - xq) * i_q
+            lost_d, lost_q = self.lost(fd, d, q)
+            before, factor = factor, self._core.factor(math.hypot(d, q)) if self._other else 0.0
+            if abs(factor - before) <= SETTLED:
+                break
+            xq = self._xq2 + (self._xq - self._xq2) / (1 + self._other * factor)  # as far as saturation leaves it
+        torque = efd * i_q + (self._xq - self._xd) * i_d * i_q - more_q * i_d
+        gap_q += more_q
+        q1 = gap_q - self._x1q * lost_q / self._xad if self._other else gap_q
+        return angle, efd + lost_d, own, [fd, gap_d, q1, gap_q], torque
+
+    def make_room(self, u, i):
+        """Move limits of the controls that exclude the steady state with this voltage and current at rated speed.
+
+        Return what has changed.
+        """
+        _, efd, *_, torque = self.excited(u, i, 1.0)
+        told, exciter = [], self._given and self._given._completed(efd)
+        for place, control, at in (("_given", exciter, (abs(u), efd)), ("_governor", self._governor, (0.0, torque))):
+            beyond = control and control._beyond(*at)
+            if beyond and abs(beyond[1] - control._range[beyond[0]]) > BESIDE:  # a run gets over the rest
+                before, after = getattr(self, place), getattr(self, place)._with_end(*beyond)
+                setattr(self, place, after)
+                told += [f"{type(control).__name__} {end} from {getattr(before, end):.4g} to {getattr(after, end):.4g}"
+                         for end in vars(before) if end[0] != "_" and getattr(before, end) != getattr(after, end)]
+        self._exciter = self._given and self._given._completed(efd)
+        return told
 
     def take_over(self, t, x, u, i, speed, torque):
-        """Become the machine that is in steady state with these mean values. Return its states and its excitation.
+        """Become the machine that is in steady state with these mean values. Return its states and what it misses.
 
         The currents go on without a jump.
         """
         values, *_ = self.stator(t, x)
-        angle, efd, i = self.excited(u, i, speed)
-        gap_d, gap_q = efd + self._xad * i.imag, -self._xaq * i.real
+        angle, efd, _, rotor, _ = self.excited(u, i, speed)
         power = speed * (torque + self._damping * (speed - 1))
         self._held, self._seen = False, None
-        states = [*values[:2], gap_d + self._xfd / self._xad * efd, gap_d, gap_q, gap_q, speed, values[7] + angle,
-                  *values[self._zero:self._exc.start]]
-        return states + self.controls_at_rest(t, abs(u), efd, power, speed), efd, power
+        states = [*values[:2], *rotor, speed, values[7] + angle, *values[self._zero:self._exc.start]]
+        states += self.controls_at_rest(t, abs(u), efd, power, speed, (u * i.conjugate()).real)
+        return states, self.missed(abs(u), efd, power, speed)
 
     def settle(self, u, i, second, zero, speed, extra):
-        """Be the machine that delivers the current i at the voltage u in steady state. Return its states.
+        """Be the machine that delivers the current i at the voltage u in steady state.
 
-        All are space vectors at t = 0. ``second`` and ``zero`` are currents of the other sequences.
+        All are space vectors at t = 0. ``second`` and ``zero`` are currents of the other sequences. Return the states
+        and what the controls miss.
         """
-        angle, efd, own = self.excited(u, i, speed, extra)
-        i_d, i_q = -own.imag, own.real
-        gap_d, gap_q = efd - self._xad * i_d, -self._xaq * i_q
-        torque = efd * i_q + (self._xq - self._xd) * i_d * i_q
-        power = speed * (torque + self._damping * (speed - 1))
+        angle, efd, _, rotor, torque = self.excited(u, i, speed, extra)
+        power, delivers = speed * (torque + self._damping * (speed - 1)), (u * i.conjugate()).real
         if self._loose:
-            self.p_w = constant((u * i.conjugate()).real * self._va)
+            self.p_w = constant(delivers * self._va)
         self._held, self._seen, i = False, None, i + second
-        states = [i.real, i.imag, gap_d + self._xfd / self._xad * efd, gap_d, gap_q, gap_q, speed, angle + math.pi / 2]
-        return states + [zero] * (self._x0 is not None) + self.controls_at_rest(0.0, abs(u), efd, power, speed), (
-            efd, power)
+        states = [i.real, i.imag, *rotor, speed, angle + math.pi / 2] + [zero] * (self._x0 is not None)
+        states += self.controls_at_rest(0.0, abs(u), efd, power, speed, delivers)
+        return states, self.missed(abs(u), efd, power, speed)
 
     # ------------------------------------------------------------------- results
     def outputs(self, t, v, x):
@@ -395,19 +408,24 @@ class Generator(Model):
         volts, _ = self.voltage(v)
         u, speed, delta = volts * turn.conjugate(), values[6], values[7]
         if self._held:  # what a machine in steady state would have
-            angle, efd, _ = self.excited(u, i, speed)
+            angle, efd, *_ = self.excited(u, i, speed)
             delta, ifd, torque = delta + angle, efd, self.driven(u, i, speed)
             power = speed * torque
         else:
             (d, q), i_d, i_q = self.subtransient(values), -i.imag, i.real
-            efd, power, torque = self.field_voltage(t, values), self.turbine(t, values), self.torque(d, q, i_d, i_q)
-            ifd = self._xad / self._xfd * (values[2] - d + (self._xd2 - self._xl) * i_d)
+            ifd = self.field_current(values, i)
+            efd, power = self.field_voltage(t, values, abs(volts), ifd), self.turbine(t, values)
+            torque = self.torque(d, q, i_d, i_q)
         i_a, i_b, i_c = self.currents(t, v, x)
         v_a, v_b, v_c = v.tolist()
-        return {"rpm": speed * self._rpm, "delta": math.degrees(delta), "v": self._line_v * abs(volts),
-                "p": -(v_a * i_a + v_b * i_b + v_c * i_c),
-                "q": -((v_b - v_c) * i_a + (v_c - v_a) * i_b + (v_a - v_b) * i_c) / ROOT,
-                "efd": efd, "ifd": ifd, "torque": torque * self._nm, "pm": power * self._va}
+        found = {"rpm": speed * self._rpm, "delta": math.degrees(delta), "v": self._line_v * abs(volts),
+                 "p": -(v_a * i_a + v_b * i_b + v_c * i_c),
+                 "q": -((v_b - v_c) * i_a + (v_c - v_a) * i_b + (v_a - v_b) * i_c) / ROOT,
+                 "efd": efd, "ifd": ifd, "torque": torque * self._nm, "pm": power * self._va}
+        if self._stabilizer:
+            found["vs"] = 0.0 if self._held else self._stabilizer._signal(
+                self.heard(t, values, abs(volts), u, i), abs(volts), values[self._pss])
+        return found
 
 
 class PlacedGenerator(Placed):
@@ -426,7 +444,7 @@ class GeneratorAtWork(Device):
         model = self.model = running.model
         super().__init__(running, running.data.nodes, running.data.back, model._volts, model._amps, model._w0)
         self.power = None if model._loose else model.p_w(0.0) / model._va
-        self.droop = model._governor.r_pu if model._governor else None
+        self.droop = model._governor._droop if model._governor else None
         self.level, self.angle = model.v_pu(0.0), model.states["_delta"] - math.pi / 2
 
     def others(self, field):
@@ -440,9 +458,9 @@ class GeneratorAtWork(Device):
 
     def begin(self, v, i, u, field, zero):
         second, single = self.others(field)
-        states, needs = self.model.settle(v, i, -(second * self.second).conjugate(), -(single * zero).real,
-                                          field.w / self.w0, (field.rate - field.w) / self.w0)
-        self.running.within_limits(*needs, "in steady state")
+        states, missed = self.model.settle(v, i, -(second * self.second).conjugate(), -(single * zero).real,
+                                           field.w / self.w0, (field.rate - field.w) / self.w0)
+        self.running.within_limits(missed, "in steady state")
         return states
 
 
@@ -463,20 +481,26 @@ class RunningGenerator(Running):
         if model._held:
             self.collect(now, v, x)
             return
-        values = x.tolist()
-        if model._exciter:
-            drives = model.field(now.t, abs(model.voltage(v)[0]), values)
-            self.limit(model._exciter, "_field_stop", model._exc, values, drives)
-        if model._governor:
-            self.limit(model._governor, "_valve_stop", model._gov, values, model.valve(now.t, values))
+        exciter, governor = model._exciter, model._governor
+        if exciter and exciter._limited is not None:
+            values, turn, i = model.stator(now.t, x)
+            volts = model.voltage(v)[0]
+            u, volts = volts * turn.conjugate(), abs(volts)
+            heard = model.heard(now.t, values, volts, u, i) if model._stabilizer else 0.0
+            drives = model.field(now.t, volts, model.field_current(values, i), values, heard)
+            self.limit(exciter, "_field_stop", model._exc, values, drives, exciter._limits_at(volts))
+        if governor:
+            values = x.tolist()
+            self.limit(governor, "_valve_stop", model._gov, values, model.valve(now.t, values), governor._limits)
 
-    def limit(self, control, name, place, values, drives):
+    def limit(self, control, name, place, values, drives, limits):
         """Let the limited state of a control rest at its limit, or let it go."""
         k, stop = place.start + control._limited, getattr(self.model, name)
-        after = control._after(values[k], drives[control._limited], stop)
+        after = control._after(values[k], drives[control._limited], stop, limits)
         if after != stop:
             setattr(self.model, name, after)
-            self.coupling.jump(self.place.start + k, [control._clip(values[k])])
+            value = limits[stop > 0] if stop and control._moves else min(max(values[k], limits[0]), limits[1])
+            self.coupling.jump(self.place.start + k, [value])
 
     def collect(self, now, v, x):
         """Keep the last cycle of the source. At the handover the machine begins with its mean values."""
@@ -488,18 +512,16 @@ class RunningGenerator(Running):
             del self.past[0]
         if t < model._until - 1e-6 * now.dt:
             return
-        states, efd, power = model.take_over(t, x, *self.means(t - cycle))
-        self.within_limits(efd, power, f"at t = {t:g} s")
+        states, missed = model.take_over(t, x, *self.means(t - cycle))
+        self.within_limits(missed, f"at t = {t:g} s")
         self.coupling.jump(self.place.start, states)
 
-    def within_limits(self, efd, power, when):
-        """Raise an error if the exciter or the governor cannot give this."""
-        model = self.model
-        for control, value, what in ((model._exciter, efd, "field voltage"), (model._governor, power, "turbine power")):
-            if control and abs(control._clip(value) - value) > BESIDE:
-                low, high = control._limits
-                raise ValueError(f"{self.data.name}: {when} the load needs a {what} of {value:.3g} per unit, "
-                                 f"but {type(control).__name__} gives {low:g} to {high:g}")
+    def within_limits(self, missed, when):
+        """Raise an error if the exciter or the governor cannot give what the load needs."""
+        for control, value in missed:
+            low, high = control._range
+            raise ValueError(f"{self.data.name}: {when} the load needs a {control._what} of {value:.3g} per unit, but "
+                             f"{type(control).__name__} gives {low:g} to {high:g}")
 
     def means(self, begin):
         """Mean values from ``begin`` to the last sample, by the trapezoidal rule."""
@@ -520,8 +542,8 @@ class RunningGenerator(Running):
 
 
 def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, poles, xd_pu, xq_pu, xd1_pu, xq1_pu, xd2_pu, xq2_pu,
-        xl_pu, ra_pu, td10_s, tq10_s, td20_s, tq20_s, inertia_s, damping_pu, exciter, governor, p_w, v_pu, angle_deg,
-        hold_s, neutral, x0_pu) -> None:
+        xl_pu, ra_pu, td10_s, tq10_s, td20_s, tq20_s, inertia_s, damping_pu, s10, s12, saturation, exciter, governor,
+        stabilizer, p_w, v_pu, angle_deg, hold_s, neutral, x0_pu) -> None:
     """Connect a generator to a circuit. See Circuit.add_synchronous_generator."""
     from .circuit import Assembly, is_ground
 
@@ -544,20 +566,39 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, poles, xd_pu, 
     if (xq1_pu is None) != (tq10_s is None):
         raise ValueError(f"{name}: a second damper in the q axis needs both xq1_pu and tq10_s")
     data = dict(xd_pu=xd_pu, xd1_pu=xd1_pu, xd2_pu=xd2_pu, xq_pu=xq_pu, xq1_pu=xq1_pu, xq2_pu=xq2_pu, xl_pu=xl_pu,
-                td10_s=td10_s, td20_s=td20_s, tq10_s=tq10_s, tq20_s=tq20_s, inertia_s=inertia_s)
+                td20_s=td20_s, tq10_s=tq10_s, tq20_s=tq20_s, inertia_s=inertia_s)
     data = {key: number(key, value) for key, value in data.items() if value is not None}
-    for keys in ("xd_pu", "xd1_pu", "xd2_pu", "xl_pu"), ("xq_pu", "xq1_pu", "xq2_pu", "xl_pu"):
-        keys = [key for key in keys if key in data]
-        if any(data[one] <= data[two] for one, two in zip(keys, keys[1:])):
-            raise ValueError(f"{name}: the reactances must satisfy {' > '.join(keys)}")
+    data["td10_s"] = math.inf if td10_s == math.inf else number("td10_s", td10_s)  # a field that keeps its flux
+    for order in ("xd_pu > xd1_pu >= xd2_pu > xl_pu", "xq_pu >= xq1_pu >= xq2_pu > xl_pu"):
+        first, *rest = order.split()
+        for sign, second in zip(rest[::2], rest[1::2]):
+            if second not in data:
+                continue
+            if data[first] < data[second] or (sign == ">" and data[first] == data[second]):
+                order = order if "xq1_pu" in data else order.replace("xq1_pu >= ", "")
+                raise ValueError(f"{name}: the reactances must satisfy {order}")
+            first = second
     d_axis = [data[key] for key in ("xd_pu", "xd1_pu", "xd2_pu", "td10_s", "td20_s")]
     if xq1_pu is None:  # the only damper has the subtransient data
         q_axis = [data["xq_pu"], data["xq2_pu"], data["xq2_pu"], data["tq20_s"], 0.0]
     else:
         q_axis = [data[key] for key in ("xq_pu", "xq1_pu", "xq2_pu", "tq10_s", "tq20_s")]
-    for label, control, kind in (("exciter", exciter, SEXS), ("governor", governor, TGOV1)):
-        if control is not None and not isinstance(control, kind):
-            raise TypeError(f"{name}: {label} must be a qtransient.{kind.__name__} or None")
+    s10, s12, core = number("s10", s10, zero=True), number("s12", s12, zero=True), None
+    if saturation is None:
+        saturation = "GENSAL" if xq1_pu is None else "GENROU"
+    elif saturation not in Core.MODELS:
+        raise ValueError(f"{name}: saturation must be one of {', '.join(Core.MODELS)}")
+    if s10 and s12:
+        try:
+            core = Core(saturation, s10, s12)
+        except ValueError:
+            raise ValueError(f"{name}: s12 must be larger than s10, since the saturation grows with the flux") from None
+    for label, control in dict(exciter=exciter, governor=governor, stabilizer=stabilizer).items():
+        if control is not None and not isinstance(control, KINDS[label]):
+            names = ", ".join(f"qtransient.{kind.__name__}" for kind in KINDS[label])
+            raise TypeError(f"{name}: {label} must be one of {names}, or None")
+    if stabilizer and not exciter:
+        raise ValueError(f"{name}: a stabilizer acts through an exciter, so it needs one")
 
     loose, p_w, angle_deg = p_w is None, None if p_w is None else as_waveform(p_w), float(angle_deg)
     if hold_s is None:
@@ -580,8 +621,9 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, poles, xd_pu, 
         raise ValueError(f"{name}: x0_pu has no effect without a neutral")
     machine = Generator(
         **base, poles=int(poles), ra=number("ra_pu", ra_pu, zero=True), xl=data["xl_pu"], d_axis=d_axis, q_axis=q_axis,
-        inertia_s=data["inertia_s"], damping_pu=number("damping_pu", damping_pu, zero=True), x0=x0_pu, exciter=exciter,
-        governor=governor, p_w=p_w, v_pu=as_waveform(v_pu), angle_deg=angle_deg, hold_s=hold_s, loose=loose)
+        inertia_s=data["inertia_s"], damping_pu=number("damping_pu", damping_pu, zero=True), x0=x0_pu, core=core,
+        exciter=exciter, governor=governor, stabilizer=stabilizer, p_w=p_w, v_pu=as_waveform(v_pu),
+        angle_deg=angle_deg, hold_s=hold_s, loose=loose)
 
     labels = tuple(f"{name}:{phase}" for phase in machine.terminals)  # currents into the machine
     ends = [*zip(machine.terminals, nodes), *([("neutral", neutral)] if neutral else [])]
@@ -595,6 +637,6 @@ def add(circuit, name, nodes, *, rated_va, rated_v, frequency_hz, poles, xd_pu, 
     circuit._names |= {name, *labels, *currents}
     circuit._models[name] = Assembly(
         f"S {name:<8} {','.join(nodes)}  synchronous generator, {base['rated_va']:g} VA, {base['rated_v']:g} V, "
-        f"{int(poles)} poles" + "".join(f", {type(part).__name__}" for part in (exciter, governor) if part),
+        f"{int(poles)} poles" + "".join(f", {type(part).__name__}" for part in (exciter, governor, stabilizer) if part),
         frozenset(free), frozenset([*free, *labels]), currents)
     circuit._controlled[name] = PlacedGenerator(name, machine, nodes, (neutral or "0",) * 3, False, labels)
