@@ -220,7 +220,7 @@ The voltage and both powers follow from the values of the three phases at one in
 
 ## Start with a load
 
-A generator has no current at the start of a run, also with [`start="steady"`](steady_start.md).
+In a run that [starts in steady state](steady_start.md) the generator delivers `p_w` at the voltage `v_pu` from the first sample on. Without `p_w` it delivers what the others leave. It does not need `hold_s`. The rest of this section is about runs from rest, where a generator has no current at the start.
 
 **Without `p_w`** the machine turns with its full flux from the start and has no load. Connect the rest of the circuit with switches, or let it take the inrush.
 

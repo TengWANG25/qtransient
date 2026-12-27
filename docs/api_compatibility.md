@@ -82,7 +82,8 @@ shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 `add_single_phase_motor` with `compressor_load`
 ([guide](single_phase_motor.md)), which came with 1.0.0rc6, and for
 `simulate(..., start="steady")` with the attribute `before_start` of a source
-([guide](steady_start.md)), which is new. Pin an exact
+([guide](steady_start.md)), which is new, including the operating points of
+machines and inverters at the start. Pin an exact
 version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
