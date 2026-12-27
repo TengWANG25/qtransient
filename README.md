@@ -164,7 +164,7 @@ Generators, motors and inverters start in steady state too, at the operating poi
 
 ![Currents of the circuit that trips, power between the areas and frequency of the generators](examples/two_area_system.png)
 
-The [guide](docs/steady_start.md) lists what every device holds at the start and shows a source that changes later. Version 1.0.0rc6 on PyPI does not have this option yet, so it needs the [development version](docs/steady_start.md).
+The [guide](docs/steady_start.md) lists what every device holds at the start and shows a source that changes later. A start in steady state needs version 1.0.0rc7 or later.
 
 ## Add a transmission line
 

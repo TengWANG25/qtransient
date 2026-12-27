@@ -1,12 +1,6 @@
 # Start in steady state
 
-By default all voltages and currents are zero at the start, so a run first energizes the network. With `start="steady"` it starts in steady state, as if everything had been in operation for a long time. Generators and inverters then deliver the power that you set, as in a power flow, and motors turn with their loads. Version 1.0.0rc6 on PyPI does not have this option yet, so install the development version:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
-
-The option is experimental and can still change.
+By default all voltages and currents are zero at the start, so a run first energizes the network. With `start="steady"` it starts in steady state, as if everything had been in operation for a long time. Generators and inverters then deliver the power that you set, as in a power flow, and motors turn with their loads. The option needs version 1.0.0rc7 or later. It is experimental and can still change.
 
 ## A fault on a line in operation
 
