@@ -1,0 +1,26 @@
+/ Dynamic data of the two-area system, on 900 MVA per generator. The machines, their exponential saturation and the
+/ stabilizers are those of L. Lima, Report on the 2-area, 4-generator system, IEEE PES Task Force on Benchmark Systems
+/ for Stability Controls, 2014, tables 7 and 10. The exciter is the one of its table 9 as an EXST1.
+/
+/ Bus Model    ID  T'd0  T''d0 T'q0  T''q0  H      D    Xd    Xq    X'd   X'q    X''d   Xl    S(1.0)  S(1.2)
+  1 'GENROE'   1   8.0   0.03  0.4   0.05   6.5    0.0  1.8   1.7   0.3   0.55   0.25   0.2   0.0392  0.2672 /
+  2 'GENROE'   1   8.0   0.03  0.4   0.05   6.5    0.0  1.8   1.7   0.3   0.55   0.25   0.2   0.0392  0.2672 /
+  3 'GENROE'   1   8.0   0.03  0.4   0.05   6.175  0.0  1.8   1.7   0.3   0.55   0.25   0.2   0.0392  0.2672 /
+  4 'GENROE'   1   8.0   0.03  0.4   0.05   6.175  0.0  1.8   1.7   0.3   0.55   0.25   0.2   0.0392  0.2672 /
+/
+/                  TR    VIMAX VIMIN TC     TB     KA   TA    VRMAX VRMIN KC     KF     TF
+  1 'EXST1'    1   0.01  99.0 -99.0  1.0    1.0  200.0  0.0   4.0  -4.0   0.0    0.0    1.0 /
+  2 'EXST1'    1   0.01  99.0 -99.0  1.0    1.0  200.0  0.0   4.0  -4.0   0.0    0.0    1.0 /
+  3 'EXST1'    1   0.01  99.0 -99.0  1.0    1.0  200.0  0.0   4.0  -4.0   0.0    0.0    1.0 /
+  4 'EXST1'    1   0.01  99.0 -99.0  1.0    1.0  200.0  0.0   4.0  -4.0   0.0    0.0    1.0 /
+/
+/                 Input Bus A1   A2   A3   A4   A5   A6
+/                  T1    T2    T3    T4     T5     T6   KS    LSMAX LSMIN VCU  VCL
+  1 'IEEEST'   1   1     0   0.0  0.0  0.0  0.0  0.0  0.0
+                   0.08  0.015 0.08  0.015  10.0  10.0  10.0  0.05 -0.05  0.0  0.0 /
+  2 'IEEEST'   1   1     0   0.0  0.0  0.0  0.0  0.0  0.0
+                   0.08  0.015 0.08  0.015  10.0  10.0  10.0  0.05 -0.05  0.0  0.0 /
+  3 'IEEEST'   1   1     0   0.0  0.0  0.0  0.0  0.0  0.0
+                   0.08  0.015 0.08  0.015  10.0  10.0  10.0  0.05 -0.05  0.0  0.0 /
+  4 'IEEEST'   1   1     0   0.0  0.0  0.0  0.0  0.0  0.0
+                   0.08  0.015 0.08  0.015  10.0  10.0  10.0  0.05 -0.05  0.0  0.0 /

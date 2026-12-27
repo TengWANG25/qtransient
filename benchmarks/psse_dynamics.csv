@@ -1,0 +1,27 @@
+case,files,quantity,unit,swing,difference,phasor_difference
+GENROU,GENROU/ThreeBus_GENROU.dyr,rotor angle at bus 102,degree,4.322,0.009363,0.003807
+GENROU without saturation,GENROU/ThreeBus_GENROU_NO_SAT.dyr,rotor angle at bus 102,degree,9.235,0.009732,0.00393
+"GENROU, much saturation",GENROU/ThreeBus_GENROU_HIGH_SAT.dyr,rotor angle at bus 102,degree,3.047,0.009925,0.00333
+GENROE,GENROE/ThreeBus_GENROE.dyr,rotor angle at bus 102,degree,7.443,0.01075,0.004533
+"GENROE, much saturation",GENROE/ThreeBus_GENROE_HIGH_SAT.dyr,rotor angle at bus 102,degree,6.549,0.01059,0.004462
+GENSAL,GENSAL/ThreeBus_GENSAL.dyr,rotor angle at bus 102,degree,1.295,0.02283,0.001188
+GENSAE,GENSAE/ThreeBus_GENSAE.dyr,rotor angle at bus 102,degree,1.505,0.02677,0.001535
+"GENROU, SEXS",SEXS/ThreeBus_SEXS.dyr,voltage at bus 102,per unit,0.03764,0.0009576,4.731e-05
+"GENROU, SEXS",SEXS/ThreeBus_SEXS.dyr,field voltage at bus 102,per unit,0.3662,0.001264,1.267e-05
+"GENROU, ESAC1A",AC1A/ThreeBus_ESAC1A_SAT.dyr,rotor angle at bus 102,degree,13.94,0.05028,0.01144
+"GENROU, ESAC1A",AC1A/ThreeBus_ESAC1A_SAT.dyr,voltage at bus 102,per unit,0.04,0.0009577,4.724e-05
+"GENSAL, EXST1, HYGOV",EXST1/TVC_System.dyr,voltage at bus 2,per unit,0.07223,0.00243,0.000256
+"GENSAL, EXST1, HYGOV",EXST1/TVC_System.dyr,speed at bus 2,per unit,0.008395,0.000244,4.667e-05
+"GENSAL, EXST1, HYGOV",EXST1/TVC_System.dyr,field voltage at bus 2,per unit,3.93,0.1146,0.03686
+"GENROU, ESAC1A, TGOV1",TGOV1/ThreeBus_TGOV1.dyr,rotor angle at bus 102,degree,13.66,0.06782,0.01907
+"GENROU, ESAC1A, TGOV1",TGOV1/ThreeBus_TGOV1.dyr,field voltage at bus 102,per unit,1.446,0.01576,0.003823
+"GENROU, ESAC1A, GAST",GAST/ThreeBus_GAST.dyr,rotor angle at bus 102,degree,13.93,0.07017,0.0182
+"GENROU, ESAC1A, GAST",GAST/ThreeBus_GAST.dyr,field voltage at bus 102,per unit,1.444,0.01575,0.003847
+"GENROU, SEXS, HYGOV",HYGOV/ThreeBus_HYGOV.dyr,voltage at bus 102,per unit,0.04199,0.001051,4.812e-05
+"GENROU, SEXS, HYGOV",HYGOV/ThreeBus_HYGOV.dyr,rotor angle at bus 102,degree,10.23,0.01121,0.006215
+"GENROU, SEXS, HYGOV",HYGOV/ThreeBus_HYGOV.dyr,speed at bus 102,per unit,0.0005724,2.293e-06,1.277e-06
+"GENROU, SEXS, IEEEST",IEEEST/ThreeBus_IEEEST_with_filter.dyr,field voltage at bus 102,per unit,0.3659,0.001265,1.178e-05
+"GENROU, SEXS, IEEEST",IEEEST/ThreeBus_IEEEST_with_filter.dyr,voltage at bus 102,per unit,0.03766,0.0009576,4.731e-05
+nine generators at two buses,MultiGen/FourBus_multigen.dyr,speed at bus 102,per unit,0.01194,0.001034,6.098e-05
+nine generators at two buses,MultiGen/FourBus_multigen.dyr,voltage at bus 102,per unit,0.02532,0.002346,0.0001224
+nine generators at two buses,MultiGen/FourBus_multigen.dyr,voltage at bus 104,per unit,0.02507,0.002331,0.0001208

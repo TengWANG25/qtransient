@@ -48,7 +48,6 @@ from .case import (
     BUS_I,
     BUS_TYPE,
     F_BUS,
-    GEN_BUS,
     GEN_STATUS,
     GS,
     MBASE,
@@ -126,15 +125,12 @@ def write_psse_raw(case: Case, path: str | Path, q_limits: bool = True, frequenc
             w(f"{int(b[BUS_I])}, '1', 1, {_f(b[GS])}, {_f(b[BS])}")
     w("0 / END OF FIXED SHUNT DATA, BEGIN GENERATOR DATA")
 
-    gen_count: dict[int, int] = defaultdict(int)
-    for g in case.gen:
-        n = int(g[GEN_BUS])
-        gen_count[n] += 1
+    for g, (n, name) in zip(case.gen, case.units()):
         qt, qb = (g[QMAX], g[QMIN]) if q_limits else (9999.0, -9999.0)
         qt, qb = min(qt, 9999.0), max(qb, -9999.0)  # MATPOWER allows Inf
         mbase = g[MBASE] if g[MBASE] > 0 else case.base_mva
         w(
-            f"{n}, '{gen_count[n]}', {_f(g[PG])}, {_f(g[QG])}, {_f(qt)}, {_f(qb)}, {_f(g[VG])}, 0, "
+            f"{n}, '{name}', {_f(g[PG])}, {_f(g[QG])}, {_f(qt)}, {_f(qb)}, {_f(g[VG])}, 0, "
             f"{_f(mbase)}, 0, 1, 0, 0, 1, {1 if g[GEN_STATUS] > 0 else 0}, 100, {_f(g[PMAX])}, {_f(g[PMIN])}, 1, 1"
         )
     w("0 / END OF GENERATOR DATA, BEGIN BRANCH DATA")
@@ -399,7 +395,7 @@ def load_psse_raw(path: str | Path, *, leave_out=()) -> Case:
         if at["switched"] is None or record.whole(at["switched"], 1):
             row(record)[BS] += record.number(at["binit"])
 
-    gen, behind = [], []
+    gen, behind, names = [], [], []
     for record in sections["generator"]:
         here, m = row(record), at["mbase"]
         q, most, least = record.number(3), record.number(4, 9999.0), record.number(5, -9999.0)
@@ -408,6 +404,7 @@ def load_psse_raw(path: str | Path, *, leave_out=()) -> Case:
         gen.append([here[BUS_I], record.number(2), q, most, least, held, record.number(m, base),
                     float(record.whole(m + 6, 1) > 0), record.number(m + 8, 9999.0), record.number(m + 9, -9999.0)])
         behind.append(complex(record.number(m + 1), record.number(m + 2, 1.0)))
+        names.append((record.fields[1] if len(record.fields) > 1 else "") or "1")
 
     branch = []
 
@@ -465,7 +462,8 @@ def load_psse_raw(path: str | Path, *, leave_out=()) -> Case:
         raise ValueError(f"{path.name}: a power flow case has no place for some devices in service ({found}). "
                          f"To read the file without them, use leave_out={list(foreign)}")
     return Case(path.stem, base, np.array(bus, dtype=float), np.array(gen, dtype=float).reshape(-1, 10),
-                np.array(branch, dtype=float).reshape(-1, 13), hertz or None, np.array(behind, dtype=complex))
+                np.array(branch, dtype=float).reshape(-1, 13), hertz or None, np.array(behind, dtype=complex),
+                tuple(names))
 
 
 __all__ = ["load_psse_raw", "write_psse_raw"]
