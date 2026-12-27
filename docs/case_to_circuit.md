@@ -1,12 +1,6 @@
 # From a power flow case to a circuit
 
-`powerflow.to_circuit` turns a power flow case, for example from a PSS/E or MATPOWER file, into a circuit with three phases. With `start="steady"` a run begins at the operating point of the power flow. So you can study a fault in a known grid without building it element by element. Version 1.0.0rc7 on PyPI does not have this function yet, so install the development version:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
-
-The function is experimental and can still change.
+`powerflow.to_circuit` turns a power flow case, for example from a PSS/E or MATPOWER file, into a circuit with three phases. With `start="steady"` a run begins at the operating point of the power flow. So you can study a fault in a known grid without building it element by element. The function needs version 1.0.0rc8 or later. It is experimental and can still change.
 
 ## A fault in the IEEE 39-bus system
 
