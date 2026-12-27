@@ -8,10 +8,11 @@ A 230 kV cable of 50 km is in operation without a load. A reactor at its near en
 charging current. At 50 ms a breaker switches both off, and each pole opens at its next current zero.
 
 A run from rest energizes cable and reactor at t = 0. The current of the reactor then has a constant
-part, which its small resistance removes only within seconds. So the current in the breaker does not
-cross zero for a long time. This happens in reality too, right after a cable was energized
-(Gudmundsdottir and Holst, IPST 2013, https://www.ipstconf.org/papers/Proc_IPST2013/13IPST142.pdf).
-But a cable that has been in operation is switched off at once.
+part, which the resistances of reactor and grid remove with a time constant of 0.7 s. So the current
+in the breaker does not cross zero for a long time. This happens in reality too, right after a cable
+was energized (Gudmundsdottir and Holst, IPST 2013,
+https://www.ipstconf.org/papers/Proc_IPST2013/13IPST142.pdf). But a cable that has been in operation
+is switched off at once.
 
 Inductance and capacitance of the cable are those of a three-core cable for 220 kV with 800 mm2 (ABB,
 XLPE Submarine Cable Systems, rev. 5, table 49). Its resistance, the data of the zero sequence, the

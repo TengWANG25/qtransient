@@ -160,7 +160,7 @@ Voltage and powers are those of the fundamental over the last cycle.
 
 ## Start with a running motor
 
-Every run starts with all voltages at zero, so the flux of a running motor has to build up first. Until `hold_s` its speed stays constant. With `running=True` it is the speed at which the motor carries the mean torque of its load at rated voltage. After that the motor is close to its steady state. Let faults begin a little later, for example after 0.2 s.
+A motor has no flux at the start of a run, also with [`start="steady"`](steady_start.md). So the flux of a running motor has to build up first. Until `hold_s` its speed stays constant. With `running=True` it is the speed at which the motor carries the mean torque of its load at rated voltage. After that the motor is close to its steady state. Let faults begin a little later, for example after 0.2 s.
 
 ## Choose the time step
 

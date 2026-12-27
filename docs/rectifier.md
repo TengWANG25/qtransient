@@ -181,6 +181,6 @@ The [script that built the cases](../examples/pscad/run_rectifier_benchmark.py) 
 
 - **Diodes only.** There are no thyristors with a firing angle.
 - **Ideal diodes.** They have no switching losses and no reverse recovery.
-- **Start at rest.** Every run begins with an empty capacitor. Charge it through a resistor or let the sources grow from zero.
+- **Empty capacitor.** No diode conducts before a run, so the capacitor is empty at its start, also with [`start="steady"`](steady_start.md). Charge it through a resistor or let the sources grow from zero.
 - **Default solver.** Circuits with diodes need the default solver, without a voltage tolerance and without `start="pscad"`.
 - **Short conduction.** A diode that would conduct for less than a time step can be missed.

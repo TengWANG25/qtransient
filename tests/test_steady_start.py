@@ -305,6 +305,24 @@ def test_battery_and_inverter_begin_in_step():
     assert run.signals["B.soc"][0] == 0.6 > run.signals["B.soc"][-1]
 
 
+def test_a_grid_following_inverter_delivers_its_power_within_a_cycle():
+    net = board().add_grid_following_inverter("PV", LOAD, rated_va=50e3, rated_v=480, frequency_hz=60, p_w=40e3)
+    run = qt.simulate(net, 5e-5, 0.1, start="steady")
+    np.testing.assert_allclose(run.signals["PV.p"][run.t > 1 / 60], 40e3, rtol=0.01)
+    assert abs(run.signals["PV.p"][0]) < 100
+
+
+def test_a_grid_forming_inverter_takes_over_the_voltage():
+    """From rest it finds no voltage at t = 0 and has to build one up."""
+    net = board().add_grid_forming_inverter("B", LOAD, rated_va=50e3, rated_v=480, frequency_hz=60, start_s=0)
+    steady, rest = (qt.simulate(net, 5e-5, 0.1, start=start) for start in ("steady", "rest"))
+    cycle = steady.t < 1 / 60
+    np.testing.assert_allclose(steady.signals["B.v"][cycle], steady.signals["B.v"][0], rtol=1e-3)
+    rated = sqrt(2) * 50e3 / (sqrt(3) * 480)
+    steady, rest = (max(np.abs(run.i(f"B.{phase}")).max() for phase in "abc") for run in (steady, rest))
+    assert steady < 0.1 * rated and rest > rated
+
+
 # ------------------------------------------------------------------- the exact solutions
 @pytest.fixture(scope="module")
 def study():

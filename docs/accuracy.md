@@ -59,7 +59,7 @@ Use `refine_iters=0` on the solver to keep one correction loop.
 - `report.error_bound_v` uses the largest measured current residual in the
   run. `report.gain.lag_ohm` stores the absolute row sum for each lag,
   beginning at lag zero. `report.refinements` aligns with `run.t`, including
-  the zero initial sample.
+  the initial sample, which needs none.
 
 ## Derivation for the discrete model
 

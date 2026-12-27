@@ -35,6 +35,8 @@ ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
     "docs/control.md",
     "benchmarks/control.csv",
+    "docs/steady_start.md",
+    "benchmarks/steady_start.csv",
     "docs/transformer.md",
     "benchmarks/transformer.csv",
     "docs/line.md",
@@ -120,6 +122,7 @@ SOURCE_PATTERNS = (
     "examples/line_reclosing.png", "examples/rectifier_sag.png", "examples/line_energization.png",
     "examples/solar_plant_fault.png", "examples/data_center_battery.png", "examples/motor_start.png",
     "examples/standby_generator.png", "examples/data_center_island.png", "examples/delayed_voltage_recovery.png",
+    "examples/cable_switch_off.png",
     "examples/ieee118_power_flow.png",
     "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/data/*.json", "src/qtransient/linsolve/*.py",
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",

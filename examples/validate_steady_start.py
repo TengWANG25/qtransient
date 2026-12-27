@@ -5,8 +5,9 @@ transformers and a DC feeder are in operation when a fault comes. The exact solu
 validate_line.py, validate_transformer.py and fault_clearing.py. Here they begin with the phasors
 of the network before the fault and not at rest. They share no code with the package.
 
-The script also runs each network for one second without a fault. Its samples have to repeat
-themselves. docs/steady_start.md explains the cases.
+The script also runs each network without a fault. For one second its samples have to repeat
+themselves, and a run from rest shows how long the network needs until it has settled.
+docs/steady_start.md explains the cases.
 """
 from __future__ import annotations
 
@@ -89,6 +90,13 @@ def drift(net, dt=20e-6):
     return float(np.abs(values - values[:round(REPEAT / dt)][np.arange(len(run.t)) % round(REPEAT / dt)]).max())
 
 
+def settling(net, dt=20e-6, end=3.0, share=0.01):
+    """Time after which the currents of a run from rest stay within this share of their peak in steady state."""
+    rest, steady = (np.column_stack(list(qt.simulate(net, dt, end, start=start).currents.values()))
+                    for start in ("rest", "steady"))
+    return dt * (np.flatnonzero(np.abs(rest - steady).max(axis=1) > share * np.abs(steady).max())[-1] + 1)
+
+
 def validate(steps=STEPS):
     """Yield the largest differences of each case, before the first change and in the whole run."""
     for case, build in CASES.items():
@@ -121,7 +129,9 @@ def main():
               f"{row['error_before']:.2g} of {row['peak_before']:.4g} {row['unit']}, in the whole run within "
               f"{row['max_error']:.3g} of {row['peak']:.5g} {row['unit']}")
     for case, build in CASES.items():
-        print(f"{case:40s} repeats itself within {drift(build()[0]):.1e} of the peak for one second")
+        net = build()[0]
+        print(f"{case:40s} repeats itself within {drift(net):.1e} of the peak for one second. From rest its currents "
+              f"are within 1 % after {settling(net):.2g} s")
     print(f"Saved {path}")
 
 

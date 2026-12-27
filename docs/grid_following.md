@@ -32,7 +32,7 @@ hz 60.0 Hz
 955 A RMS out of phase a
 ```
 
-Both set-points take a number or a function of time. The run starts at rest. When the voltage at the terminals reaches 1 % of the rated one, the inverter starts with the angle that it finds.
+Both set-points take a number or a function of time. The run starts at rest. When the voltage at the terminals reaches 1 % of the rated one, the inverter starts with the angle that it finds. In a run that [starts in steady state](steady_start.md) this happens at once.
 
 ## A solar plant during a grid fault
 
@@ -275,5 +275,5 @@ The [script that built the cases](../examples/pscad/run_grid_following_benchmark
 - **One controller for both sequences.** During an unbalanced fault the loop and the references ripple with twice the grid frequency.
 - **No protection.** The inverter never trips. Connect it through switches and let a [control](control.md) open them.
 - **It needs a grid.** The inverter follows a voltage and does not form one, so it cannot supply an island. A [grid-forming inverter](grid_forming.md) can.
-- **Start at rest.** Let the power rise after the voltage. The runs above wait for 100 ms.
+- **Start at rest.** Let the power rise after the voltage. The runs above wait for 100 ms. With [`start="steady"`](steady_start.md) the voltage is there from the beginning.
 - **No voltage tolerance.** Circuits with an inverter run with every linear solver, also with a simulated [quantum solver](quantum_solvers.md), but without `accuracy`.

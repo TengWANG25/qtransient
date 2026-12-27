@@ -44,7 +44,7 @@ The numbers are the highest voltages of phases a, b and c at the far end, in per
 
 ![Voltage at the far end during the run, and at both ends right after the fault](../examples/line_reclosing.png)
 
-The lower part shows the waves. After the fault the near end keeps its voltage for 0.34 ms. Then the wave of the positive sequence arrives, and the slower one of the zero sequence follows. The [script behind the figure](../examples/line_reclosing.py) also prints the switching times. Real breakers stay open longer. A three-phase fault at 220 kV typically needs at least [280 ms](https://www.manualslib.com/manual/1331120/Ge-P4a.html?page=205) without voltage until its arc has gone.
+The lower part shows the waves. After the fault the near end keeps its voltage for 0.34 ms. Then the wave of the positive sequence arrives, and the slower one of the zero sequence follows. The [script behind the figure](../examples/line_reclosing.py) also prints the switching times. With [`start="steady"`](steady_start.md) the line is in operation from the first sample, and the fault can come right away. Real breakers stay open longer. A three-phase fault at 220 kV typically needs at least [280 ms](https://www.manualslib.com/manual/1331120/Ge-P4a.html?page=205) without voltage until its arc has gone.
 
 ## The arguments
 
