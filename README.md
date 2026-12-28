@@ -600,7 +600,7 @@ The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum
 
 Do you have a quantum solver of your own? `qt.score` runs it on [14 linear systems](docs/linear_systems.md) from EMT and power flow runs. It says whether your solver is accurate enough for the simulation and whether it could save work for a classical solver.
 
-[Quantum solver research](docs/quantum_solvers.md) has the questions, examples, results and references. Building circuits there needs Qiskit, which the `quantum` extra installs.
+[Quantum solver research](docs/quantum_solvers.md) has the questions, examples, results and references. Building circuits there needs Qiskit, which the `quantum` extra installs. The [readout calibration study](docs/mitigation.md) compares two ways to spend 4,096 shots per voltage.
 
 ## Contribute and cite
 
