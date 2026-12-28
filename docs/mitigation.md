@@ -12,6 +12,8 @@ The reference is the one-step discrete voltage at node b after 100 µs,
 This study tests one signed readout. It does not propagate noisy measurements
 through later steps.
 
+The [gate folding follow-up](zne.md) compares this correction with two-point zero-noise extrapolation at the same shot budget.
+
 ## Results
 
 The [protocol](mitigation_protocol.md) fixes the shot allocation and

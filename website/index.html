@@ -319,6 +319,9 @@ print(round(1000 * run.max_error(ref, [<i>"out"</i>]), 3))</code></pre>
 </div>
 <p id="mitOutcome" class="result" aria-live="polite"></p>
 <p>Each snapshot uses three compiler seeds, two current directions and 20 repetitions. Intervals account for finite calibration samples. Gate noise and drift can still shift the voltage.</p>
+<h3 id="zne">What happens when the gates are noisy?</h3>
+<p>A separate 4,096-shot comparison on the same snapshots added zero-noise extrapolation to readout correction. Under full simulated noise, mean absolute voltage error fell from 80.72 to 35.92 mV. This required 50% more controlled-NOT gate executions. With readout noise alone, error rose from 15.46 to 27.53 mV.</p>
+<p><a href="files/docs/zne.md" download>Gate folding study</a> &nbsp; · &nbsp; <a href="files/benchmarks/zne.csv" download>Paired observations</a> &nbsp; · &nbsp; <a href="files/examples/audit_zne.py" download>Check estimates and gate counts</a></p>
 <p><a href="files/docs/mitigation.md" download>Study and replication guide</a> &nbsp; · &nbsp; <a href="files/benchmarks/mitigation.csv" download>480 paired observations</a> &nbsp; · &nbsp; <a href="files/examples/audit_mitigation.py" download>Check the counts in Python</a></p>
 </section>
 <section id="networks">
