@@ -1,41 +1,22 @@
+// Charts and tables of the page with the quantum solvers. data.js has the recorded results.
 "use strict";
 const id = name => document.getElementById(name);
+// A typographic minus sign, but none in exponents
+const minus = value => String(value).replace(/(^|[ (])-(?=\d)/g, "$1−");
+function addRow(table, values) {
+  const row = table.insertRow();
+  values.forEach((value, k) => {
+    const cell = row.insertCell();
+    cell.textContent = minus(value);
+    if (k) cell.className = "num";
+  });
+  return row;
+}
 const controls = document.querySelectorAll(".switch button");
 const cases = (name, clock) => DATA.rows.filter(row =>
   row.case + Math.round(row.dt_s * 1e6) === name && row.clock_qubits === Number(clock));
 const fmt = n => n.toLocaleString("en-US");
 const mV = v => (v * 1000).toLocaleString("en-US", {maximumSignificantDigits: 4});
-
-function plotEnergize() {
-  const run = DATA.energize;
-  const svg = id("energize");
-  function draw(tag, attrs, text) {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
-    if (text !== undefined) node.textContent = text;
-    svg.append(node);
-  }
-  const x = t => 42 + 9.3 * t;
-  const y = v => 98 - 0.195 * v;
-  const label = {fill:"#bcd3dc"};
-  for (const v of [-400, -200, 0, 200, 400]) {
-    draw("line", {x1:x(0), x2:x(50), y1:y(v), y2:y(v), stroke:v ? "#385770" : "#69869b"});
-    draw("text", {...label, x:35, y:y(v)+4, "text-anchor":"end"}, v);
-  }
-  for (const v of [-run.sourcePeak, run.sourcePeak]) {
-    draw("line", {x1:x(0), x2:x(50), y1:y(v), y2:y(v), stroke:"#9fb9c6", "stroke-dasharray":"3 4"});
-  }
-  for (let t = 0; t <= 50; t += 10) {
-    draw("text", {...label, x:x(t), y:206, "text-anchor":t === 50 ? "end" : "middle"}, t === 50 ? "50 ms" : t);
-  }
-  ["A", "B", "C"].forEach((phase, j) => {
-    const points = run.kv[j].map((v, i) => x(i * run.stepMs).toFixed(2) + "," + y(v).toFixed(2));
-    draw("polyline", {points:points.join(" "), fill:"none", stroke:["#64e9d1", "#ffc570", "#ccafff"][j],
-      "stroke-width":1.7, "stroke-linejoin":"round", "stroke-dasharray":["none", "7 3", "2 2"][j]});
-    id("peak" + phase).textContent = run.peaks[j].toFixed(2) + " pu";
-  });
-}
-plotEnergize();
 
 function plot(clock) {
   controls.forEach(button => button.setAttribute("aria-pressed", String(button.textContent === clock)));
@@ -49,24 +30,24 @@ function plot(clock) {
   function draw(tag, attrs, text) {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) node.textContent = minus(text);
     svg.append(node);
   }
   const x = t => 35 + 94 * t;
   const y = v => 164 - 92 * v;
-  const label = {fill:"#bcd3dc","text-anchor":"end"};
+  const label = {fill:"#000","text-anchor":"end"};
   for (let i = 0; i <= 4; i++) {
     const v = i * .4;
-    draw("line",{x1:x(0), x2:x(5), y1:y(v), y2:y(v), stroke:"#385770"});
+    draw("line",{x1:x(0), x2:x(5), y1:y(v), y2:y(v), stroke:"#d5d5d5"});
     draw("text",{...label, x:27, y:y(v)+4}, v.toFixed(1));
   }
   for (let i = 0; i <= 5; i++) {
-    draw("line",{x1:x(i), x2:x(i), y1:y(-.16), y2:y(1.6), stroke:"#34516a"});
+    draw("line",{x1:x(i), x2:x(i), y1:y(-.16), y2:y(1.6), stroke:"#e6e6e6"});
     draw("text",{...label, x:x(i)+4, y:202}, i === 5 ? "5 ms" : i);
   }
   for (const name of ["lu", clock]) {
     const points = DATA.traces[name].map((v, i) => x(i / 50).toFixed(2) + "," + y(v).toFixed(3));
-    draw("polyline", {points:points.join(" "), fill:"none", stroke:name === "lu" ? "#64e9d1" : "#ffc570",
+    draw("polyline", {points:points.join(" "), fill:"none", stroke:name === "lu" ? "#2068b2" : "#c24712",
       "stroke-width":2.6, "stroke-linejoin":"round", "stroke-dasharray":name === "lu" ? "none" : "7 4"});
   }
 }
@@ -87,20 +68,20 @@ function plotInverter() {
   const x = t => 36 + 25.5 * (t - 20);
   const limit = view ? 20 : 12;
   const y = i => 109 - 93 * i / limit;
-  const colors = ["#64e9d1", "#ffc570", "#ccafff"];
+  const colors = ["#2068b2", "#c24712", "#007a6f"];
   function draw(tag, attrs, text) {
     const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [k,v] of Object.entries(attrs)) element.setAttribute(k, v);
-    if (text !== undefined) element.textContent = text;
+    if (text !== undefined) element.textContent = minus(text);
     svg.append(element);
   }
   for (let k = -2; k <= 2; k++) {
     const value = k * limit / 2;
-    draw("line", {x1:x(20), x2:x(40), y1:y(value), y2:y(value), stroke:k ? "#36546a" : "#69869b"});
-    draw("text", {x:28, y:y(value)+4, fill:"#c7dce4", "text-anchor":"end"}, value);
+    draw("line", {x1:x(20), x2:x(40), y1:y(value), y2:y(value), stroke:k ? "#d5d5d5" : "#777"});
+    draw("text", {x:28, y:y(value)+4, fill:"#000", "text-anchor":"end"}, value);
   }
   for (let t = 20; t <= 40; t += 4) {
-    draw("text", {x:x(t), y:225, fill:"#c7dce4", "text-anchor":"middle"}, t === 40 ? "40 ms" : t);
+    draw("text", {x:x(t), y:225, fill:"#000", "text-anchor":"middle"}, t === 40 ? "40 ms" : t);
   }
   labels.forEach((label, j) => {
     id("leg"+"ABC"[j]).textContent = label;
@@ -116,13 +97,11 @@ function plotInverter() {
     item.append(name, value);
     rms.append(item);
   });
-  const lineC = run.rms[5].toFixed(3) + " A RMS";
+  const lineC = run.rms[5].toFixed(3) + "\u00a0A RMS";
   id("invSummary").textContent = load === "6"
-    ? "The three winding currents sum to zero within numerical precision. Line C carries " +
-      lineC + ". Try lowering the AB resistance."
-    : "The circulating component rises to " + run.circulating.toFixed(3) +
-      " A RMS. The current changes in CA and BC cancel in their difference, so line C still carries " +
-      lineC + " in this model.";
+    ? "The currents of the windings add up to zero. Line C carries " + lineC + "."
+    : "A current of " + run.circulating.toFixed(3) + "\u00a0A RMS circulates in the delta. The currents of BC and CA " +
+      "change by the same amount, so line C still carries " + lineC + ".";
 }
 ["invLoad","invView"].forEach(name => id(name).addEventListener("change", plotInverter));
 plotInverter();
@@ -133,10 +112,10 @@ function plotFault() {
   const error = id("faultPlot").value === "error";
   const svg = id("faultTrace");
   svg.replaceChildren();
-  const label = error ? "Absolute error (V)" : "Load voltage (V)";
+  const label = error ? "Error (V)" : "Load voltage (V)";
   svg.setAttribute("aria-label", label + " over 20 ms with the fault from 8.01 to 12.01 ms");
   id("faultUnits").textContent = label;
-  id("faultLU").textContent = error ? "LU vs continuous" : "Sparse LU";
+  id("faultLU").textContent = error ? "LU against the continuous solution" : "Sparse LU";
   id("faultExact").hidden = error;
   id("faultPeak").textContent = run.peak.toFixed(3) + " V";
   id("spiceDelta").textContent = run.spice.toFixed(3) + " V";
@@ -147,15 +126,15 @@ function plotFault() {
   function draw(tag, attrs, text) {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) node.textContent = minus(text);
     svg.append(node);
   }
-  draw("rect", {x:x(study.start), y:19, width:x(study.stop)-x(study.start), height:159, fill:"#633e37"});
-  const text = {fill:"#c7dce4", "text-anchor":"middle"};
-  draw("text",{...text, x:x(10), y:14, fill:"#ffc5a9"}, "Fault");
+  draw("rect", {x:x(study.start), y:19, width:x(study.stop)-x(study.start), height:159, fill:"#eee"});
+  const text = {fill:"#000", "text-anchor":"middle"};
+  draw("text",{...text, x:x(10), y:14, fill:"#000"}, "Fault");
   for (let k = 0; k <= 4; k++) {
     const v = max*k/4;
-    draw("line",{x1:x(0), x2:x(20), y1:y(v), y2:y(v), stroke:"#3e5b70"});
+    draw("line",{x1:x(0), x2:x(20), y1:y(v), y2:y(v), stroke:"#d5d5d5"});
     draw("text",{...text,x:29,y:y(v)+4,"text-anchor":"end"}, v.toFixed(error ? 1 : 0));
   }
   for (let t = 0; t <= 20; t += 4) {
@@ -166,40 +145,36 @@ function plotFault() {
       const value = error ? Math.abs(s[1] - s[2]) : s[index];
       return x(s[0]).toFixed(3) + "," + y(value).toFixed(3);
     });
-    draw("polyline",{points:points.join(" "), fill:"none", stroke:index === 1 ? "#64e9d1" : "#ffc570",
+    draw("polyline",{points:points.join(" "), fill:"none", stroke:index === 1 ? "#2068b2" : "#c24712",
       "stroke-width":2.25,"stroke-linejoin":"round","stroke-dasharray":index === 1 ? "none" : "6 4"});
   }
   const largest = Math.max(...run.samples.map(s => Math.abs(s[1] - s[2])));
-  id("faultNote").textContent = "Across " + fmt(run.samples.length - 1) +
-    " intervals, the largest difference between LU and the continuous solution was " +
-    largest.toFixed(3) + " V. The 1 mV target applies only to the linear solver on this grid.";
+  id("faultNote").textContent = "In " + fmt(run.samples.length - 1) +
+    " steps the largest difference between sparse LU and the continuous solution is " + largest.toFixed(3) + "\u00a0V.";
 }
 ["faultStep","faultPlot"].forEach(name => id(name).addEventListener("change", plotFault));
 plotFault();
 
 function compare() {
   const rows = cases(id("case").value, id("clock").value);
-  const labels = {unrefined:"No correction", fixed_2:"Two corrections", adaptive:"Adaptive"};
+  const labels = {unrefined:"No correction", fixed_2:"Two corrections", adaptive:"As many as needed"};
   const body = id("summary");
   body.replaceChildren();
   for (const [key, name] of Object.entries(labels)) {
     const r = rows.find(row => row.method === key);
-    const tr = body.insertRow();
-    for (const value of [name, mV(r.max_error_v), mV(r.bound_v), fmt(r.logical_calls)]) {
-      tr.insertCell().textContent = value;
-    }
+    addRow(body, [name, mV(r.max_error_v), mV(r.bound_v), fmt(r.logical_calls)]);
   }
   const adaptive = rows.find(row => row.method === "adaptive");
   const fixed = rows.find(row => row.method === "fixed_2");
   const delta = adaptive.logical_calls - fixed.logical_calls;
   const fixedResult = fixed.max_error_v > fixed.target_v
-    ? "Two fixed corrections left a maximum error of " + mV(fixed.max_error_v) + " mV."
+    ? "Two corrections leave an error of up to " + mV(fixed.max_error_v) + " mV."
     : fixed.bound_v > fixed.target_v
-      ? "Two fixed corrections also kept the observed error below 1 mV, though their bound exceeded the target."
-      : "Both strategies kept the error bound below 1 mV.";
-  id("insight").textContent = "Adaptive refinement met the 1 mV target using " +
+      ? "Two corrections also keep the error below 1 mV, but their bound does not guarantee it."
+      : "Both strategies keep the bound below 1 mV.";
+  id("insight").textContent = "With as many corrections as needed the run stays within 1 mV and takes " +
     fmt(Math.abs(delta)) + (delta < 0 ? " fewer" : " more") + (Math.abs(delta) === 1 ? " call" : " calls") +
-    " than two fixed corrections. " + fixedResult;
+    " than with two in every step. " + fixedResult;
 
   const pair = DATA.scaling.filter(r => r.case + Math.round(r.dt_s * 1e6) === id("case").value
     && r.clock_qubits === Number(id("clock").value));
@@ -207,20 +182,17 @@ function compare() {
   const table = id("paired");
   table.replaceChildren();
   for (const row of [base, scaled]) {
-    const tr = table.insertRow();
-    for (const value of [row === base ? "Original" : "Scaled", row.condition.toFixed(2),
-                         mV(row.error), fmt(row.calls), fmt(Math.round(row.attempts))]) {
-      tr.insertCell().textContent = value;
-    }
+    addRow(table, [row === base ? "Original" : "Scaled", row.condition.toFixed(2),
+                   mV(row.error), fmt(row.calls), fmt(Math.round(row.attempts))]);
   }
   function change(a, b) {
     const pct = 100 * (b / a - 1);
-    return Math.abs(pct) < .05 ? "changed by less than 0.05%" :
-      (pct < 0 ? "fell by " : "rose by ") + Math.abs(pct).toFixed(1) + "%";
+    return Math.abs(pct) < .05 ? "changes by less than 0.05 %" :
+      (pct < 0 ? "falls by " : "rises by ") + Math.abs(pct).toFixed(1) + "\u00a0%";
   }
-  id("scalingNote").textContent = "With scaling, logical calls " + change(base.calls, scaled.calls)
-    + " and estimated attempts " + change(base.attempts, scaled.attempts)
-    + ". Both runs met the 1 mV solver target.";
+  id("scalingNote").textContent = "With scaling the number of calls " + change(base.calls, scaled.calls)
+    + ", and the number of attempts " + change(base.attempts, scaled.attempts)
+    + ". Both runs stay within 1 mV.";
 }
 ["case","clock"].forEach(name => id(name).addEventListener("change", compare));
 compare();
@@ -231,32 +203,26 @@ function compareGrid() {
   const rows = DATA.networks.filter(r => r.case === name && r.flow === flow);
   const sample = rows.find(r => r.method === "schur_hhl_12");
   const labels = {
-    lu:"Sparse LU", schur_lu:"Schur + LU", schur_hhl_6:"Hybrid · 6 clock qubits",
-    schur_hhl_12:"Hybrid · 12 clock qubits", direct_12:"Direct · 12 clock qubits",
-    direct_18_r4:"Direct · 18 bits, 4 corrections", direct_18_r8:"Direct · 18 bits, 8 corrections",
-    direct_19_r4:"Direct · 19 bits, 4 corrections"
+    lu:"Sparse LU", schur_lu:"Elimination, then LU", schur_hhl_6:"Elimination, then HHL with 6 clock qubits",
+    schur_hhl_12:"Elimination, then HHL with 12 clock qubits", direct_12:"HHL with 12 clock qubits",
+    direct_18_r4:"HHL with 18 clock qubits", direct_18_r8:"HHL with 18 clock qubits, up to 8 corrections",
+    direct_19_r4:"HHL with 19 clock qubits"
   };
   id("gridOrder").textContent = fmt(sample.matrix_size);
   id("gridInterior").textContent = fmt(sample.eliminated_size);
   id("gridSmall").textContent = fmt(sample.retained_size);
-  const note = flow === "ac" ? "Dilation takes the reduced Jacobian from 8 to 16 dimensions."
-    : "The reduced DC system goes directly to signed HHL.";
-  id("gridDetail").textContent = note + " The model uses " + sample.total_qubits
-    + " qubits in total. The eliminated block required " + (sample.setup_rhs + sample.solve_rhs)
-    + " LU solves and up to " + fmt(Math.round(sample.factor_bytes / 1024)) + " KiB for its factors.";
+  const note = flow === "ac" ? "The reduced Jacobian is not symmetric, so HHL solves a system with 16 unknowns"
+    : "HHL solves the reduced system directly";
+  id("gridDetail").textContent = note + " and uses " + sample.total_qubits
+    + " qubits in total. The elimination takes " + (sample.setup_rhs + sample.solve_rhs)
+    + " solves with sparse LU and up to " + fmt(Math.round(sample.factor_bytes / 1024)) + " KiB for its factors.";
   const table = id("gridRows");
   table.replaceChildren();
   for (const row of rows) {
-    const tr = table.insertRow();
+    const tr = addRow(table, [labels[row.method], row.mismatch_pu.toExponential(2), row.met ? "met" : "missed",
+                              row.quantum_calls ?? "none", (row.median_s * 1000).toFixed(2)]);
     if (row === sample) tr.className = "focus-row";
-    const fields = [labels[row.method], row.mismatch_pu.toExponential(2),
-                    row.met ? "Met" : "Missed", row.quantum_calls ?? "–",
-                    (row.median_s * 1000).toFixed(2)];
-    for (const [i, value] of fields.entries()) {
-      const cell = tr.insertCell();
-      cell.textContent = value;
-      if (i === 2 && !row.met) cell.className = "missed";
-    }
+    tr.cells[2].className = row.met ? "" : "missed";
   }
 }
 ["gridName", "gridFlow"].forEach(field => id(field).addEventListener("change", compareGrid));
@@ -266,11 +232,11 @@ function compareReadout() {
   const step = Number(id("sampleStep").value), clock = Number(id("sampleClock").value);
   const rows = DATA.readout.filter(r => r.step === step && r.clock_qubits === clock);
   const selection = rows.filter(r => r.shots === Number(id("sampleShots").value));
-  const names = {ideal:"Ideal", flips:"2% flips", aer:"Gates + flips"};
+  const names = {ideal:"Ideal", flips:"2 % bit flips", aer:"Gates and flips"};
   const reference = selection[0].lu_v;
   const noisy = selection.find(r => r.channel === "aer");
-  const bias = v => (Math.abs(v) < .00005 ? "0.0" : (v * 1000).toFixed(1)) + " mV";
-  id("sampleLU").textContent = reference.toFixed(4) + " V";
+  const bias = v => (Math.abs(v) < .00005 ? "0.0" : minus((v * 1000).toFixed(1))) + " mV";
+  id("sampleLU").textContent = minus(reference.toFixed(4)) + " V";
   id("sampleClockBias").textContent = bias(noisy.ideal_v - reference);
   id("sampleNoiseBias").textContent = bias(noisy.mean_v - noisy.ideal_v);
 
@@ -286,21 +252,21 @@ compareReadout();
 function compareDevices() {
   const sign = Number(id("deviceSign").value), seed = Number(id("deviceSeed").value);
   const rows = DATA.hardware.filter(r => r.sign === sign && r.seed === seed);
-  const names = {fake_lima:"Lima · 2021", fake_manila:"Manila · 2024"};
+  const names = {fake_lima:"Lima, 2021", fake_manila:"Manila, 2024"};
   const {exact, ideal_v} = rows[0];
-  id("deviceExact").textContent = exact.toFixed(4) + " V";
-  id("deviceLU").textContent = ideal_v.toFixed(4) + " V";
+  id("deviceExact").textContent = minus(exact.toFixed(4)) + " V";
+  id("deviceLU").textContent = minus(ideal_v.toFixed(4)) + " V";
   id("deviceError").textContent = (1000 * Math.abs(ideal_v - exact)).toFixed(2) + " mV";
   intervalPlot(rows, names, "deviceTrace", "deviceRows", sign > 0 ? .4 : -.8,
                sign > 0 ? .8 : -.4, ideal_v, exact);
-  id("deviceNote").textContent = "Shift from ideal HHL to the noisy model mean — " +
-    rows.map(r => names[r.channel].split(" ")[0] + " " + (1000 * (r.mean_v - ideal_v)).toFixed(1)
-      + " mV").join(", ") + ".";
+  id("deviceNote").textContent = "The noise shifts the mean by " +
+    rows.map(r => minus((1000 * (r.mean_v - ideal_v)).toFixed(1)) + "\u00a0mV with the data of "
+      + names[r.channel].split(",")[0]).join(" and by ") + ".";
 }
 ["deviceSign", "deviceSeed"].forEach(name => id(name).addEventListener("change", compareDevices));
 compareDevices();
-id("meshCheck").textContent = "The hybrid solver met the 10⁻⁸ pu target on four standard cases and nine perturbed meshes in both AC and DC studies. The largest active branch flow difference from PYPOWER was "
-  + DATA.meshMaxMW.toExponential(2) + " MW.";
+id("meshCheck").textContent = "On four IEEE cases and nine meshes with random changes, the active power on every branch agrees with PYPOWER to within "
+  + DATA.meshMaxMW.toExponential(1) + " MW, for AC and DC.";
 
 function intervalPlot(selection, names, plotId, tableId, lo, hi, reference, exact) {
   const x = v => 142 + 447 * (v - lo) / (hi - lo);
@@ -309,65 +275,33 @@ function intervalPlot(selection, names, plotId, tableId, lo, hi, reference, exac
   function draw(tag, attrs, text) {
     const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-    if (text !== undefined) el.textContent = text;
+    if (text !== undefined) el.textContent = minus(text);
     svg.append(el);
   }
   for (let i = 0; i <= 4; i++) {
     const v = lo + i * (hi - lo) / 4;
-    draw("line",{x1:x(v), x2:x(v), y1:12, y2:154, stroke:"#37566d"});
-    draw("text",{x:x(v), y:179, fill:"#c7dce4","text-anchor":"middle"},v.toFixed(3));
+    draw("line",{x1:x(v), x2:x(v), y1:12, y2:154, stroke:"#d5d5d5"});
+    draw("text",{x:x(v), y:179, fill:"#000","text-anchor":"middle"},v.toFixed(3));
   }
-  draw("line",{x1:x(reference), x2:x(reference), y1:9, y2:154, stroke:"#64e9d1","stroke-width":2});
+  draw("line",{x1:x(reference), x2:x(reference), y1:9, y2:154, stroke:"#2068b2","stroke-width":2});
   if (exact !== undefined) {
-    draw("line",{x1:x(exact),x2:x(exact),y1:9,y2:154,stroke:"#ccafff","stroke-width":3,"stroke-dasharray":"3 5"});
+    draw("line",{x1:x(exact),x2:x(exact),y1:9,y2:154,stroke:"#007a6f","stroke-width":3,"stroke-dasharray":"3 5"});
   }
   const table = id(tableId);
   table.replaceChildren();
   selection.forEach((r,i) => {
     const y = exact === undefined ? 32 + i * 50 : 52 + i * 72;
     if (exact !== undefined) {
-      draw("rect",{x:x(r.mean_v)-4,y:y-21,width:8,height:8,fill:"none",stroke:"white",
+      draw("rect",{x:x(r.mean_v)-4,y:y-21,width:8,height:8,fill:"none",stroke:"#000",
                     transform:"rotate(45 " + x(r.mean_v) + " " + (y-17) + ")"});
     }
-    draw("text",{x:0, y:y+5, fill:"#e0edf2"},names[r.channel]);
-    draw("line",{x1:x(r.lo_v),x2:x(r.hi_v),y1:y,y2:y,stroke:"#ffc570","stroke-width":3});
+    draw("text",{x:0, y:y+5, fill:"#000"},names[r.channel]);
+    draw("line",{x1:x(r.lo_v),x2:x(r.hi_v),y1:y,y2:y,stroke:"#c24712","stroke-width":3});
     for (const v of [r.lo_v,r.hi_v]) {
-      draw("line",{x1:x(v),x2:x(v),y1:y-7,y2:y+7,stroke:"#ffc570","stroke-width":2});
+      draw("line",{x1:x(v),x2:x(v),y1:y-7,y2:y+7,stroke:"#c24712","stroke-width":2});
     }
-    draw("circle",{cx:x(r.estimate_v),cy:y,r:5,fill:"#ffc570"});
-    const tr = table.insertRow();
-    for (const value of [names[r.channel], ...(r.zeros === undefined ? [] : [fmt(r.zeros)]), r.mean_v.toFixed(4), r.estimate_v.toFixed(4),
-                         "[" + r.lo_v.toFixed(4) + ", " + r.hi_v.toFixed(4) + "]"]) {
-      tr.insertCell().textContent = value;
-    }
+    draw("circle",{cx:x(r.estimate_v),cy:y,r:5,fill:"#c24712"});
+    addRow(table, [names[r.channel], ...(r.zeros === undefined ? [] : [fmt(r.zeros)]), r.mean_v.toFixed(4),
+                   r.estimate_v.toFixed(4), r.lo_v.toFixed(4) + " to " + r.hi_v.toFixed(4)]);
   });
 }
-document.querySelectorAll("pre").forEach(block => {
-  const code = block.querySelector("code");
-  const button = document.createElement("button");
-  button.textContent = "Copy";
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(code.textContent);
-      button.textContent = "Copied";
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(code);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      button.textContent = "Selected";
-    }
-    window.setTimeout(() => { button.textContent = "Copy"; }, 2200);
-  });
-  block.append(button);
-});
-const pages = Array.from(document.querySelectorAll("aside a"));
-function markSection() {
-  const visible = pages.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 160);
-  const current = window.scrollY + window.innerHeight >= document.body.offsetHeight - 3
-    ? pages[pages.length-1] : visible[visible.length-1] || pages[0];
-  pages.forEach(a => a === current ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current"));
-}
-window.addEventListener("scroll", markSection, {passive:true});
-markSection();

@@ -1,0 +1,60 @@
+<h1 id="validation">Validation</h1>
+<p>Every model is compared with an independent solution or another program. The tables give the largest difference in each case, next to the peak value where it helps. The guides describe the circuits, the data and how to repeat each comparison.</p>
+<h2 id="pscad">PSCAD/EMTDC 5.0.2</h2>
+<div class="table" tabindex="0"><table>
+<thead><tr><th>Case</th><th>Time step</th><th>Largest difference</th></tr></thead><tbody>
+<tr><td><a href="repo:docs/pscad.md">Line with two sections and an RLC circuit</a>, nine runs</td><td>10 to 50 µs</td><td>under 1e-12 V</td></tr>
+<tr><td><a href="repo:docs/transformer.md#against-pscad">Three-phase transformer</a> in seven vector groups, eight runs</td><td>50 µs</td><td>2.3 µV of 187 kV</td></tr>
+<tr><td><a href="repo:docs/line.md#against-pscad">Transmission line</a>, six runs</td><td>50 µs</td><td>1.2 µV of 420 kV</td></tr>
+<tr><td><a href="repo:docs/rectifier.md#against-pscad">Diode rectifiers</a>, six circuits</td><td>20 µs</td><td>0.38 A of 1.24 kA</td></tr>
+<tr><td><a href="repo:docs/grid_following.md#against-pscad">Grid-following inverter</a> during a voltage sag</td><td>20 µs</td><td>29 A of 1.90 kA</td></tr>
+<tr><td><a href="repo:docs/grid_forming.md#against-pscad">Grid-forming inverter</a> during a voltage sag</td><td>20 µs</td><td>194 A of 2.08 kA</td></tr>
+<tr><td><a href="repo:docs/battery.md#against-pscad">Battery storage</a> at the limit of its DC voltage</td><td>20 µs</td><td>34 A of 1.39 kA</td></tr>
+<tr><td><a href="repo:docs/induction_motor.md#against-pscad">Induction motor</a>, start</td><td>20 µs</td><td>2.4 A of 445 A</td></tr>
+<tr><td><a href="repo:docs/synchronous_generator.md#against-pscad">Synchronous generator</a> that feeds an island</td><td>20 µs</td><td>59 A of 3.60 kA</td></tr>
+</tbody></table></div>
+<p>The first three rows use <code>start="pscad"</code>, which forms the first sample as PSCAD does. The 29 A, 194 A and 34 A come from PSCAD's control blocks, which act one step late, and the 2.4 A and 59 A from its machines, which use the voltage of the step before. These five differences shrink with the step.</p>
+<h2 id="exact-solutions">Exact solutions</h2>
+<p>The state equations of each circuit are solved independently, with matrix exponentials or with the adaptive solver DOP853 of SciPy.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th>Case</th><th>Time step</th><th>Largest difference</th></tr></thead><tbody>
+<tr><td><a href="repo:docs/control.md#checks">DC converter in closed loop</a></td><td>0.5 µs</td><td>0.16 mV of 12 V</td></tr>
+<tr><td><a href="repo:docs/transformer.md#checks">Ground fault behind a transformer</a> 13.8 kV/480 V</td><td>20 µs</td><td>0.42 A of 89.6 kA</td></tr>
+<tr><td><a href="repo:docs/line.md#choose-the-time-step">230 kV line</a> that trips and recloses</td><td>10 µs</td><td>3.2 A of 1.94 kA</td></tr>
+<tr><td><a href="repo:docs/steady_start.md#checks">Such a line from its steady state</a></td><td>10 µs</td><td>2.8 A of 1.92 kA</td></tr>
+<tr><td><a href="repo:docs/rectifier.md#choose-the-time-step">Diode rectifier</a> during a voltage sag</td><td>10 µs</td><td>0.13 A of 2.40 kA</td></tr>
+<tr><td><a href="repo:docs/grid_following.md#choose-the-time-step">Grid-following inverter</a> during a voltage sag</td><td>20 µs</td><td>0.21 A of 1.90 kA</td></tr>
+<tr><td><a href="repo:docs/grid_forming.md#choose-the-time-step">Grid-forming inverter</a> during a voltage sag</td><td>20 µs</td><td>0.045 A of 2.08 kA</td></tr>
+<tr><td><a href="repo:docs/battery.md#choose-the-time-step">Battery storage</a> at the limit of its DC voltage</td><td>20 µs</td><td>0.054 A of 1.39 kA</td></tr>
+<tr><td><a href="repo:docs/induction_motor.md#choose-the-time-step">Induction motor</a>, start</td><td>20 µs</td><td>0.013 A of 449 A</td></tr>
+<tr><td><a href="repo:docs/single_phase_motor.md#choose-the-time-step">Single-phase motor</a> during a voltage sag</td><td>20 µs</td><td>0.036 A of 220 A</td></tr>
+<tr><td><a href="repo:docs/synchronous_generator.md#choose-the-time-step">Synchronous generator</a> that picks up a load</td><td>20 µs</td><td>0.099 A of 4.30 kA</td></tr>
+<tr><td><a href="repo:docs/generator_controls.md#checks">Five generators</a> with saturation, detailed controls and stabilizers</td><td>50 µs</td><td>2.0 A of 152 kA</td></tr>
+<tr><td><a href="repo:docs/models.md#checks">User-defined model</a> of an induction motor</td><td>20 µs</td><td>0.020 A of 559 A</td></tr>
+</tbody></table></div>
+<h2 id="psse">PSS/E</h2>
+<div class="table" tabindex="0"><table>
+<thead><tr><th>Case</th><th>Time step</th><th>Largest difference</th></tr></thead><tbody>
+<tr><td><a href="repo:docs/psse.md#dynamic-data-against-psse">Rotor angles after a line trip</a>, generators from DYR files</td><td>100 µs</td><td>0.070° of 13.9°</td></tr>
+<tr><td><a href="repo:docs/psse.md#checks">Voltages stored in 75 public RAW files</a> with up to 2,007 buses</td><td></td><td>1e-4 per unit</td></tr>
+</tbody></table></div>
+<p>PSS/E calculates with phasors, which explains most of the difference in the rotor angles. A phasor simulation with the same data comes within 0.019°.</p>
+<h2 id="ngspice">ngspice</h2>
+<div class="table" tabindex="0"><table>
+<thead><tr><th>Case</th><th>Time step</th><th>Largest difference</th></tr></thead><tbody>
+<tr><td><a href="repo:docs/spice.md">Line with two sections</a>, energized with 1 V</td><td>5 µs</td><td>5.4 mV</td></tr>
+<tr><td><a href="repo:docs/inverter_spice.md">PWM inverter</a></td><td>5 µs</td><td>27 mA</td></tr>
+<tr><td><a href="repo:docs/control.md#checks">Three-phase diode rectifier</a></td><td>20 µs</td><td>9 mV of 670 V</td></tr>
+</tbody></table></div>
+<h2 id="power-flow">Power flow and phasor programs</h2>
+<div class="table" tabindex="0"><table>
+<thead><tr><th>Case</th><th>Compared with</th><th>Largest difference</th></tr></thead><tbody>
+<tr><td><a href="repo:docs/power_flow.md">AC power flow</a>, 14 to 300 buses</td><td>PYPOWER</td><td>under 1e-9 per unit and 1e-7°</td></tr>
+<tr><td><a href="repo:docs/steady_start.md#against-power-flows">First sample of an EMT run</a> with 118 buses and 54 generators, 50 µs</td><td>Newton power flow</td><td>8e-7 per unit</td></tr>
+<tr><td><a href="repo:docs/case_to_circuit.md#against-symmetrical-components">Fault currents at all buses</a> of the IEEE 39-bus system, 20 µs</td><td>Symmetrical components</td><td>0.25 A of 11.1 kA</td></tr>
+<tr><td><a href="repo:docs/case_to_circuit.md#against-andes">Frequencies during a fault</a> in the IEEE 39-bus system, 50 µs</td><td>ANDES 2.0.0</td><td>0.048 Hz</td></tr>
+<tr><td><a href="repo:docs/steady_start.md#against-andes">Power between two areas</a> in the first second after a line trip</td><td>ANDES 2.0.0</td><td>0.4 MW of 400 MW</td></tr>
+</tbody></table></div>
+<p>ANDES calculates with phasors too. Its generators have a slightly different model, so the difference in the two-area system grows to 15 MW within 5 s.</p>
+<h2 id="repeat">Repeat a comparison</h2>
+<p>Every comparison has a script and recorded results in the <a href="https://github.com/TengWANG25/qtransient">repository</a>. The scripts run without PSCAD and PSS/E, because their output is archived, that of PSS/E in the repository of <a href="https://github.com/NREL-Sienna/PowerSimulationsDynamics.jl">PowerSimulationsDynamics.jl</a>. The <a href="repo:docs/replication.md">replication protocol</a> repeats three studies with one command. The test suite runs on Linux and Windows with every change.</p>
