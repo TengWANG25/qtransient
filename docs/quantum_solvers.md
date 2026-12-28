@@ -23,6 +23,7 @@ python -m pytest -q
 
 | Research question | Start here |
 | --- | --- |
+| Does gate folding help after readout correction? | [Accuracy and CX cost](zne.md), [paired estimates](../benchmarks/zne.csv) and [simulator timings](../benchmarks/zne_timing.csv) |
 | Does calibration help at the same shot count? | [Paired simulations](mitigation.md), [480 observations](../benchmarks/mitigation.csv) and a [standalone count check](../examples/audit_mitigation.py) |
 | How far does simulated device noise shift a voltage? | [Experiment guide](hardware.md), [tutorial 9](../notebooks/09_hardware.ipynb) and [12 local simulations](../benchmarks/hardware.csv) |
 | Which voltage should the circuit recover? | [RC ramp and time-step refinement](readout_spice.md) |

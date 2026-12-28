@@ -74,6 +74,8 @@ DOWNLOADS = (
     "docs/replication.md",
     "benchmarks/hardware.csv",
     "benchmarks/mitigation.csv",
+    "benchmarks/zne.csv",
+    "benchmarks/zne_timing.csv",
     "benchmarks/readout_spice.csv",
     "benchmarks/mesh_validation.csv",
     "notebooks/09_hardware.ipynb",
