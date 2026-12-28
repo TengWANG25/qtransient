@@ -44,7 +44,7 @@ The numbers are the highest voltages of phases a, b and c at the far end, in per
 
 ![Voltage at the far end during the run, and at both ends right after the fault](../examples/line_reclosing.png)
 
-The lower part shows the waves. After the fault the near end keeps its voltage for 0.34 ms. Then the wave of the positive sequence arrives, and the slower one of the zero sequence follows. The [script behind the figure](../examples/line_reclosing.py) also prints the switching times. Real breakers stay open longer. A three-phase fault at 220 kV typically needs at least [280 ms](https://www.manualslib.com/manual/1331120/Ge-P4a.html?page=205) without voltage until its arc has gone.
+The lower part shows the waves. After the fault the near end keeps its voltage for 0.34 ms. Then the wave of the positive sequence arrives, and the slower one of the zero sequence follows. The [script behind the figure](../examples/line_reclosing.py) also prints the switching times. With [`start="steady"`](steady_start.md) the line is in operation from the first sample, and the fault can come right away. Real breakers stay open longer. A three-phase fault at 220 kV typically needs at least [280 ms](https://www.manualslib.com/manual/1331120/Ge-P4a.html?page=205) without voltage until its arc has gone.
 
 ## The arguments
 
@@ -81,7 +81,7 @@ Other data convert as follows.
 | --- | --- | --- | --- |
 | 50 µs | 6.8 and 9.2 | 97 A | 706.5 kV |
 | 25 µs | 13.6 and 18.4 | 48 A | 720.7 kV |
-| 20 µs | 17 and 23 | 8.0 A | 723.9 kV |
+| 20 µs | 17 and 23 | 7.9 A | 723.9 kV |
 | 10 µs | 34 and 46 | 3.2 A | 728.8 kV |
 | 5 µs | 68 and 92 | 1.3 A | 728.4 kV |
 | Exact solution | | of 1.94 kA | 728.9 kV |
@@ -115,8 +115,8 @@ The currents count into the line at both ends. With power flowing from `start` t
 Each end of the line is a resistor to ground in parallel with a current source. The source follows from what left both ends one travel time $\tau$ earlier ([Dommel, 1969](https://doi.org/10.1109/TPAS.1969.292459)). A quarter of the line's resistance $R$ sits at each end and half of it in the middle. For the voltage $v$ and the current $i$ into the line at one end, and $v'$ and $i'$ at the other end, this gives
 
 $$
-i(t) = \frac{v(t)}{Z} - \frac{1+h}{2}\,w'(t-\tau) - \frac{1-h}{2}\,w(t-\tau),\qquad
-w = \frac{v}{Z} + h\,i,\qquad w' = \frac{v'}{Z} + h\,i',
+i(t) = \frac{v(t)}{Z} - \frac{1+h}{2} w'(t-\tau) - \frac{1-h}{2} w(t-\tau),\qquad
+w = \frac{v}{Z} + h i,\qquad w' = \frac{v'}{Z} + h i',
 $$
 
 $$

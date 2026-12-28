@@ -17,7 +17,7 @@ by ideal voltage sources are known, so each step solves
     G_uu v_u(t) = i_u(t) - G_uk v_k(t)
 
 for the unknown node voltages v_u. That linear solve is the only place the
-solver backend is used, so the same network can run with sparse LU, HHL or
+solver backend is used, so the same network can run with sparse LU, HHL, QSVT or
 VQLS and the results can be compared step by step.
 """
 
@@ -26,13 +26,15 @@ from __future__ import annotations
 import math
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
 from scipy.linalg.blas import dnrm2
 
+from ._sparse import csr, on_diagonal
+from ._steady import Sources, steady_sample
 from .accuracy import VoltageReport, VoltageTolerance, _gain
 from .circuit import Circuit, is_ground
 from .line import Lines, Waves
@@ -51,14 +53,15 @@ class _Network:
     br_a: np.ndarray
     br_c: np.ndarray
     br_g: np.ndarray
-    br_matrix: sp.csr_matrix | None  # full branch conductance if mutual terms exist
+    br_matrix: sp.csr_array | None  # full branch conductance if mutual terms exist
     is_l: np.ndarray
     is_c: np.ndarray
     isrc: list  # (name, pos index, neg index, waveform)
     norton: list  # (name, pos index, neg index, waveform, r, branch index)
-    g_uu: sp.csr_matrix
-    g_uk: sp.csr_matrix
+    g_uu: sp.csr_array
+    g_uk: sp.csr_array
     lines: Lines | None = None
+    expected: dict = field(default_factory=dict)  # voltages of nodes, see qtransient._operating
 
     def conduct(self, drop):
         """Return the linear part of branch current, before history."""
@@ -77,7 +80,7 @@ def _coupled_branches(circuit, dt, br_names, kinds, br_g):
 
     position = {br_names[i]: i for i in np.flatnonzero(kinds == "L")}
     values = {el.name: el.value for el in circuit.elements if el.kind == "L"}
-    matrix = sp.diags(br_g, format="lil")
+    matrix = on_diagonal(br_g).tolil()
     visited = set()
     for start in neighbors:
         if start in visited:
@@ -113,17 +116,20 @@ def _coupled_branches(circuit, dt, br_names, kinds, br_g):
 
 
 def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | None = None,
-             diodes: bool = False, lines: bool = False) -> _Network:
+             events: bool = False, lines: bool = False) -> _Network:
     """Build the nodal system. Without open_resistors, switches have their state at the start.
 
-    A caller that handles diodes or transmission lines has to say so.
+    The loop for events and a caller that handles transmission lines have to say so.
     """
     if not circuit.elements:
         raise ValueError("circuit has no elements")
     if open_resistors is None:
         open_resistors = circuit._open
-    if not diodes and any(el.kind == "D" for el in circuit.elements):
+    if not events and any(el.kind == "D" for el in circuit.elements):
         raise ValueError("a circuit with diodes needs qtransient.simulate with its default solver")
+    if not events and circuit._controlled:
+        raise ValueError("a circuit with an inverter, a battery, a motor, a generator or a user-defined model needs "
+                         "qtransient.simulate, without accuracy")
     if not lines and circuit._lines:
         raise ValueError("a circuit with transmission lines needs qtransient.simulate, without accuracy")
     nodes = circuit.nodes
@@ -172,7 +178,8 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
     known = np.array(sorted(fixed), dtype=int)
     unknown = np.array([i for i in range(n) if i not in fixed], dtype=int)
     if unknown.size == 0:
-        raise ValueError("every node is fixed by a voltage source; there is nothing to solve")
+        raise ValueError("every node is fixed by a voltage source, so there is nothing to solve. "
+                         "Give the sources a series resistance r_series")
     # keep the source order for the known vector
     ideal_v.sort(key=lambda item: item[1])
 
@@ -200,13 +207,12 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
                 rows += [a, c]
                 cols += [c, a]
                 vals += [-g, -g]
-        G = sp.csr_matrix((vals, (rows, cols)), shape=(n, n))
+        G = csr(vals, rows, cols, (n, n))
     else:
         br_g = br_matrix.diagonal()
         j = np.arange(len(br_g))
         ones = np.ones(len(j))
-        inc = sp.csr_matrix((np.r_[ones, -ones], (np.r_[br_a, br_c], np.r_[j, j])),
-                            shape=(n + 1, len(j)))[:n]
+        inc = csr(np.r_[ones, -ones], np.r_[br_a, br_c], np.r_[j, j], (n + 1, len(j)))[:n]
         G = inc @ br_matrix @ inc.T
         G = ((G + G.T) * 0.5).tocsr()
 
@@ -236,6 +242,7 @@ def _compile(circuit: Circuit, dt: float, *, open_resistors: frozenset[str] | No
         g_uu=G[unknown][:, unknown].tocsr(),
         g_uk=G[unknown][:, known].tocsr(),
         lines=ends,
+        expected=circuit._expected,
     )
 
 
@@ -347,19 +354,32 @@ def simulate(
     t_end : float
         End time in seconds; the number of steps is ``round(t_end / dt)``.
     solver : str or LinearSolver
-        ``"lu"`` (sparse LU, the classical reference), ``"hhl"``, ``"vqls"``,
-        or a configured solver instance such as ``HHLSolver(clock_qubits=8)``.
+        ``"lu"`` (sparse LU, the classical reference), ``"hhl"``, ``"qsvt"``,
+        ``"vqls"``, or a configured solver instance such as ``HHLSolver(clock_qubits=8)``.
+        Every solver but ``"lu"`` prepares the nodal matrix once, so no switch,
+        resistor or diode can change during its run.
     accuracy : VoltageTolerance, optional
         Derive an absolute nodal residual budget for one voltage using the
         fixed network's impulse response. Apply corrections only where
         needed. Leave the solver's own refine_iters at zero in this mode.
-        The bound assumes ``start="rest"``.
-    start : {"rest", "pscad"}
+        The bound assumes ``start="rest"`` or ``"steady"``.
+    start : {"rest", "steady", "pscad"}
         How the sample at t = 0 is formed.
 
         ``"rest"`` (default): the network starts de-energized. Every node
         voltage and branch current is zero at t = 0, and sources act from
         the first step on.
+
+        ``"steady"``: everything is in steady state, so nothing has to settle
+        first. Generators and inverters deliver the power and hold the voltage of
+        their set-points, and motors turn with their loads, as in a power flow. A
+        motor that stands still starts at t = 0. Diodes and user-defined models
+        carry no current until then. Every source counts as if it had
+        been a sine or a constant for ever, which :func:`qtransient.sine`,
+        :func:`qtransient.constant` and :func:`qtransient.step` know by themselves.
+        Give a function of your own an attribute that tells what it was before
+        t = 0, for example ``source.before_start = qt.sine(325, 50)``. See
+        ``docs/steady_start.md``.
 
         ``"pscad"``: the sample at t = 0 is the average of two backward Euler
         half steps (dt/2 each) taken from rest, which is how PSCAD/EMTDC 5.0.2
@@ -375,8 +395,8 @@ def simulate(
         therefore runs two extra solves.
     control : callable or sequence of callables, optional
         Called after every sample with a :class:`qtransient.control.Now`. It
-        reads voltages and currents and changes switches, resistors and
-        sources from then on.
+        reads voltages and currents and changes switches, resistors, sources
+        and attributes of models from then on.
     events : iterable of SwitchEvent and ResistanceEvent, optional
         Changes at times before ``t_end`` that are known before the run. They
         need not be on the grid.
@@ -386,25 +406,34 @@ def simulate(
     After t = 0 every step uses the trapezoidal companion models above. With
     ``control``, ``events`` or a diode in the circuit, a step in which
     something changes is split at that instant, see :mod:`qtransient._events`.
-    Such a run needs the default solver and has no ``accuracy`` bound. Neither
-    has a circuit with transmission lines, whose travel times have to be at
-    least ``dt``.
+    The equations of motors, generators, grid-forming inverters and user-defined
+    models (:class:`qtransient.Model`) are solved together with those of the network at
+    every step, see :mod:`qtransient._coupling`. All these runs have no
+    ``accuracy`` bound. Neither has a circuit with transmission lines, whose
+    travel times have to be at least ``dt``.
     """
     t_start = time.perf_counter()
-    if start not in ("rest", "pscad"):
-        raise ValueError(f"start must be 'rest' or 'pscad', not {start!r}")
+    if start not in ("rest", "steady", "pscad"):
+        raise ValueError(f"start must be 'rest', 'steady' or 'pscad', not {start!r}")
     events = tuple(events or ())
-    if control is not None or events or any(el.kind == "D" for el in circuit.elements):
-        if not (isinstance(solver, str) and solver.lower() == "lu") or accuracy is not None:
-            raise ValueError("controls, events and diodes need the default solver, without accuracy")
+    turning = bool(events) or any(el.kind == "D" for el in circuit.elements)  # whether the nodal matrix changes
+    if turning or control is not None or circuit._controlled:
+        given = None if isinstance(solver, str) and solver.lower() == "lu" else get_solver(solver)
+        if turning and given is not None:
+            raise ValueError("events and diodes need the default solver")
+        if accuracy is not None:
+            raise ValueError("accuracy needs the fixed linear network of a run without controls, events, diodes, "
+                             "inverters, batteries, motors, generators and user-defined models")
         from ._events import run_events
 
-        return run_events(circuit, dt, t_end, control, events, start)
+        return run_events(circuit, dt, t_end, control, events, start, given)
     if start == "pscad" and accuracy is not None:
-        raise ValueError("the voltage accuracy bound assumes start='rest'")
+        raise ValueError("the voltage accuracy bound assumes start='rest' or 'steady'")
     dt, n_steps = _time_grid(dt, t_end)
     net = _compile(circuit, dt, lines=accuracy is None)
-    waves = Waves(net.lines, dt, n_steps) if net.lines is not None else None
+    waves = None
+    if net.lines is not None:
+        waves = Waves(net.lines, dt, math.inf if start == "steady" else n_steps)
     lin = get_solver(solver)
     gain_time = 0.0
     limit = None
@@ -490,15 +519,39 @@ def simulate(
             halves.append((v_ext.copy(), vb, ib, src, i_n, i_v,
                            _relative_residual(r, b), np.max(np.abs(r))))
             hist = np.where(net.is_l, ib, np.where(net.is_c, -conduct, 0.0))
-        v0, vb0, ib0, src0, i_n0, i_v0 = (0.5 * (a + c) for a, c in zip(halves[0][:6], halves[1][:6]))
-        volts[0], i_br[0], i_src[0], i_norton[0], i_ideal[0] = v0[:n], ib0, src0, i_n0, i_v0
+        v0, vb0, ib0, i_src[0], i_norton[0], i_ideal[0] = (
+            0.5 * (a + c) for a, c in zip(halves[0][:6], halves[1][:6]))
         if waves is not None:
             ends = v0[net.lines.nodes]
             i_line[0] = net.lines.y @ ends
             waves.record(0, waves.leaving(ends, i_line[0]))
         residual[0] = max(halves[0][6], halves[1][6])
         residual_inf[0] = max(halves[0][7], halves[1][7])
-        # Trapezoidal history from the averaged sample, as at every later step.
+
+    if start == "steady":
+        v0, ib0, (_, emf, i_src[0]), i_ends = steady_sample(
+            net, dt, np.where(dynamic, 0.0, net.br_g), waves, Sources(
+                net, [wf for *_, wf in net.ideal_v], [wf for _, _, _, wf, _, _ in net.norton],
+                [wf for *_, wf in net.isrc]))
+        vb0 = v0[net.br_a] - v0[net.br_c]
+        leaving = np.zeros(n + 1)  # currents that the ideal sources deliver at their nodes
+        np.add.at(leaving, net.br_a, ib0)
+        np.add.at(leaving, net.br_c, -ib0)
+        for j, (_, pos, neg, _, r, br) in enumerate(net.norton):
+            i_norton[0, j] = emf[j] / r - ib0[br]
+            leaving[pos] -= emf[j] / r
+            leaving[neg] += emf[j] / r
+        for j, (_, pos, neg, _) in enumerate(net.isrc):
+            leaving[pos] += i_src[0, j]
+            leaving[neg] -= i_src[0, j]
+        if waves is not None:
+            i_line[0] = i_ends
+            leaving += net.lines.into_nodes(i_ends)
+        i_ideal[0] = leaving[net.known]
+
+    if start != "rest":
+        volts[0], i_br[0] = v0[:n], ib0
+        # Trapezoidal history from this sample, as at every later step.
         conduct = net.conduct(vb0)
         hist = np.zeros(n_br)
         np.add(ib0, conduct, out=hist, where=dynamic)

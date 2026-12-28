@@ -1,0 +1,17 @@
+case,reference,quantity,unit,dt_s,max_error,peak,changes,solves,factorizations
+constant DC current,closed form,line current,A,5e-05,0.0639831,400,46,1180,81
+constant DC current,closed form,overlap,degree,5e-05,0.00749978,17.1432,46,1180,81
+constant DC current,closed form,line current,A,2e-05,0.0102426,400,46,2689,86
+constant DC current,closed form,overlap,degree,2e-05,0.00149151,17.1432,46,2689,86
+constant DC current,closed form,line current,A,1e-05,0.00257244,400,46,5192,86
+constant DC current,closed form,overlap,degree,1e-05,0.000337787,17.1432,46,5192,86
+constant DC current,closed form,line current,A,5e-06,0.000678524,400,46,10197,86
+constant DC current,closed form,overlap,degree,5e-06,4.51323e-05,17.1432,46,10197,86
+sag,matrix exponential,line current,A,5e-05,2.12055,2402.21,51,1408,117
+sag,matrix exponential,DC voltage,V,5e-05,0.270109,875.324,51,1408,117
+sag,matrix exponential,line current,A,2e-05,0.87098,2402.21,51,3204,116
+sag,matrix exponential,DC voltage,V,2e-05,0.0903865,875.324,51,3204,116
+sag,matrix exponential,line current,A,1e-05,0.131797,2402.21,51,6206,118
+sag,matrix exponential,DC voltage,V,1e-05,0.012182,875.324,51,6206,118
+sag,matrix exponential,line current,A,5e-06,0.0348109,2402.21,51,12212,121
+sag,matrix exponential,DC voltage,V,5e-06,0.00358078,875.324,51,12212,121

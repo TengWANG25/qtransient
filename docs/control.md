@@ -55,6 +55,8 @@ A control takes one argument. We call it `now`, because it stands for the circui
 | `now.cancel(name)` | Forget the changes of a switch or resistor that are still ahead |
 | `now.resistance(name, ohms, at=None)` | Change a resistor |
 | `now.source(name, value)` | Set a voltage or current source |
+| `now.set(name, value)` | Change a set-point of a [grid-following](grid_following.md) or [grid-forming](grid_forming.md) inverter, such as `"PV.p"` or `"BESS.v_pu"`, or of a [generator](synchronous_generator.md), such as `"G1.p_w"`, the load of a [motor](induction_motor.md), such as `"M1.load_pu"`, the number of [single-phase motors](single_phase_motor.md), such as `"AC.units"`, or an attribute of a [user-defined model](models.md), such as `"servers.watts"` |
+| `now.signal(name)` | Signal of an inverter, a [battery](battery.md), a motor, a generator or a user-defined model at this sample, such as `"PV.v"`, `"B.soc"` or `"M1.rpm"`, or the last recorded value |
 | `now.record(name, value)` | Keep a value in `run.signals[name]` |
 
 `control` also takes a list of functions, which are called in that order. `add_switch` makes a switch with an on-state resistance. Any resistor can be switched as well.
@@ -63,7 +65,7 @@ A control takes one argument. We call it `now`, because it stands for the circui
 
 **Order at a sample.** Changes set for this time come first, then the controls. The controls read the voltages and currents from just before the change, and the results store the same values. The next sample is the first to show the effect. At t = 0 every reading is zero.
 
-**Sources.** A source that a control sets moves in a straight line and reaches the value at the next sample. It therefore follows the control one time step late.
+**Sources.** A source that a control sets moves in a straight line and reaches the value at the next sample. It therefore follows the control one time step late. A [user-defined model](models.md) has no such delay.
 
 **Results.** `run.events` lists every change of a switch, resistor or diode with its exact time. `run.signals` holds the recorded values. Each one stays until the next.
 
@@ -104,7 +106,7 @@ for event in run.events:
 `add_diode(name, anode, cathode, on_ohm=1e-3, off_ohm=1e6, forward_v=0.0)` has the current
 
 $$
-i = \frac{v}{R_\text{off}} + \frac{\max(v - V_f,\,0)}{R_\text{on}}
+i = \frac{v}{R_\text{off}} + \frac{\max(v - V_f, 0)}{R_\text{on}}
 $$
 
 at the voltage $v$ from anode to cathode. A three-phase rectifier with a smoothing capacitor takes six of them.
@@ -130,6 +132,8 @@ print(round(volts.mean(), 1), "V mean,", round(volts.max() - volts.min(), 1), "V
 519.2 V mean, 16.7 V ripple
 ```
 
+[`add_rectifier`](rectifier.md) builds such a bridge in one call, also with snubbers or for a single phase, and reports its line currents.
+
 ## How a change is computed
 
 Between changes the loop takes the trapezoidal steps of the fixed simulation. A control that does nothing gives the same waveforms as a run without it, up to rounding.
@@ -138,7 +142,7 @@ Between changes the loop takes the trapezoidal steps of the fixed simulation. A 
 
 **Which diodes.** Inductor currents and capacitor voltages carry over. After a change the state of every diode has to agree with its voltage. This is a linear complementarity problem. The diode current above rises steadily with the voltage, so the problem has one solution. The loop finds it with the block pivoting of Júdice and Pires (1994), which turns all diodes with a wrong state at once and falls back to one at a time. It does this in a short backward Euler step right after the change. Such a step should ideally be small (Lei, 2022).
 
-**After the change.** The trapezoidal rule answers a jump with a voltage that alternates in sign from sample to sample. Martí and Lin (1989) stop this with two backward Euler steps, each half a time step wide. Backward Euler is first order, so these steps cost accuracy (Tant and Driesen, 2018). The loop therefore makes them short, a tenth of the time step $\Delta t$ each. A backward Euler step of width $w$ is off by about $w^2 x''/2$, where $x''$ is the second derivative of the current or voltage. Two short steps leave $0.01\,\Delta t^2 x''$, two half steps $0.25\,\Delta t^2 x''$.
+**After the change.** The trapezoidal rule answers a jump with a voltage that alternates in sign from sample to sample. Martí and Lin (1989) stop this with two backward Euler steps, each half a time step wide. Backward Euler is first order, so these steps cost accuracy (Tant and Driesen, 2018). The loop therefore makes them short, a tenth of the time step $\Delta t$ each. A backward Euler step of width $w$ is off by about $w^2 x''/2$, where $x''$ is the second derivative of the current or voltage. Two short steps leave $0.01 \Delta t^2 x''$, two half steps $0.25 \Delta t^2 x''$.
 
 The time $r$ that remains until the next sample or known change is covered by one step of the two-stage diagonally implicit Runge-Kutta method (Alexander, 1977), which Noda et al. (2009) proposed for transient simulation. For $\dot x = f(x)$ it reads
 
@@ -148,7 +152,9 @@ x_2 = x_0 + (1-\gamma) r f(x_1) + \gamma r f(x_2),\qquad
 \gamma = 1 - \tfrac{1}{\sqrt 2}.
 $$
 
-It is second order and damps fast modes. Both parts are needed. If a switch cuts off an inductor current $i_0$, the Runge-Kutta step alone ends with the voltage $\sqrt 2\,L i_0/(\gamma r)$ instead of zero, and the trapezoidal rule would carry it on as an oscillation. The short steps come first and remove the jump.
+It is second order and damps fast modes. Both parts are needed. If a switch cuts off an inductor current $i_0$, the Runge-Kutta step alone ends with the voltage $\sqrt 2 L i_0/(\gamma r)$ instead of zero, and the trapezoidal rule would carry it on as an oscillation. The short steps come first and remove the jump.
+
+If a change leaves less than $0.3 \Delta t$ of its step, all three parts are too short to damp a fast mode. The next step then begins with the short steps as well. In one of the [tests](../tests/test_control.py) a diode turns off just before a sample. The coil in front of it should have no voltage from then on. Without this rule its voltage would alternate between 2.6 V and −2.6 V in a 100 V circuit.
 
 **Matrices.** A backward Euler step of width $w$ has the conductances $w/L$ and $C/w$. These are the trapezoidal values $h/(2L)$ and $2C/h$ for $h = 2w$, so all parts share one assembly. The loop keeps the factors for up to 256 combinations of switch state and width. A change that falls between two samples needs new factors for the shortened steps around it. Networks with up to 100 unknown nodes use dense Cholesky factors, larger ones sparse LU.
 
@@ -159,14 +165,14 @@ The [validation script](../examples/validate_control.py) compares seven cases wi
 | Case | Compared with | Step | Largest difference |
 | --- | --- | ---: | --- |
 | 48 V feeder, fault between two samples | Matrix exponential | 20 µs | 33 mV of 79 V |
-| PWM inverter with a delta load | Closed form | 20 µs | 1.5 mA of 6.7 A |
+| PWM inverter with a delta load | Closed form | 20 µs | 1.4 mA of 6.7 A |
 | Half-wave rectifier | Closed form | 20 µs | 29 µA of 7.2 A |
 | Breaker after a fault | Closed form | 20 µs | 28 mA of 6.9 kA, opening time within 6 ns |
-| 48 V to 12 V converter in closed loop | Matrix exponentials | 0.5 µs | 0.9 mA of 67 A, 0.12 mV of 12 V |
+| 48 V to 12 V converter in closed loop | Matrix exponentials | 0.5 µs | 1.4 mA of 67 A, 0.16 mV of 12 V |
 | The same converter at light load | Matrix exponentials | 0.5 µs | 5.0 mA of 67 A, 1.1 mV of 13 V |
 | Three-phase diode rectifier | ngspice 42 | 20 µs | 9 mV of 670 V, 11 mA of 217 A |
 
-Half the step makes each difference about three to four times smaller. `simulate_switched`, which uses backward Euler, is off by 1.56 V in the first case and by 104 mA in the second at the same step.
+Half the step makes each difference at least three times smaller. `simulate_switched`, which uses backward Euler, is off by 1.56 V in the first case and by 104 mA in the second at the same step.
 
 The feeder and the inverter are the circuits of the [switching guide](switching.md) and the [inverter guide](inverter.md). For the converter, matrix exponentials carry the state from one switching instant to the next, and a root search finds where the diode turns off. The same control law runs on both sides. At light load the inductor current is zero during part of each period until the second load connects.
 
@@ -187,19 +193,19 @@ python examples/validate_control.py --out benchmark-run
 
 | Run | Steps | Changes | Time |
 | --- | ---: | ---: | ---: |
-| Converter in closed loop, 4 ms at 0.5 µs | 8,000 | 1,600 | 159 ms |
-| PWM inverter, 40 ms at 20 µs | 2,000 | 483 | 37 ms |
-| Three-phase diode rectifier, 100 ms at 20 µs | 5,000 | 64 | 54 ms |
-| Feeder with relay and breaker, 120 ms at 20 µs | 6,000 | 2 | 47 ms |
+| Converter in closed loop, 4 ms at 0.5 µs | 8,000 | 1,600 | 166 ms |
+| PWM inverter, 40 ms at 20 µs | 2,000 | 483 | 42 ms |
+| Three-phase diode rectifier, 100 ms at 20 µs | 5,000 | 64 | 56 ms |
+| Feeder with relay and breaker, 120 ms at 20 µs | 6,000 | 2 | 49 ms |
 
 These are medians of seven runs on one thread, in a virtual machine on a desktop computer with an Intel Core Ultra 7 265K, Python 3.10, NumPy 2.2.6 and SciPy 1.15.3. `simulate_switched` takes 574 ms for the inverter. For a line with 1,926 nodes and no changes, a control that does nothing raises the time for 2,000 steps from 213 ms to 311 ms. Large networks also need new factors after each change between two samples.
 
 ## Limits
 
-- **Solver.** Events, controls and diodes need the default sparse LU solver. [`simulate_switched`](switching.md) accepts the simulated quantum solvers and a voltage tolerance, but no controls.
+- **Solver.** Events, diodes and controls that change a switch or a resistor need the default sparse LU solver. A control that only sets sources and set-points runs with every solver, also with a simulated [quantum solver](quantum_solvers.md). None of these runs takes a voltage tolerance. [`simulate_switched`](switching.md) accepts the quantum solvers and a voltage tolerance for events, but no controls.
 - **Samples.** A control sees the samples only. It misses an overcurrent that comes and goes between two of them. A diode that would conduct for less than a step can be missed as well.
 - **Current chopping.** `now.switch` opens a switch even if it carries current. If this current flows through an inductor and has no other path, it is forced to zero at once. The voltage spike in the samples then depends on the time step. Give the current a path, such as a diode, or use `now.trip`.
-- **Jumps of a source.** A step in a waveform, such as `qt.step`, is not treated as a change. It enters as a ramp over one time step, and so do all sources at t = 0. Connect the source with a switch instead, which can also close at t = 0.
+- **Jumps of a source.** A step in a waveform, such as `qt.step`, is not treated as a change. It enters as a ramp over one time step, and so do all sources at t = 0 in a run from rest. Connect the source with a switch instead, which can also close at t = 0.
 - **Wave fronts.** A jump that travels along a [transmission line](line.md) reaches the other end as a ramp of one time step. It is not treated as a change there.
 - **Ideal devices.** Switches and diodes have no switching losses, reverse recovery or dead time. A control can add a dead time by setting the edges of two switches apart.
 

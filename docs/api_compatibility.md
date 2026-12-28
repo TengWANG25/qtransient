@@ -61,16 +61,36 @@ change results within a major version.
 
 The import `qt.inverter` remains available. Its contents and the switching,
 probe, measurement, noise, hardware and validation modules remain
-experimental. So do the additions after 1.0.0rc2: `FeedbackSolver`, the
+experimental. So do the additions in 1.0.0rc3: `FeedbackSolver`, the
 shot controllers, `TimeModel`, `refine`, `simulate_refinement` and `tomography`
 ([guide](feedback.md)), the `statistical`, `qae` and `resources` modules
 ([guide](statistical_switching.md)), `powerflow.write_psse_raw`
-([guide](psse.md)), `simulate(..., start="pscad")` ([guide](pscad.md)),
+([guide](psse.md#write-a-psse-file)), `simulate(..., start="pscad")` ([guide](pscad.md)),
 `simulate(..., control=..., events=...)` with `add_switch`, `add_diode`,
 `SwitchEvent`, `ResistanceEvent` and `qtransient.control`
-([guide](control.md)), `add_transformer` ([guide](transformer.md)) and
-`add_line` ([guide](line.md)). Pin an exact version for experiments that
-depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
+([guide](control.md)), `add_transformer` ([guide](transformer.md)),
+`add_line` ([guide](line.md)), `add_rectifier`
+([guide](rectifier.md)), `add_grid_following_inverter`
+([guide](grid_following.md)), `add_battery` ([guide](battery.md)),
+`QSVTSolver` ([guide](qsvt.md)), and `linear_systems`, `LinearSystem` and
+`score` ([guide](linear_systems.md)). The same holds for `Model` and
+`add_model` ([guide](models.md)), which came with 1.0.0rc4, and for
+`add_induction_motor` ([guide](induction_motor.md)) and
+`add_synchronous_generator` with `SEXS` and `TGOV1`
+([guide](synchronous_generator.md)), which came with 1.0.0rc5, and for
+`add_grid_forming_inverter` ([guide](grid_forming.md)) and
+`add_single_phase_motor` with `compressor_load`
+([guide](single_phase_motor.md)), which came with 1.0.0rc6, and for
+`simulate(..., start="steady")` with the attribute `before_start` of a source
+([guide](steady_start.md)), which came with 1.0.0rc7, including the operating
+points of machines and inverters at the start, and for
+`powerflow.to_circuit` ([guide](case_to_circuit.md)) and
+`powerflow.load_psse_raw` ([guide](psse.md)), which are new in 1.0.0rc8. The
+same holds for `powerflow.load_psse_dyr` with the option `dynamics` of
+`to_circuit` ([guide](psse.md#read-dynamic-data)), and for `EXST1`, `ESDC1A`,
+`ESDC2A`, `ESAC1A`, `GAST`, `HYGOV`, `IEEEG1`, `IEEEST` and the saturation of
+generators ([guide](generator_controls.md)), which are newer than 1.0.0rc8. Pin an exact
+version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
 solver configuration, inputs and seeds alongside the results.
@@ -78,8 +98,8 @@ solver configuration, inputs and seeds alongside the results.
 ## Migration notes
 
 - **Qiskit is optional.** The package installs with NumPy and SciPy alone.
-  Install the `quantum` extra, for example with
-  `python -m pip install ".[quantum]"` in a source checkout, for scripts that
+  Install the `quantum` extra with
+  `python -m pip install "qtransient[quantum]"` for scripts that
   build a circuit, use `mode="circuit"`, count gates, pass an `estimator` to
   `VQLSSolver`, or import `qtransient.measurement`, `qtransient.noise` or
   `qtransient.hardware`. Without Qiskit they raise an `ImportError` that says
@@ -99,10 +119,19 @@ solver configuration, inputs and seeds alongside the results.
 - **Solver reuse.** Prepare once per matrix and solve for each right-hand
   side. After a failed `prepare`, built-in solvers require a successful
   preparation before another solve. This prevents reuse of stale factors
-  or encodings. A custom EMT solver should accept sparse matrices and
+  or encodings. A custom EMT solver should accept sparse arrays and
   return a finite real vector with the same shape as its input. The EMT
   integrators retain independent copies for checking residuals. A backend
   may scale its input matrix in place or reuse an output buffer.
+- **Sparse arrays.** SciPy 2.0 deprecates its sparse matrices, such as
+  `csr_matrix`. From 1.0.0rc7 on the package uses SciPy's sparse arrays instead.
+  `make_ybus`, `make_b_xb`, `make_bdc` and `VoltageProbe.matrix` give a
+  `csr_array`, and `prepare` of a custom solver receives a sparse array.
+  Write a product as `A @ x`. That works with matrices and arrays, while
+  `A * x` multiplies entry by entry if `A` is an array. `issparse(A)` is
+  true for both. For older code `scipy.sparse.csr_matrix(A)` gives a matrix
+  again. The solvers still accept sparse matrices. See SciPy's
+  [migration guide](https://docs.scipy.org/doc/scipy/reference/sparse.migration_to_sparray.html).
 - **Direct LU.** `LUSolver` uses double precision for dense and sparse
   matrices, including single-precision inputs. A right-hand side can be
   a vector or an array with one column per vector. Complex components are

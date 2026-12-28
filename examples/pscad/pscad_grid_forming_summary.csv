@@ -1,0 +1,37 @@
+case,step_us,quantity,unit,pscad_error,qtransient_error,peak
+island,50,phase current,A,1.609e+00,4.866e-02,1649.51
+island,50,voltage,V,4.256e-01,4.189e-02,400.973
+island,50,frequency,Hz,2.392e-03,7.891e-06,60.2335
+island,20,phase current,A,6.434e-01,7.730e-03,1649.51
+island,20,voltage,V,1.650e-01,6.681e-03,400.973
+island,20,frequency,Hz,9.595e-04,1.263e-06,60.2335
+island,10,phase current,A,3.217e-01,1.931e-03,1649.51
+island,10,voltage,V,8.223e-02,1.669e-03,400.973
+island,10,frequency,Hz,4.820e-04,3.156e-07,60.2335
+island,5,phase current,A,1.609e-01,4.825e-04,1649.51
+island,5,voltage,V,4.124e-02,4.173e-04,400.973
+island,5,frequency,Hz,2.433e-04,7.891e-08,60.2335
+sag,50,phase current,A,3.127e+02,3.012e-01,2076.73
+sag,50,voltage,V,1.596e+01,1.322e-01,401.898
+sag,50,frequency,Hz,1.111e-01,3.915e-05,61.2608
+sag,20,phase current,A,1.935e+02,4.475e-02,2076.73
+sag,20,voltage,V,1.245e+01,2.072e-02,401.898
+sag,20,frequency,Hz,5.388e-02,6.360e-06,61.2608
+sag,10,phase current,A,7.816e+01,1.170e-02,2076.73
+sag,10,voltage,V,5.749e+00,5.208e-03,401.898
+sag,10,frequency,Hz,2.851e-02,1.586e-06,61.2608
+sag,5,phase current,A,3.626e+01,3.071e-03,2076.73
+sag,5,voltage,V,2.838e+00,1.331e-03,401.898
+sag,5,frequency,Hz,1.451e-02,3.845e-07,61.2608
+fast_filter,50,phase current,A,1.367e+02,1.633e-01,1264.05
+fast_filter,50,voltage,V,3.749e-01,9.255e-03,393.756
+fast_filter,50,frequency,Hz,1.785e-01,2.157e-04,60.6806
+fast_filter,20,phase current,A,5.868e+01,2.613e-02,1264.05
+fast_filter,20,voltage,V,1.633e-01,1.515e-03,393.756
+fast_filter,20,frequency,Hz,7.610e-02,3.447e-05,60.6806
+fast_filter,10,phase current,A,2.996e+01,6.532e-03,1264.05
+fast_filter,10,voltage,V,8.375e-02,3.845e-04,393.756
+fast_filter,10,frequency,Hz,3.937e-02,8.613e-06,60.6806
+fast_filter,5,phase current,A,1.513e+01,1.633e-03,1264.05
+fast_filter,5,voltage,V,4.238e-02,9.701e-05,393.756
+fast_filter,5,frequency,Hz,2.006e-02,2.153e-06,60.6806

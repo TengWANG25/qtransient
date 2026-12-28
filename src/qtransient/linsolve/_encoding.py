@@ -68,7 +68,7 @@ def encode_symmetric(A, max_qubits: int, *, positive: bool = False) -> Encoding:
         raise ValueError("matrix entries must be finite")
     scale_hint = float(np.abs(A).max())
     if not np.allclose(A, A.T, rtol=1e-10, atol=1e-12 * scale_hint):
-        raise ValueError("the quantum solvers need a real symmetric matrix")
+        raise ValueError("the quantum solvers need a real symmetric matrix. DilationSolver makes one of any real matrix")
     # Halving a subnormal can change its value even when both entries
     # were identical. Average only pairs that actually need symmetrizing.
     different = A != A.T
@@ -81,7 +81,7 @@ def encode_symmetric(A, max_qubits: int, *, positive: bool = False) -> Encoding:
     N = 2**q
     lam_max = float(np.max(np.abs(w)))
     if not positive and np.min(np.abs(w)) <= n * np.finfo(float).eps * lam_max:
-        raise ValueError("signed HHL requires a numerically nonsingular matrix")
+        raise ValueError("the quantum solvers need a numerically nonsingular matrix")
     padded = np.zeros((N, N))
     padded[:n, :n] = A
     if N > n:

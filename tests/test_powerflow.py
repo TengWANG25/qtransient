@@ -48,10 +48,12 @@ def pypower_case(name):
 
 def pypower_solution(name, dc=False):
     api = pytest.importorskip("pypower.api")
+    from pypower_dc import rundcpf
+
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         opt = api.ppoption(VERBOSE=0, OUT_ALL=0, PF_TOL=1e-10)
-        run = api.rundcpf if dc else api.runpf
+        run = rundcpf if dc else api.runpf
         res, ok = run(getattr(api, name)(), opt)
     assert ok
     return res
@@ -202,6 +204,8 @@ def test_sparse_newton_vs_pypower(name):
 @pytest.mark.parametrize("method", [pf.newton_power_flow, pf.ac_power_flow, pf.dc_power_flow])
 def test_isolated_bus_is_disconnected(method):
     api = pytest.importorskip("pypower.api")
+    from pypower_dc import rundcpf
+
     ppc = api.case14()
     ppc["bus"][-1, 1] = 4
     ppc["bus"][-1, 4] = 20.
@@ -211,7 +215,7 @@ def test_isolated_bus_is_disconnected(method):
     assert not np.any(pf.make_bdc(case)[0].toarray()[-1])
     assert pf.make_sbus(case)[-1] == 0.
     opts = api.ppoption(VERBOSE=0, OUT_ALL=0, PF_TOL=1e-10)
-    other = api.rundcpf if method is pf.dc_power_flow else api.runpf
+    other = rundcpf if method is pf.dc_power_flow else api.runpf
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=PendingDeprecationWarning, module="pypower.dcpf")
         ref, ok = other(ppc, opts)

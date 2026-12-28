@@ -46,6 +46,21 @@ assert not any(name.split(".")[0] == "qiskit" for name, m in sys.modules.items()
     assert done.returncode == 0, done.stderr
 
 
+def test_qsvt_says_how_to_install_nwqlib():
+    done = run("""
+sys.modules['nwqlib'] = None
+import qtransient as qt
+for make in (qt.QSVTSolver, lambda: qt.get_solver("qsvt")):
+    try:
+        make()
+    except ImportError as exc:
+        assert "Python 3.12" in str(exc) and 'pip install "nwqlib[aer]' in str(exc)
+    else:
+        raise SystemExit("no error without NWQLib")
+""")
+    assert done.returncode == 0, done.stderr
+
+
 def test_circuits_say_how_to_install_qiskit():
     done = run("""
 import importlib

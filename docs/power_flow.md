@@ -51,6 +51,8 @@ Use `pf.load_matpower("case118.m")` for literal MATPOWER version 2 data. The
 parser never executes MATLAB. It rejects indexed writes and repeated
 assignments to the required fields. For scripts that calculate or convert
 values, use `pf.from_ppc` with evaluated data. Case files are not bundled.
+`pf.load_psse_raw("grid.raw")` reads a [PSS/E file](psse.md), and
+`pf.to_circuit` turns a case into a [circuit with three phases](case_to_circuit.md).
 
 Use integer bus identifiers and MATPOWER types 1 (PQ), 2 (PV), 3 (reference)
 and 4 (isolated). A generator at a PQ bus contributes its scheduled power.

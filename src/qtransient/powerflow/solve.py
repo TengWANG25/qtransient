@@ -77,8 +77,8 @@ def _validate_tol(tol: float) -> None:
 def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult:
     """DC power flow: solve ``B theta = P`` for the non-reference bus angles.
 
-    ``solver`` is a name (``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"vqls"``) or a solver
-    instance. Angles are relative to the first reference bus in each island,
+    ``solver`` is a name (``"lu"``, ``"hhl"``, ``"signed_hhl"``, ``"qsvt"``, ``"vqls"``) or a
+    solver instance. Angles are relative to the first reference bus in each island,
     preserving any differences between prescribed reference angles.
     ``converged`` is true if the maximum absolute non-reference active power
     mismatch is below ``tol`` (per unit). The tolerance checks the result of
@@ -120,9 +120,11 @@ def dc_power_flow(case: Case, solver="lu", tol: float = 1e-8) -> PowerFlowResult
 def _independent_solver(solver):
     """Clone the configuration for B-double-prime without copying SuperLU."""
     if isinstance(solver, LUSolver):
-        # A subclass can carry user settings. Exclude only the previous
-        # unpickleable factor, which prepare() replaces for B-double-prime.
-        return copy.deepcopy(solver, {id(getattr(solver, "_lu", None)): None})
+        # A subclass can carry user settings. Leave out only the previous factor,
+        # which cannot be copied. prepare() replaces it for B-double-prime.
+        clone = copy.copy(solver)
+        clone._lu = None
+        return copy.deepcopy(clone)
     if type(solver) in (DiagonalScaling, SchurSolver, DilationSolver):
         # prepare() replaces the wrapper's matrix-dependent state.
         clone = copy.copy(solver)

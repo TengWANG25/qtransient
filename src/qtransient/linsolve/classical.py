@@ -40,7 +40,7 @@ class LUSolver(LinearSolver):
         if A.ndim != 2 or A.shape[0] != A.shape[1] or not A.shape[0]:
             raise ValueError("expected a nonempty square matrix")
         self._complex = np.iscomplexobj(A)
-        matrix = sp.csc_matrix(A, dtype=complex if self._complex else float, copy=True)
+        matrix = sp.csc_array(A, dtype=complex if self._complex else float, copy=True)
         matrix.sum_duplicates()
         if not np.isfinite(matrix.data).all():
             raise ValueError("matrix entries must be finite")

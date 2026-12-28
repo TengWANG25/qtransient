@@ -19,12 +19,16 @@ from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .emt import simulate
 from .linsolve import (
-    DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, SchurSolver,
+    DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
 )
+from .models import Model
+from .regulators import ESAC1A, ESDC1A, ESDC2A, EXST1, GAST, HYGOV, IEEEG1, IEEEST, SEXS, TGOV1
 from .result import SimulationResult
+from .single_phase_motor import compressor_load
 from .sources import constant, sine, step
 from .switching import ResistanceEvent, SwitchEvent
+from .systems import LinearSystem, Score, linear_systems, score
 from . import control, qae, resources, statistical
 from .qae import qae_cost, qae_error_bound, qae_estimates, qae_probabilities, qae_run
 from .statistical import closing_angle_peaks, exceedance_probability, peak_voltage, two_percent_value
@@ -33,11 +37,23 @@ from .linsolve import (
     SeekingShots, TimeModel, refine, simulate_refinement, tomography,
 )
 
-__version__ = "1.0.0rc2"
+__version__ = "1.0.0rc8"
 
 __all__ = [
     "Circuit",
     "Element",
+    "Model",
+    "SEXS",
+    "EXST1",
+    "ESDC1A",
+    "ESDC2A",
+    "ESAC1A",
+    "TGOV1",
+    "GAST",
+    "HYGOV",
+    "IEEEG1",
+    "IEEEST",
+    "compressor_load",
     "simulate",
     "SimulationResult",
     "SwitchEvent",
@@ -46,6 +62,10 @@ __all__ = [
     "VoltageGain",
     "BenchmarkReport",
     "benchmark",
+    "LinearSystem",
+    "linear_systems",
+    "Score",
+    "score",
     "VoltageReport",
     "VoltageTolerance",
     "voltage_gain",
@@ -56,6 +76,7 @@ __all__ = [
     "LUSolver",
     "HHLSolver",
     "SignedHHLSolver",
+    "QSVTSolver",
     "DilationSolver",
     "SchurSolver",
     "VQLSSolver",

@@ -37,6 +37,13 @@ def windings(rated_va, hv_v, lv_v, reactance, resistance, magnetizing, core_loss
     return resistance / 2 * base, self_h, mutual_h, 2 * base / core_loss if core_loss else base * np.inf
 
 
+def periodic(z, count):
+    """State of dx/dt = Z x at t = 0 if the first ``count`` entries follow the next two, sin wt and cos wt, for ever."""
+    drive = z[:count, count:count + 2] @ [-1j, 1]
+    x = np.linalg.solve(1j * W * np.eye(count) - z[:count, :count], drive).real
+    return np.concatenate((x, [0.0, 1.0], np.zeros(len(z) - count - 2)))
+
+
 def piecewise(t, change, before, after, start):
     """Solve dx/dt = Z x with Z = before until the time change and Z = after from then on."""
     def path(z, x, at):
@@ -57,21 +64,23 @@ STEP_DOWN = dict(rated_va=100e6, hv_v=230e3, lv_v=33e3, frequency_hz=HZ, reactan
 LOAD_OHM, FAULT_OHM, FAULT_AT, BREAKER_OHM = np.array([12.0, 15.0, 20.0]), 0.5, 33.337e-3, 1e-3
 
 
-def wye_delta():
+def wye_delta(steady=False):
+    """The network and its changes. With ``steady`` the breakers are closed from the beginning."""
     net = qt.Circuit("230 kV to 33 kV")
     events = [qt.SwitchEvent(FAULT_AT, "fault", True)]
     for phase, angle, load in zip("abc", (0, -120, 120), LOAD_OHM):
         net.add_voltage_source(f"V{phase}", f"s{phase}", "0", qt.sine(SOURCE_V, HZ, angle),
                                r_series=SOURCE_OHM - BREAKER_OHM)
-        net.add_switch(f"B{phase}", f"s{phase}", f"h{phase}", on_ohm=BREAKER_OHM, closed=False)
-        events.append(qt.SwitchEvent(0.0, f"B{phase}", True))
+        net.add_switch(f"B{phase}", f"s{phase}", f"h{phase}", on_ohm=BREAKER_OHM, closed=steady)
+        if not steady:
+            events.append(qt.SwitchEvent(0.0, f"B{phase}", True))
         net.add_resistor(f"R{phase}", f"l{phase}", "0", load)
     net.add_transformer("T1", ("ha", "hb", "hc"), ("la", "lb", "lc"), "YNd1", **STEP_DOWN)
     net.add_switch("fault", "la", "0", on_ohm=FAULT_OHM, closed=False)
     return net, events
 
 
-def wye_delta_exact(t):
+def wye_delta_exact(t, steady=False):
     """Fault current, line currents on the high side and voltages on the low side.
 
     In a YNd1 transformer the high-voltage winding of phase a shares its core with
@@ -93,11 +102,11 @@ def wye_delta_exact(t):
         return z, volts
 
     (before, v0), (after, v1) = system(0), system(1)
-    x = piecewise(t, FAULT_AT, before, after, np.r_[np.zeros(6), 0.0, 1.0])
+    x = piecewise(t, FAULT_AT, before, after, periodic(before, 6) if steady else np.r_[np.zeros(6), 0.0, 1.0])
     low = np.where(t <= FAULT_AT, v0 @ x[3:6], v1 @ x[3:6])
     source = SOURCE_V * np.sin(W * t + ANGLES[:, None])
     core_amps = divide * (source - SOURCE_OHM * x[:3]) / core[0]
-    high = x[:3] + np.where(t > 0, core_amps, 0)  # the first sample is taken before the breakers close
+    high = x[:3] + np.where((t > 0) | steady, core_amps, 0)  # the first sample is taken before the breakers close
     return {"fault current": np.where(t > FAULT_AT, low[0] / FAULT_OHM, 0.0), "line current, high side": high,
             "phase voltage, low side": low}
 
@@ -113,10 +122,12 @@ def rising(angle):
     return lambda t: GRID_V * (np.sin(W * t + angle) - offset * np.exp(-t / RISE))
 
 
-def delta_wye():
+def delta_wye(steady=False):
+    """The network and its changes. With ``steady`` the sources are sines from the beginning."""
     net = qt.Circuit("13.8 kV to 480 V")
     for phase, angle in zip("abc", ANGLES):
-        net.add_voltage_source(f"V{phase}", f"s{phase}", "0", rising(angle), r_series=GRID_OHM)
+        source = qt.sine(GRID_V, HZ, np.degrees(angle)) if steady else rising(angle)
+        net.add_voltage_source(f"V{phase}", f"s{phase}", "0", source, r_series=GRID_OHM)
         net.add_inductor(f"L{phase}", f"s{phase}", f"h{phase}", GRID_H)
         net.add_resistor(f"R{phase}", f"l{phase}", "0", BOARD_OHM)
     net.add_transformer("T1", ("ha", "hb", "hc"), ("la", "lb", "lc"), "Dyn1", rated_va=2.5e6, hv_v=13.8e3,
@@ -125,7 +136,7 @@ def delta_wye():
     return net, [qt.SwitchEvent(BOLTED_AT, "fault", True)]
 
 
-def delta_wye_exact(t):
+def delta_wye_exact(t, steady=False):
     """The same three quantities. In a Dyn1 transformer the low-voltage winding of
     phase a shares its core with the high-voltage winding from a to c."""
     r, own, mutual, _ = windings(2.5e6, 13.8e3, 480 / sqrt(3), 0.0575, 0.006, 0.005, 0)
@@ -143,7 +154,7 @@ def delta_wye_exact(t):
         return z, load
 
     (before, r0), (after, r1) = system(0), system(1)
-    x = piecewise(t, BOLTED_AT, before, after, np.r_[np.zeros(6), 0.0, 1.0, 1.0])
+    x = piecewise(t, BOLTED_AT, before, after, periodic(before, 6) if steady else np.r_[np.zeros(6), 0.0, 1.0, 1.0])
     low = -np.where(t <= BOLTED_AT, r0[:, None], r1[:, None]) * x[3:6]
     return {"fault current": np.where(t > BOLTED_AT, low[0] / BOLTED_OHM, 0.0),
             "line current, high side": BACKWARD.T @ x[:3], "phase voltage, low side": low}

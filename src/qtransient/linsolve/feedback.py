@@ -1091,7 +1091,7 @@ class FeedbackSolver(LinearSolver):
         time_model: TimeModel | None = None,
     ) -> None:
         if not isinstance(solver, QuantumLinearSolver):
-            raise TypeError("solver must be a QuantumLinearSolver (HHLSolver or VQLSSolver)")
+            raise TypeError("solver must be a QuantumLinearSolver (HHLSolver, QSVTSolver or VQLSSolver)")
         if tol <= 0.0:
             raise ValueError("tol must be > 0")
         self.solver = solver

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from conftest import series_rlc
-from scipy.sparse import isspmatrix_csr
+from scipy.sparse import csr_array
 from scipy.sparse.linalg import spsolve
 
 import qtransient as qt
@@ -20,7 +20,7 @@ def test_two_node_rc_initial_and_second_solve():
     p = voltage_probe(c, 100e-6, step=1, node="b")
     assert (p.node, p.step, p.time_s) == ("b", 1, 100e-6)
     assert p.unknown_nodes == ("a", "b") and p.component == 1
-    assert isspmatrix_csr(p.matrix)
+    assert isinstance(p.matrix, csr_array)
     np.testing.assert_array_equal(p.matrix.toarray(), [[2, -1], [-1, 2]])
     np.testing.assert_array_equal(p.rhs, [0, -1])
     assert p.reference_v == pytest.approx(-2 / 3)
@@ -37,7 +37,7 @@ def test_reduced_system_with_dynamic_history_matches_lu_trajectory():
     p = voltage_probe(c, 1e-5, step=np.int64(37), node="n2")
     assert p.unknown_nodes == ("n1", "n2")  # "src" is a known voltage
     assert p.time_s == ref.t[37]
-    v = spsolve(p.matrix, p.rhs)
+    v = spsolve(p.matrix.tocsc(), p.rhs)
     np.testing.assert_allclose(v, [ref.v(n)[37] for n in p.unknown_nodes])
     assert v[p.component] == pytest.approx(p.reference_v)
 

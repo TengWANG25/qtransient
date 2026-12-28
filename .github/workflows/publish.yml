@@ -1,10 +1,13 @@
-name: Check or publish qtransient 0.3.0
+name: Check or publish a release
 
+# Started by hand only. Without "publish" the run builds and tests the distributions of
+# any branch or tag and uploads nothing. With "publish" it has to run on the tag of the
+# version in pyproject.toml, for example v1.0.0rc3. See docs/maintainers.md.
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the verified distributions to PyPI
+        description: Upload to PyPI (only from the tag of this version)
         type: boolean
         required: true
         default: false
@@ -12,7 +15,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: qtransient-pypi-v0.3.0
+  group: qtransient-pypi
   cancel-in-progress: false
 
 jobs:
@@ -21,61 +24,39 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Require the official repository and exact release tag
-        run: |
-          if [[ "$GITHUB_REPOSITORY" != "TengWANG25/qtransient" || "$GITHUB_REF" != "refs/tags/v0.3.0" ]]; then
-            echo "::error::Dispatch on tag v0.3.0 of TengWANG25/qtransient."
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      - name: Check package identity
+          python-version: "3.13"
+      - name: Require the tag of this version before an upload
+        if: inputs.publish
+        run: python tools/check_release.py --tag "${GITHUB_REF#refs/tags/}"
+      - name: Build and check both distributions
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          import tomllib
-          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-          if (project["name"], project["version"]) != ("qtransient", "0.3.0"):
-              raise SystemExit("Expected qtransient 0.3.0")
-          PY
-      - name: Test the tagged code
-        run: |
-          python -m pip install build twine ".[test]"
-          python -m pip check
-          python -m pytest -q
-          python examples/emt_accuracy.py --no-plot --out benchmark-run
-      - name: Build, validate and test the release wheel
-        run: |
+          python -m pip install build twine
           python -m build
           python -m twine check --strict dist/*
-          python - <<'PY'
-          from email import message_from_bytes
-          from pathlib import Path
-          import tarfile
-          import zipfile
-          dist = Path("dist")
-          wheel = dist / "qtransient-0.3.0-py3-none-any.whl"
-          source = dist / "qtransient-0.3.0.tar.gz"
-          if set(dist.iterdir()) != {wheel, source}:
-              raise SystemExit("Expected exactly the 0.3.0 wheel and source distribution")
-          with zipfile.ZipFile(wheel) as z:
-              whl_meta = z.read("qtransient-0.3.0.dist-info/METADATA")
-          with tarfile.open(source) as t:
-              src_meta = t.extractfile("qtransient-0.3.0/PKG-INFO").read()
-          for data in (whl_meta, src_meta):
-              meta = message_from_bytes(data)
-              if (meta["Name"], meta["Version"]) != ("qtransient", "0.3.0"):
-                  raise SystemExit("Distribution metadata does not match the release")
-          PY
-          python -m pip install --no-deps --force-reinstall dist/*.whl
-          python -c 'import qtransient as qt; assert qt.__version__ == "0.3.0"'
-          python -m pytest -q
-          sha256sum dist/* | tee -a "$GITHUB_STEP_SUMMARY"
+          python tools/check_release.py --dist dist
+          { echo '```'; sha256sum dist/*; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install each distribution alone and run the first simulation
+        run: |
+          for file in dist/*; do
+            fresh="$RUNNER_TEMP/${file##*.}"
+            python -m venv "$fresh"
+            "$fresh/bin/python" -m pip install "$file"
+            "$fresh/bin/python" -m pip check
+            "$fresh/bin/python" -c "import importlib.util as u, sys, qtransient; assert qtransient.__file__.startswith(sys.prefix) and u.find_spec('qiskit') is None"
+            "$fresh/bin/python" examples/first_simulation.py
+          done
+      - name: Run the test suite on the installed wheel
+        run: |
+          wheel=$(echo dist/*.whl)
+          python -m venv "$RUNNER_TEMP/suite"
+          "$RUNNER_TEMP/suite/bin/python" -m pip install "$wheel[test]"
+          "$RUNNER_TEMP/suite/bin/python" -m pytest -q
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: distributions
@@ -84,9 +65,11 @@ jobs:
 
   publish:
     needs: build
-    if: inputs.publish && github.repository == 'TengWANG25/qtransient' && github.ref == 'refs/tags/v0.3.0'
+    if: inputs.publish && github.repository == 'TengWANG25/qtransient' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    environment: pypi
+    environment:
+      name: pypi
+      url: https://pypi.org/project/qtransient/
     permissions:
       id-token: write
     steps:

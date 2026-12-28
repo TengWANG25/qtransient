@@ -1,11 +1,11 @@
 case,quantity,unit,dt_s,max_error,peak
-"wye to delta, 230/33 kV",fault current,A,8e-05,1.13418,4152.22
+"wye to delta, 230/33 kV",fault current,A,8e-05,0.891722,4152.22
 "wye to delta, 230/33 kV","line current, high side",A,8e-05,0.900275,572.329
 "wye to delta, 230/33 kV","phase voltage, low side",V,8e-05,143.047,46054.1
 "wye to delta, 230/33 kV",fault current,A,4e-05,0.283978,4152.32
 "wye to delta, 230/33 kV","line current, high side",A,4e-05,0.261901,572.329
 "wye to delta, 230/33 kV","phase voltage, low side",V,4e-05,41.8976,46055.7
-"wye to delta, 230/33 kV",fault current,A,2e-05,0.0778816,4152.34
+"wye to delta, 230/33 kV",fault current,A,2e-05,0.0668026,4152.34
 "wye to delta, 230/33 kV","line current, high side",A,2e-05,0.0714958,572.329
 "wye to delta, 230/33 kV","phase voltage, low side",V,2e-05,11.4295,46056
 "wye to delta, 230/33 kV",fault current,A,1e-05,0.0184491,4152.34

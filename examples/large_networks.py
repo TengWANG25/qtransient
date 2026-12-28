@@ -10,6 +10,7 @@ from time import perf_counter
 
 import numpy as np
 from pypower import api as pp
+from pypower_dc import rundcpf
 
 import qtransient as qt
 from qtransient import powerflow as pf
@@ -65,7 +66,7 @@ def validate_reference(ref, ac, ppc, side):
             raise ArithmeticError("DC reference disagrees with constructed angles")
     else:
         options = pp.ppoption(VERBOSE=0, OUT_ALL=0, PF_ALG=1, PF_TOL=TOL)
-        independent, ok = (pp.runpf if ac else pp.rundcpf)(ppc, options)
+        independent, ok = (pp.runpf if ac else rundcpf)(ppc, options)
         buses = independent["bus"]
         if (not ok or not np.array_equal(ref.bus, buses[:, 0])
                 or angle_error(ref.va, buses[:, 8]) > 1e-6

@@ -1,6 +1,7 @@
 # qtransient
 
 [![tests](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml/badge.svg)](https://github.com/TengWANG25/qtransient/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/qtransient)](https://pypi.org/project/qtransient/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [Documentation](https://tengwang25.github.io/qtransient/) · [Tutorials](notebooks/README.md) · [What it simulates](#what-you-can-simulate) · [Validation](#how-it-was-checked) · [Quantum solver research](docs/quantum_solvers.md)
@@ -14,10 +15,10 @@ qtransient simulates electromagnetic transients (EMT) and power flow in Python. 
 Use Python 3.10 or later in a virtual environment.
 
 ```bash
-python -m pip install https://github.com/TengWANG25/qtransient/archive/refs/heads/main.zip
+python -m pip install qtransient
 ```
 
-The package needs only NumPy and SciPy. It is not on PyPI yet. This command installs the release candidate 1.0.0rc2. The latest official release is [0.3.0](https://github.com/TengWANG25/qtransient/releases/tag/v0.3.0), and the [migration guide](docs/api_compatibility.md) lists what changed since then.
+The package needs only NumPy and SciPy. Version 1.0 is a release candidate for now. The [changelog](CHANGELOG.md) says what is new, and the [migration guide](docs/api_compatibility.md) lists what changed since 0.3.0.
 
 ## First simulation
 
@@ -62,8 +63,18 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | --- | --- | --- |
 | Energization and other transients in fixed circuits | `qt.simulate` | [First simulation](#first-simulation), [tutorial 1](notebooks/01_line.ipynb) |
 | Faults, breakers and load changes at set times | `qt.simulate` with `events` | [Example](#apply-and-clear-a-fault), [guide](docs/control.md), [tutorial 5](notebooks/05_fault_clearing.ipynb) |
+| Changes in a network that is in steady state, at the operating point of a power flow | `qt.simulate` with `start="steady"` | [Example](#start-in-steady-state), [guide](docs/steady_start.md) |
+| Faults in a known grid, from its PSS/E or MATPOWER file | `powerflow.to_circuit` | [Example](#simulate-a-power-flow-case), [guide](docs/case_to_circuit.md) |
+| Generators of a grid with their own data, from its DYR file of PSS/E | `powerflow.load_psse_dyr` | [Example](docs/psse.md#a-grid-with-and-without-stabilizers), [guide](docs/psse.md#read-dynamic-data) |
 | Controllers, relays and converters in closed loop | `qt.simulate` with `control` | [Example](#close-a-control-loop), [guide](docs/control.md) |
-| Diode rectifiers | `add_diode` | [Guide](docs/control.md#diodes) |
+| Diode rectifiers for one or three phases | `add_rectifier` | [Example](#add-a-rectifier), [guide](docs/rectifier.md) |
+| Grid-following inverters of solar plants, with their controls | `add_grid_following_inverter` | [Example](#add-a-grid-following-inverter), [guide](docs/grid_following.md) |
+| Grid-forming inverters, for example of a battery that supplies an island | `add_grid_forming_inverter` | [Example](#add-a-grid-forming-inverter), [guide](docs/grid_forming.md) |
+| Battery storage with its state of charge, on the DC side of an inverter | `add_battery` | [Example](docs/battery.md#a-first-battery-storage), [guide](docs/battery.md) |
+| Induction motors with one or two cages, their shaft and load | `add_induction_motor` | [Example](#start-an-induction-motor), [guide](docs/induction_motor.md) |
+| Single-phase motors of air conditioners, one or many at once | `add_single_phase_motor` | [Example](#stall-an-air-conditioner), [guide](docs/single_phase_motor.md) |
+| Synchronous generators with their exciter, governor, turbine and stabilizer | `add_synchronous_generator` | [Example](#add-a-synchronous-generator), [guide](docs/synchronous_generator.md), [controls](docs/generator_controls.md) |
+| User-defined models, for example of a surge arrester or a constant-power load | `add_model` | [Example](#add-a-user-defined-model), [guide](docs/models.md) |
 | Transmission lines with travelling waves | `add_line` | [Example](#add-a-transmission-line), [guide](docs/line.md) |
 | Three-phase transformers from their nameplate | `add_transformer` | [Example](#add-a-transformer), [guide](docs/transformer.md) |
 | Three-phase PWM inverter with a delta or wye load | `three_phase_inverter` | [Example](#run-a-three-phase-inverter), [guide](docs/inverter.md), [tutorial 6](notebooks/06_inverter.ipynb) |
@@ -71,14 +82,15 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Magnetically coupled windings | `add_mutual_inductance` | [Guide](docs/mutual.md) |
 | Switching overvoltages over random closing times | `closing_angle_peaks`, `two_percent_value` | [Guide](docs/statistical_switching.md) |
 | AC and DC power flow | `qt.powerflow` | [Example](#solve-a-power-flow), [guide](docs/power_flow.md), [tutorial 3](notebooks/03_power_flow.ipynb) |
-| Export of a power flow case to PSS/E | `write_psse_raw` | [Guide](docs/psse.md) |
+| Reading and writing PSS/E files | `load_psse_raw`, `load_psse_dyr`, `write_psse_raw` | [Guide](docs/psse.md) |
 
 ## What it cannot do yet
 
-- **Ready-made converters and controls.** You write the control yourself. A PI controller is included, but no phase-locked loop, grid-following inverter or battery model.
-- **Machines and nonlinear devices.** There are no generators, motors or surge arresters. The core of a transformer does not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
+- **More ready-made converters.** Grid-following and grid-forming inverters with an averaged bridge and a PI controller are included. There is no thyristor bridge, so you write its control yourself.
+- **Nonlinear devices.** There is no built-in surge arrester. Write it as a [user-defined model](docs/models.md). The cores of transformers and motors do not saturate, so a run shows no inrush current. Switches and diodes have no switching losses.
 - **Lines with frequency-dependent data.** Resistance and inductance of a line are constant, and parallel circuits do not couple.
-- **Initial conditions.** Every voltage and current starts at zero. A run cannot start from a power flow.
+- **Initial conditions.** A run starts at rest or in [steady state](docs/steady_start.md). Diodes and user-defined models are not in steady state yet and join at t = 0.
+- **Dynamic data of a grid.** The [reader for DYR files](docs/psse.md#read-dynamic-data) of PSS/E knows 23 models of generators and their controls. If a file has others, you choose what to take instead. Loads of a [power flow case](docs/case_to_circuit.md) are impedances. DC lines and FACTS devices are missing.
 - **Reactive limits.** AC power flow does not enforce the reactive power limits of generators.
 
 The [roadmap](ROADMAP.md) lists planned work.
@@ -87,10 +99,13 @@ The [roadmap](ROADMAP.md) lists planned work.
 
 | Compared with | Result |
 | --- | --- |
-| PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)) |
+| PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)). In 24 runs with diode rectifiers both programs approach the exact solution as the step shrinks. At 20 µs their line currents are at most 0.38 A apart, with peaks of up to 1.54 kA ([study](docs/rectifier.md#against-pscad)). With a grid-following inverter PSCAD approaches the exact solution too, but its control blocks act one step late. During a sag its current is up to 29 A off at 20 µs, with a peak of 1.90 kA. On a weak grid the delay hides an instability at every step from 50 down to 5 µs ([study](docs/grid_following.md#against-pscad)). With a grid-forming inverter the delay matters most at the current limit. During a sag PSCAD's current is up to 194 A off at 20 µs, with a peak of 2.08 kA ([study](docs/grid_forming.md#against-pscad)). With an almost empty battery behind the inverter PSCAD's current is up to 34 A off at 20 µs, with a peak of 1.39 kA ([study](docs/battery.md#against-pscad)). PSCAD's induction motors use the voltage of the step before. During a start its current is up to 2.4 A off at 20 µs, with a peak of 445 A ([study](docs/induction_motor.md#against-pscad)). So do its synchronous generators. When one of them feeds an island, its current is up to 59 A off at 20 µs, with a peak of 3.60 kA ([study](docs/synchronous_generator.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)) |
-| PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and within 2.8 A of 1.92 kA if the run starts in steady state ([study](docs/steady_start.md#checks)). A rectifier during a voltage sag comes within 0.13 A of 2.40 kA at that step ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a single-phase motor that rides through a sag within 0.036 A of 220 A ([study](docs/single_phase_motor.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)). Five generators with saturation, detailed exciters, governors and stabilizers come within 2.1 A of 152 kA at 50 µs ([study](docs/generator_controls.md#checks)) |
+| PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)). EMT runs of three IEEE networks with up to 118 buses and 54 generators start within 2e-6 pu and 0.001 degrees of their power flow at a 50 µs step ([study](docs/steady_start.md#against-power-flows)). Seven IEEE cases with up to 300 buses that `to_circuit` turns into circuits, with transformers and travelling waves, start within 2.1e-4 pu at a 50 µs step ([study](docs/case_to_circuit.md#against-the-power-flow)) |
+| Symmetrical components | In the circuit from the IEEE 39-bus case the fault currents at all buses, for three phases and for one, agree to within 3e-5 of their size at a 20 µs step ([study](docs/case_to_circuit.md#against-symmetrical-components)) |
+| PSS/E | The reader for RAW files gives the voltages that PSS/E stored in 75 public files to within 1e-4 pu, among them networks with 179, 500 and 2,007 buses ([study](docs/psse.md#checks)). With the dynamic data of DYR files, rotor angles after a line trip stay within 0.08 degrees of those that PSS/E calculated, while they move by up to 14 degrees. PSS/E calculates with phasors. A phasor simulation with the same data and controls comes within 0.02 degrees ([study](docs/psse.md#dynamic-data-against-psse)) |
+| ANDES 2.0.0 | In the first second after a line trip in the two-area system, the power between the areas is within 0.4 MW of 400 MW. Over 5 s it is within 15 MW, because the models of the generators differ ([study](docs/steady_start.md#against-andes)). In the IEEE 39-bus system the frequencies of ten generators agree to within 0.05 Hz during a fault and 0.04 Hz after it, while they swing by 0.6 Hz ([study](docs/case_to_circuit.md#against-andes)) |
 
 Each study has a script and archived results, so you can repeat it. The test suite runs on Linux and Windows with every change.
 
@@ -119,6 +134,85 @@ print(round(run.v("out")[cleared].max(), 1), "V after clearing")
 ```
 
 The exact solution of this circuit gives 79.1 V as well. [Tutorial 5](notebooks/05_fault_clearing.ipynb) runs the circuit with `simulate_switched`, the older first-order loop, and compares linear solvers.
+
+## Start in steady state
+
+By default all voltages and currents are zero at the start, so a run first energizes the network. With `start="steady"` the network has been in operation for a long time. Here a breaker switches off a 230 kV cable with a shunt reactor, which takes 80 % of the charging current.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("cable")
+net.add_voltage_source("V", "grid", "0", qt.sine(188e3, 60), r_series=0.5)
+net.add_inductor("L", "grid", "bus", 17.6e-3)
+net.add_switch("breaker", "bus", "near")
+net.add_inductor("reactor", "near", "coil", 1.03).add_resistor("loss", "coil", "0", 0.98)
+net.add_line("cable", "near", "far", length_km=50, r_ohm_per_km=0.03, l_h_per_km=0.4e-3, c_f_per_km=0.17e-6)
+
+def trip(now):
+    if now.t > 50e-3:
+        now.trip("breaker")  # it opens at the next current zero
+
+for start in ("rest", "steady"):
+    run = qt.simulate(net, dt=20e-6, t_end=1.5, start=start, control=trip)
+    print(f"start={start!r}: open {1e3 * (run.events[0].time_s - 50e-3):.0f} ms after the command")
+```
+
+```text
+start='rest': open 908 ms after the command
+start='steady': open 4 ms after the command
+```
+
+From rest the reactor still carries a constant current from its energization. So the current of the breaker does not cross zero for almost a second.
+
+Generators, motors and inverters start in steady state too, at the operating point that a power flow gives. In this [example](examples/two_area_system.py) four generators of 900 MVA supply two areas. The run starts at the [published power flow](docs/steady_start.md#start-from-a-power-flow), and nothing moves until one of two parallel circuits trips at 200 ms. ANDES, which calculates with phasors, gives the same oscillation at first.
+
+![Currents of the circuit that trips, power between the areas and frequency of the generators](examples/two_area_system.png)
+
+The [guide](docs/steady_start.md) lists what every device holds at the start and shows a source that changes later. A start in steady state needs version 1.0.0rc7 or later.
+
+## Simulate a power flow case
+
+`powerflow.to_circuit` turns a power flow case into a circuit with three phases, and the run begins at its operating point. The IEEE 39-bus case comes from PYPOWER (`python -m pip install pypower`). At 20 ms phase a of a line touches ground, right behind the breaker at bus 16. The breakers at both ends get the command to open 80 ms later.
+
+```python
+from pypower.api import case39
+
+import qtransient as qt
+from qtransient import powerflow as pf
+
+case = pf.from_ppc(case39(), "IEEE 39-bus")
+net = pf.to_circuit(case, frequency_hz=60, breakers=["line 16-17"])
+net.add_switch("fault", "line 16-17.start.a", "0", on_ohm=0.1, closed=False)
+
+def relay(now):
+    if now.t >= 0.1:
+        for pole in ("start.a", "start.b", "start.c", "end.a", "end.b", "end.c"):
+            now.trip(f"breaker line 16-17.{pole}")
+
+fault = qt.SwitchEvent(0.02, "fault", True)
+run = qt.simulate(net, dt=50e-6, t_end=0.15, start="steady", events=[fault], control=relay)
+amps = abs(run.i("breaker line 16-17.start.a")) / 1e3
+print(f"phase a: up to {amps[run.t < 0.02].max():.2f} kA before the fault and {amps.max():.1f} kA after it")
+print(f"the last pole opens at {1e3 * run.events[-1].time_s:.1f} ms")
+```
+
+```text
+phase a: up to 0.52 kA before the fault and 16.2 kA after it
+the last pole opens at 105.8 ms
+```
+
+`pf.load_psse_raw("grid.raw")` reads a PSS/E file and `pf.load_matpower("grid.m")` a MATPOWER file. In this [example](examples/ieee39_fault.py) ten synchronous generators take the place of the voltage sources. ANDES, which calculates with phasors, gives the circles.
+
+![Voltages at bus 16, currents into the line and frequency of the generators](examples/ieee39_fault.png)
+
+The [guide](docs/case_to_circuit.md) shows how to choose the generators and how to put your own device into the grid. The conversion needs version 1.0.0rc8 or later.
+
+A DYR file of PSS/E has the dynamic data of the generators. `pf.to_circuit(case, dynamics=pf.load_psse_dyr("grid.dyr"))` gives them their own machines, exciters, governors and stabilizers. In this [example](examples/two_area_stabilizer.py) a small disturbance makes two areas swing against each other. With the stabilizers from the file the swing dies out, and without them it grows.
+
+![Angle between two generators and power of one of them, with and without stabilizers](examples/two_area_stabilizer.png)
+
+The [PSS/E guide](docs/psse.md#read-dynamic-data) lists the models that the reader knows. Version 1.0.0rc8 on PyPI does not have it yet, so it needs the [development version](docs/psse.md#read-dynamic-data).
 
 ## Add a transmission line
 
@@ -182,6 +276,221 @@ for phase in "abc":
 
 The delta winding turns the fault to ground into a fault between phases a and c, so the 13.8 kV side sees no ground current. The [guide](docs/transformer.md) adds a ground-fault relay and explains the vector groups.
 
+## Add a rectifier
+
+A 480 V supply feeds a smoothing capacitor and a load of 1.6 Ω through six diodes.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("rectifier")
+for phase, angle in zip("abc", (0, -120, 120)):
+    net.add_voltage_source(f"V{phase}", f"grid {phase}", "0", qt.sine(480 * (2 / 3)**0.5, 60, angle))
+    net.add_inductor(f"L{phase}", f"grid {phase}", phase, 100e-6)
+net.add_rectifier("R1", ["a", "b", "c"], "plus", "minus", forward_v=1)
+net.add_capacitor("C", "plus", "minus", 5e-3)
+net.add_resistor("load", "plus", "minus", 1.6)
+
+run = qt.simulate(net, dt=20e-6, t_end=0.1)
+cycle = run.t > 0.1 - 1 / 60
+volts, amps = run.vdiff("plus", "minus")[cycle], run.i("R1.a")[cycle]
+print(round(volts.mean(), 1), "V on the DC side, ripple", round(volts.max() - volts.min(), 1), "V")
+print(round((amps**2).mean()**0.5), "A RMS in phase a, peak", round(abs(amps).max()), "A")
+```
+
+```text
+628.9 V on the DC side, ripple 28.5 V
+333 A RMS in phase a, peak 542 A
+```
+
+The [guide](docs/rectifier.md) runs a motor drive through a voltage sag and builds a twelve-pulse rectifier.
+
+## Add a grid-following inverter
+
+A 1 MVA solar inverter feeds a 480 V grid. Its phase-locked loop finds the angle of the grid, and its active power rises to 800 kW between 100 ms and 150 ms.
+
+```python
+import numpy as np
+import qtransient as qt
+
+net = qt.Circuit("solar inverter")
+for phase, angle in zip("abc", (0, -120, 120)):
+    net.add_voltage_source(f"V{phase}", f"grid {phase}", "0", qt.sine(480 * (2 / 3)**0.5, 60, angle), r_series=2e-3)
+    net.add_inductor(f"L{phase}", f"grid {phase}", phase, 100e-6)
+net.add_grid_following_inverter("PV", ["a", "b", "c"], rated_va=1e6, rated_v=480, frequency_hz=60,
+                                p_w=lambda t: 800e3 * np.interp(t, (0.1, 0.15), (0, 1)), q_var=100e3)
+
+run = qt.simulate(net, dt=50e-6, t_end=0.3)
+for name, scale, unit in (("p", 1e3, "kW"), ("q", 1e3, "kvar"), ("v", 1, "V"), ("hz", 1, "Hz")):
+    print(name, round(run.signals["PV." + name][-1] / scale, 1), unit)
+cycle = run.t > 0.3 - 1 / 60
+print(round((run.i("PV.a")[cycle]**2).mean()**0.5), "A RMS out of phase a")
+```
+
+```text
+p 800.0 kW
+q 100.0 kvar
+v 487.1 V
+hz 60.0 Hz
+955 A RMS out of phase a
+```
+
+The [guide](docs/grid_following.md) runs a solar plant through a grid fault, lets a control move the set-points and shows how a fast loop goes unstable on a weak grid. The inverter can also take its power from a battery. The [battery guide](docs/battery.md) uses one to smooth the load of a data center.
+
+## Add a grid-forming inverter
+
+The inverter of a battery supplies an island alone. It makes the voltage, and its frequency falls a little with the load.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("island")
+for phase in "abc":
+    net.add_resistor(f"R{phase}", phase, "0", 480**2 / 400e3)
+net.add_grid_forming_inverter("BESS", ["a", "b", "c"], rated_va=1e6, rated_v=480, frequency_hz=60)
+
+run = qt.simulate(net, dt=50e-6, t_end=1)
+for name, scale, unit in (("p", 1e3, "kW"), ("v", 1, "V"), ("hz", 1, "Hz")):
+    print(name, round(run.signals["BESS." + name][-1] / scale, 2), unit)
+```
+
+```text
+p 400.03 kW
+v 480.02 V
+hz 59.76 Hz
+```
+
+A [larger example](examples/data_center_island.py) takes the grid away from a data center. A static switch opens, and a battery with an inverter of 2 MVA takes over. With a grid-forming inverter the voltage is back after 22 ms. A grid-following one has nothing left to follow.
+
+![Voltage and frequency of the bus and speed of the chiller with both inverters](examples/data_center_island.png)
+
+The [guide](docs/grid_forming.md) shares a load between two inverters, brings the frequency back to 60 Hz and shows how a fast measurement goes unstable on a strong grid. Grid-forming inverters need version 1.0.0rc6 or later.
+
+## Start an induction motor
+
+A 50 hp motor starts across the line on a 480 V feeder. It drives a pump, whose torque grows with the square of the speed.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("motor start")
+for phase, angle in zip("abc", (0, -120, 120)):
+    source = qt.sine(480 * (2 / 3) ** 0.5, 60, angle)
+    net.add_voltage_source(f"V{phase}", f"grid {phase}", "0", source, r_series=5e-3)
+    net.add_inductor(f"L{phase}", f"grid {phase}", phase, 50e-6)
+net.add_induction_motor("M1", ["a", "b", "c"], rated_va=37.3e3, rated_v=460, frequency_hz=60, poles=4,
+                        stator_r_pu=0.0153, stator_x_pu=0.0532, magnetizing_x_pu=2.31,
+                        rotor_r_pu=0.0402, rotor_x_pu=0.0532, inertia_s=0.79,
+                        load_pu=lambda t, speed: 0.9 * speed ** 2)
+
+run = qt.simulate(net, dt=50e-6, t_end=1)
+print(round(abs(run.i("M1.a")).max()), "A at most and", round(run.signals["M1.rpm"][-1]), "rpm at the end")
+```
+
+```text
+708 A at most and 1739 rpm at the end
+```
+
+The [motor example](examples/motor_start.py) puts this motor behind a transformer. It starts and then rides through a fault.
+
+![Bus voltage, current, speed and torque of the motor](examples/motor_start.png)
+
+The [guide](docs/induction_motor.md) shows a running motor that stalls after a voltage sag, covers motors with two cages and lists example data. Induction motors need version 1.0.0rc5 or later.
+
+## Stall an air conditioner
+
+A fault in a street lasts for about five cycles. Behind it run the motors of a hundred air conditioners.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("hot afternoon")
+net.add_voltage_source("V", "grid", "0", qt.sine(240 * 2**0.5, 60), r_series=4e-3)
+net.add_inductor("L", "grid", "homes", 24e-6)
+net.add_switch("fault", "homes", "0", on_ohm=5e-3, closed=False)
+net.add_single_phase_motor("AC", ["homes", "0"], rated_va=3500, rated_v=240, frequency_hz=60,
+                           load_pu=1.0448, units=100, running=True)
+
+def clear(now):
+    if now.t > 0.2 + 5 / 60:
+        now.trip("fault")
+
+run = qt.simulate(net, dt=100e-6, t_end=1, control=clear, events=[qt.SwitchEvent(0.2, "fault", True)])
+for t in (0.19, 0.99):
+    speed, volts = (run.signals[name][round(t / 100e-6)] for name in ("AC.rpm", "AC.v"))
+    print(f"{t} s: {speed:.0f} rpm at {volts:.0f} V")
+```
+
+```text
+0.19 s: 3508 rpm at 233 V
+0.99 s: 0 rpm at 169 V
+```
+
+After the fault the motors stand still. They draw almost five times their normal current and keep the voltage low until something disconnects them. A [larger example](examples/delayed_voltage_recovery.py) has 1,260 air conditioners with their thermal protection. After a sag to 60 % the voltage passes 90 % only 11.8 s later.
+
+![Voltage of the homes, speed and reactive power of the motors after two voltage sags](examples/delayed_voltage_recovery.png)
+
+The [guide](docs/single_phase_motor.md) shows how the instant of a sag can decide, gives the data of two motors and compares the typical one with laboratory tests. Single-phase motors need version 1.0.0rc6 or later.
+
+## Add a synchronous generator
+
+A standby generator of 2,500 kW turns without a load. Then a load of 1,200 kW is connected. The exciter holds the voltage, and the governor gives the engine more fuel when the speed falls.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("standby generator")
+net.add_synchronous_generator("G1", ["a", "b", "c"], rated_va=3.125e6, rated_v=480, frequency_hz=60, poles=4,
+                              xd_pu=2.8673, xd1_pu=0.1804, xd2_pu=0.1194, xq_pu=1.2709, xq2_pu=0.1139,
+                              xl_pu=0.07, ra_pu=0.0075, td10_s=5.393, td20_s=0.0079, tq20_s=0.067, inertia_s=1,
+                              exciter=qt.SEXS(k=100, ta_tb=5, tb_s=0.05, te_s=0.258, emin_pu=0, emax_pu=7),
+                              governor=qt.TGOV1(r_pu=0.04, t1_s=0.1, t2_s=0, t3_s=0, vmax_pu=0.88))
+for phase in "abc":
+    net.add_switch(f"S{phase}", phase, f"load {phase}", closed=False)
+    net.add_resistor(f"R{phase}", f"load {phase}", "0", 480 ** 2 / 1.2e6)
+
+run = qt.simulate(net, dt=100e-6, t_end=1, events=[qt.SwitchEvent(0.1, f"S{phase}", True) for phase in "abc"])
+hertz = run.signals["G1.rpm"] / 30
+print(f"at least {hertz.min():.2f} Hz, at the end {hertz[-1]:.2f} Hz and {run.signals['G1.v'][-1]:.0f} V")
+```
+
+```text
+at least 58.65 Hz, at the end 59.07 Hz and 478 V
+```
+
+The [standby generator example](examples/standby_generator.py) also starts the motor of a chiller.
+
+![Voltage and frequency of the bus, power and field of the generator](examples/standby_generator.png)
+
+The [guide](docs/synchronous_generator.md) compares the voltage dips with the data sheet of this generator. It also shows how long a fault near a turbine generator may last, and how to replace the governor by a control of your own. Synchronous generators need version 1.0.0rc5 or later.
+
+## Add a user-defined model
+
+Write the equations of a device in Python. The simulation solves them together with the network at every step. Here servers are a constant-power load, so their current rises when the voltage falls.
+
+```python
+import qtransient as qt
+
+def servers(t, v):
+    """20 kW at any voltage above 200 V. Below it a resistor."""
+    return 20e3 * v / max(v, 200) ** 2
+
+net = qt.Circuit("380 V DC feeder")
+net.add_voltage_source("V", "in", "0", 380, r_series=0.05)
+net.add_inductor("L", "in", "bus", 50e-6)
+net.add_capacitor("C", "bus", "0", 5e-3)
+net.add_model("servers", "bus", servers)
+
+run = qt.simulate(net, dt=10e-6, t_end=50e-3)
+print(round(run.v("bus")[-1], 2), "V,", round(run.i("servers")[-1], 2), "A")
+```
+
+```text
+377.35 V, 53.0 A
+```
+
+A device with state variables, such as the energy in a surge arrester, is a Python class. The [guide](docs/models.md) explains the interface and has more examples. User-defined models also run with the [quantum solvers](docs/models.md#with-a-quantum-solver).
+
 ## Close a control loop
 
 A switch and a diode convert 48 V to 12 V. Every 10 µs a digital controller reads the output voltage and the inductor current and sets the next pulse. A second load connects at 2 ms.
@@ -225,7 +534,7 @@ print(round(volts[-20:].mean(), 2), "V at the end")
 
 ![Output voltage, currents and three switching periods of the converter](examples/closed_loop_converter.png)
 
-The switch turns between the samples, and the simulation finds the instants at which the diode follows. The output voltage stays within 0.13 mV of an independent solution with matrix exponentials ([study](docs/control.md#checks)). The [guide](docs/control.md) lists what a control can read and change. It also trips a breaker at a current zero and builds a three-phase diode rectifier.
+The switch turns between the samples, and the simulation finds the instants at which the diode follows. The output voltage stays within 0.17 mV of an independent solution with matrix exponentials ([study](docs/control.md#checks)). The [guide](docs/control.md) lists what a control can read and change. It also trips a breaker at a current zero.
 
 ## Run a three-phase inverter
 
@@ -279,14 +588,17 @@ Start with [line energization](notebooks/01_line.ipynb), [fault clearing](notebo
 ## How it works
 
 - **Fixed circuits.** Dommel's trapezoidal companion models ([1969](https://doi.org/10.1109/TPAS.1969.292459)) replace inductors and capacitors by conductances and history currents. Each step solves `G_uu v_u = i_u − G_uk v_k` for the unknown node voltages. The matrix stays constant, so [SuperLU in SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.splu.html) factors it once.
-- **First sample.** By default sources act from the first step on, so a step at time zero enters as a ramp over the first interval. With `start="pscad"` the first sample is formed [as PSCAD/EMTDC does](docs/pscad.md#how-pscad-forms-the-first-sample).
+- **First sample.** By default sources act from the first step on, so a step at time zero enters as a ramp over the first interval. With `start="steady"` the first sample lies on the [steady state of the trapezoidal rule](docs/steady_start.md#how-it-works). With `start="pscad"` it is formed [as PSCAD/EMTDC does](docs/pscad.md#how-pscad-forms-the-first-sample).
 - **Changes during a run.** Events, controls and diodes cut a step at the instant of each change. Two short backward Euler steps and a two-stage Runge-Kutta step carry the run on. This avoids numerical oscillation and keeps second order ([guide](docs/control.md#how-a-change-is-computed)). The older `simulate_switched` uses backward Euler throughout and also accepts the quantum solvers ([guide](docs/switching.md)).
+- **Motors and user-defined models.** Their equations stay out of the nodal matrix. The compensation method ([Dommel, 1971](https://doi.org/10.1109/TPAS.1971.292905)) and Newton's method solve them together with the network ([guide](docs/models.md#how-the-equations-are-solved)).
 - **Sources.** An ideal voltage source needs a grounded terminal. With `r_series` a source can sit between any two nodes.
 - **Power flow.** AC power flow uses Newton's method or the fast decoupled method ([Stott and Alsac, 1974](https://doi.org/10.1109/TPAS.1974.293985)) in its XB form (van Amerongen, 1989). Each island in service needs a reference bus or a PV bus with an online generator.
 
 ## Quantum solver research
 
-The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum solvers, HHL and VQLS, and a voltage tolerance limits the error they add. This part of the project is research. Every quantum run is simulated on a classical computer, and none of the studies shows a speedup. In our count one line flow takes a quantum computer [at least 378 times as long](docs/one_line_flow.md) as sparse LU.
+The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum solvers: HHL, VQLS and the [QSVT solver of NWQLib](docs/qsvt.md). They work for circuits without switching or diodes, also with inverters, batteries, motors, controls and user-defined models. In a fixed linear circuit a voltage tolerance limits the error they add. This part of the project is research. Every quantum run is simulated on a classical computer, and none of the studies shows a speedup. In our count one line flow takes a quantum computer [at least 378 times as long](docs/one_line_flow.md) as sparse LU.
+
+Do you have a quantum solver of your own? `qt.score` runs it on [14 linear systems](docs/linear_systems.md) from EMT and power flow runs. It says whether your solver is accurate enough for the simulation and whether it could save work for a classical solver.
 
 [Quantum solver research](docs/quantum_solvers.md) has the questions, examples, results and references. Building circuits there needs Qiskit, which the `quantum` extra installs. The [readout calibration study](docs/mitigation.md) compares two ways to spend 4,096 shots per voltage.
 

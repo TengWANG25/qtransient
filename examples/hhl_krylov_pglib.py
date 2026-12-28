@@ -161,7 +161,7 @@ def source(path: Path) -> str:
     return REAL.get(path.stem.rsplit("_", 1)[1], "synthetic")
 
 
-def network(path: Path) -> tuple[sp.csr_matrix, np.ndarray, int]:
+def network(path: Path) -> tuple[sp.csr_array, np.ndarray, int]:
     """Matrix and injections of the DC power flow, and the number of branches with a negative reactance."""
     case = pf.load_matpower(path)
     live = case.branch[case.branch[:, 10] > 0]
@@ -178,45 +178,46 @@ def network(path: Path) -> tuple[sp.csr_matrix, np.ndarray, int]:
     return B[free][:, free].tocsr(), p[free], int((live[:, 3] < 0.0).sum())
 
 
-def grid(side: int) -> tuple[sp.csr_matrix, np.ndarray, int]:
+def grid(side: int) -> tuple[sp.csr_array, np.ndarray, int]:
     case = pf.grid_case(side, side)
     _, pv, pq = bus_types(case)
     free = np.r_[pv, pq]
     return make_bdc(case)[0][free][:, free].tocsr(), np.random.default_rng(0).standard_normal(free.size), 0
 
 
-def eliminate(A: sp.csr_matrix, b: np.ndarray) -> tuple[sp.csr_matrix, np.ndarray]:
+def eliminate(A: sp.csr_array, b: np.ndarray) -> tuple[sp.csr_array, np.ndarray]:
     """The same system without the buses whose diagonal entry is not positive (exact elimination)."""
     out = A.diagonal() <= 0.0
-    factor = A[~out][:, out] @ sp.csr_matrix(np.linalg.inv(A[out][:, out].toarray()))
+    factor = A[~out][:, out] @ sp.csr_array(np.linalg.inv(A[out][:, out].toarray()))
     return (A[~out][:, ~out] - factor @ A[out][:, ~out]).tocsr(), b[~out] - factor @ b[out]
 
 
-def negative_eigenvalues(A: sp.csr_matrix) -> int:
+def negative_eigenvalues(A: sp.csr_array) -> int:
     """Their number, by Sylvester's law of inertia: the negative pivots of a symmetric elimination."""
-    lu = splu(sp.csc_matrix(A), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+    lu = splu(sp.csc_array(A), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
     if (lu.perm_r != lu.perm_c).any():
         raise RuntimeError("the elimination was not symmetric")
     return int((lu.U.diagonal() < 0.0).sum())
 
 
-def prepare(name: str, A: sp.csr_matrix, b: np.ndarray) -> dict:
+def prepare(name: str, A: sp.csr_array, b: np.ndarray) -> dict:
     """The system scaled by its diagonal, its factors and the products that GMRES takes."""
     A = A.copy()
     A.eliminate_zeros()
     d = 1.0 / np.sqrt(np.abs(A.diagonal()))
-    A, b, n = (sp.diags(d) @ A @ sp.diags(d)).tocsr(), d * b, b.size
+    D = sp.dia_array((d, 0), A.shape)
+    A, b, n = (D @ A @ D).tocsr(), d * b, b.size
     left, used = study.minres_steps(A, b[:, None], np.array([min(n, MOST_PRODUCTS)]), TOL * norm(b), full=True)
     if norm(left) > 1.01 * TOL * norm(b):  # 1.01 for rounding
         raise RuntimeError(f"{name}: GMRES did not converge")
-    return {"name": name, "A": A, "b": b, "n": n, "lu": splu(sp.csc_matrix(A)), "gmres": int(used[0]),
+    return {"name": name, "A": A, "b": b, "n": n, "lu": splu(sp.csc_array(A)), "gmres": int(used[0]),
             "product_s": (2 * A.nnz + 10 * n) / study.OPERATIONS_PER_SECOND, "direct_s": study.direct_solve_seconds(A)}
 
 
-def condition_number(A: sp.csr_matrix) -> float:
+def condition_number(A: sp.csr_array) -> float:
     start = np.random.default_rng(0).standard_normal(A.shape[0])
     high = eigsh(A, k=1, v0=start, tol=1e-6, return_eigenvectors=False)[0]
-    low = eigsh(sp.csc_matrix(A), k=1, sigma=0.0, v0=start, tol=1e-6, return_eigenvectors=False)[0]
+    low = eigsh(sp.csc_array(A), k=1, sigma=0.0, v0=start, tol=1e-6, return_eigenvectors=False)[0]
     return float(abs(high / low))
 
 

@@ -150,7 +150,7 @@ def system(name: str, draw: int = 0) -> dict:
 
 def prepare(A, b: np.ndarray) -> dict:
     """What the solves need: the matrix, its factors and spectrum, and the classical reference."""
-    A = sp.csr_matrix(A)
+    A = sp.csr_array(A)
     A.eliminate_zeros()
     n = b.size
     if n <= 1100:
@@ -161,7 +161,7 @@ def prepare(A, b: np.ndarray) -> dict:
         high = eigsh(A, k=1, v0=start, return_eigenvectors=False)[0]
         low = eigsh(A, k=1, sigma=0.0, v0=start, return_eigenvectors=False)[0]
     s = {"A": A, "b": b, "n": n, "nnz": A.nnz, "low": float(low), "kappa": float(high / low),
-         "lu": splu(sp.csc_matrix(A)), "product_s": (2 * A.nnz + 10 * n) / OPERATIONS_PER_SECOND,
+         "lu": splu(sp.csc_array(A)), "product_s": (2 * A.nnz + 10 * n) / OPERATIONS_PER_SECOND,
          "direct_s": direct_solve_seconds(A), "classical": gmres_products(A, b)}
     return s | {"p_first": float(ideal_hhl(s, b[:, None])[2][0])}
 
@@ -194,7 +194,7 @@ def gmres_products(A, b: np.ndarray, most: int = 1500) -> int:
 
 def direct_solve_seconds(A) -> float:
     """One sparse LU factorization and solve, at the same speed as the products."""
-    lu = splu(sp.csc_matrix(A), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+    lu = splu(sp.csc_array(A), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
     below = np.diff(lu.L.tocsc().indptr) - 1
     right = np.diff(lu.U.tocsr().indptr) - 1
     return float(np.sum(below + 2.0 * below * right) + 2 * (lu.L.nnz + lu.U.nnz)) / OPERATIONS_PER_SECOND

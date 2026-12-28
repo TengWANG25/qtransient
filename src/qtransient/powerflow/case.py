@@ -7,6 +7,7 @@ standard columns used by power flow are read; extra columns are kept.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,18 +24,30 @@ F_BUS, T_BUS, BR_R, BR_X, BR_B, RATE_A, RATE_B, RATE_C, TAP, SHIFT, BR_STATUS = 
 
 @dataclass
 class Case:
-    """A power flow case: MATPOWER-style ``bus``, ``gen`` and ``branch`` matrices."""
+    """A power flow case: MATPOWER-style ``bus``, ``gen`` and ``branch`` matrices.
+
+    A PSS/E file also tells the rated frequency ``frequency_hz``, in ``gen_z_pu`` the impedance
+    behind which each generator is a voltage source, on its own base, and in ``gen_ids`` what tells the
+    generators at one bus apart. A MATPOWER case has none of them.
+    """
 
     name: str
     base_mva: float
     bus: np.ndarray
     gen: np.ndarray
     branch: np.ndarray
+    frequency_hz: float | None = None
+    gen_z_pu: np.ndarray | None = None
+    gen_ids: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         self.bus = np.array(self.bus, dtype=float, ndmin=2)
         self.gen = np.array(self.gen, dtype=float, ndmin=2)
         self.branch = np.array(self.branch, dtype=float, ndmin=2)
+        if self.gen_z_pu is not None:
+            self.gen_z_pu = np.array(self.gen_z_pu, dtype=complex, ndmin=1)
+        if self.gen_ids is not None:
+            self.gen_ids = tuple(map(str, self.gen_ids))
         self._bus_index()
 
     def _bus_index(self) -> dict[int, int]:
@@ -42,6 +55,10 @@ class Case:
         fields = ((self.bus, 13), (self.gen, 10), (self.branch, 11))
         if any(a.ndim != 2 or a.shape[1] < n for a, n in fields):
             raise ValueError("bus, gen and branch need at least 13, 10 and 11 columns (MATPOWER format)")
+        if self.gen_z_pu is not None and self.gen_z_pu.shape != (len(self.gen),):
+            raise ValueError("gen_z_pu needs one impedance for each row of gen")
+        if self.gen_ids is not None and len(self.gen_ids) != len(self.gen):
+            raise ValueError("gen_ids needs one name for each row of gen")
         if not np.isfinite(self.base_mva) or self.base_mva <= 0:
             raise ValueError("base_mva must be finite and positive")
         if not np.isin(self.bus[:, BUS_TYPE], (PQ, PV, REF, NONE)).all():
@@ -60,6 +77,14 @@ class Case:
             if missing.size:
                 raise ValueError(f"{label} data refers to unknown buses {missing[:5].tolist()}")
         return index
+
+    def units(self) -> list[tuple[int, str]]:
+        """Bus number and ID of every generator. Without IDs those at a bus are "1", "2" and so on."""
+        seen, found = Counter(), []
+        for k, bus in enumerate(self.gen[:, GEN_BUS]):
+            seen[bus] += 1
+            found.append((int(bus), str(seen[bus]) if self.gen_ids is None else self.gen_ids[k]))
+        return found
 
     @property
     def n_bus(self) -> int:

@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from scipy.sparse import isspmatrix_csr
+from scipy.sparse import csr_array
 
 from qtransient import powerflow as pf
 from qtransient.powerflow.synthetic import grid_case
@@ -59,11 +59,13 @@ def test_rectangular_mesh_has_exactly_the_expected_edges(rows, columns):
 @pytest.mark.filterwarnings("ignore:the matrix subclass:PendingDeprecationWarning:pypower.dcpf")
 def test_rectangular_grid_against_pypower(dc):
     pp = pytest.importorskip("pypower.api")
+    from pypower_dc import rundcpf
+
     case = grid_case(5, 8)
     ppc = dict(version="2", baseMVA=case.base_mva,
                bus=case.bus.copy(), gen=case.gen.copy(), branch=case.branch.copy())
     opt = pp.ppoption(VERBOSE=0, OUT_ALL=0, PF_ALG=1, PF_TOL=1e-10)
-    reference, ok = (pp.rundcpf if dc else pp.runpf)(ppc, opt)
+    reference, ok = (rundcpf if dc else pp.runpf)(ppc, opt)
     run = (pf.dc_power_flow if dc else pf.newton_power_flow)(case, tol=1e-10)
     assert ok and run.converged
     np.testing.assert_allclose(run.va, reference["bus"][:, 8], atol=1e-8, rtol=0)
@@ -77,7 +79,7 @@ def test_large_mesh_sparse_matrix_and_both_power_flows():
     side = 128
     case = grid_case(side, side)
     B, _ = pf.make_bdc(case)
-    assert isspmatrix_csr(B)
+    assert isinstance(B, csr_array)
     assert B.nnz == case.n_bus + 2 * len(case.branch)
     dc = pf.dc_power_flow(case)
     assert dc.converged

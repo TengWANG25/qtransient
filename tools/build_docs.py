@@ -36,10 +36,40 @@ ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
 DOWNLOADS = (
     "docs/control.md",
     "benchmarks/control.csv",
+    "docs/steady_start.md",
+    "benchmarks/steady_start.csv",
+    "benchmarks/power_flow_start.csv",
+    "docs/case_to_circuit.md",
+    "benchmarks/case_to_circuit.csv",
+    "docs/psse.md",
+    "benchmarks/psse_files.csv",
+    "benchmarks/psse_dynamics.csv",
+    "benchmarks/psse_dyr_files.csv",
     "docs/transformer.md",
     "benchmarks/transformer.csv",
     "docs/line.md",
     "benchmarks/line.csv",
+    "docs/rectifier.md",
+    "benchmarks/rectifier.csv",
+    "docs/grid_following.md",
+    "benchmarks/grid_following.csv",
+    "benchmarks/grid_following_stability.csv",
+    "docs/grid_forming.md",
+    "benchmarks/grid_forming.csv",
+    "benchmarks/grid_forming_stability.csv",
+    "docs/battery.md",
+    "benchmarks/battery.csv",
+    "benchmarks/battery_stability.csv",
+    "docs/induction_motor.md",
+    "benchmarks/motor.csv",
+    "docs/single_phase_motor.md",
+    "benchmarks/single_phase_motor.csv",
+    "docs/synchronous_generator.md",
+    "benchmarks/generator.csv",
+    "docs/generator_controls.md",
+    "benchmarks/generator_controls.csv",
+    "docs/models.md",
+    "benchmarks/models.csv",
     "docs/api_compatibility.md",
     "docs/replication.md",
     "benchmarks/hardware.csv",
@@ -54,6 +84,10 @@ DOWNLOADS = (
     "notebooks/08_scaling.ipynb",
     "docs/large_networks.md",
     "docs/signed_hhl.md",
+    "docs/linear_systems.md",
+    "benchmarks/linear_systems.csv",
+    "docs/qsvt.md",
+    "benchmarks/qsvt.csv",
     "docs/synthetic.md",
     "benchmarks/readout.csv",
     "docs/readout.md",
@@ -94,12 +128,18 @@ SOURCE_PATTERNS = (
     *(f"website/{name}" for name in ASSETS),
     ".gitignore", "CHANGELOG.md", "MANIFEST.in", "README.md", "PYPI.md", "pyproject.toml",
     ".github/ISSUE_TEMPLATE/*.yml", ".github/pull_request_template.md",
-    ".github/workflows/*.yml", "benchmarks/emt_accuracy.png", "docs/*.md",
+    ".github/workflows/*.yml", "benchmarks/emt_accuracy.png", "benchmarks/linear_systems.png",
+    "benchmarks/two_area_andes.csv", "benchmarks/ieee39_andes.csv", "docs/*.md",
     "examples/*.py", "examples/first_simulation.png", "examples/closed_loop_converter.png", "examples/transformer_fault.png",
-    "examples/line_reclosing.png", "examples/line_energization.png", "examples/ieee118_power_flow.png",
-    "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/linsolve/*.py",
+    "examples/line_reclosing.png", "examples/rectifier_sag.png", "examples/line_energization.png",
+    "examples/solar_plant_fault.png", "examples/data_center_battery.png", "examples/motor_start.png",
+    "examples/standby_generator.png", "examples/data_center_island.png", "examples/delayed_voltage_recovery.png",
+    "examples/cable_switch_off.png", "examples/two_area_system.png", "examples/ieee39_fault.png",
+    "examples/ieee118_power_flow.png", "examples/two_area_stabilizer.png", "examples/psse_dynamics.png",
+    "examples/two_area.raw", "examples/two_area.dyr",
+    "notebooks/README.md", "src/qtransient/*.py", "src/qtransient/data/*.json", "src/qtransient/linsolve/*.py",
     "src/qtransient/powerflow/*.py", "tests/conftest.py", "tests/test_*.py",
-    "tools/build_docs.py", "website/README.md",
+    "tools/*.py", "website/README.md",
     "benchmarks/feedback/*.csv", "benchmarks/feedback/*.png",
     "benchmarks/krylov/*.csv", "benchmarks/krylov/*.png",
     "benchmarks/one_line_flow/*.csv", "benchmarks/one_line_flow/*.png",
@@ -436,11 +476,13 @@ def build(out):
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
         (out / name).write_bytes((ROOT / "website" / name).read_bytes())
+    home = (out / "index.html").read_text(encoding="utf-8").replace("{{version}}", qt.__version__)
+    (out / "index.html").write_text(home, encoding="utf-8", newline="\n")
     (out / "data.js").write_text(f"const DATA = {data};\n", encoding="utf-8", newline="\n")
     # Keep the source layout so guides and notebooks can follow links such
     # as ../examples/replicate.py even when the site is opened offline.
     archive_name = f"qtransient-{qt.__version__}.zip"
-    pages = {"index.html": (out / "index.html").read_text(encoding="utf-8")}
+    pages = {"index.html": home}
     targets = {*ASSETS, "data.js", f"files/{archive_name}"}
     for name in sources:
         if name.startswith(".") or (name.startswith("website/") and name != "website/README.md"):

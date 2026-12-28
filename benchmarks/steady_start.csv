@@ -1,0 +1,29 @@
+case,quantity,unit,dt_s,error_before,peak_before,max_error,peak
+"230 kV line, fault, trip and reclosing",line current,A,4e-05,0.014653,64.5185,123.885,1923.85
+"230 kV line, fault, trip and reclosing",line current,A,2e-05,3.96662e-06,64.5185,7.7572,1924.18
+"230 kV line, fault, trip and reclosing",line current,A,1e-05,9.95961e-07,64.5185,2.73806,1924.41
+"230 kV line, fault, trip and reclosing",line current,A,5e-06,2.63437e-07,64.5185,1.06244,1924.41
+"230/33 kV transformer, ground fault",fault current,A,4e-05,0,0,0.28396,4152.13
+"230/33 kV transformer, ground fault","phase voltage, low side",V,4e-05,0.0376603,30207.3,3.16136,46055
+"230/33 kV transformer, ground fault",fault current,A,2e-05,0,0,0.0667985,4152.15
+"230/33 kV transformer, ground fault","phase voltage, low side",V,2e-05,0.00941493,30207.3,0.729216,46055
+"230/33 kV transformer, ground fault",fault current,A,1e-05,0,0,0.0184479,4152.15
+"230/33 kV transformer, ground fault","phase voltage, low side",V,1e-05,0.00235372,30207.3,0.211153,46055
+"230/33 kV transformer, ground fault",fault current,A,5e-06,0,0,0.0046132,4152.15
+"230/33 kV transformer, ground fault","phase voltage, low side",V,5e-06,0.000588428,30207.3,0.0528058,46055
+"13.8 kV/480 V transformer, bolted fault",fault current,A,4e-05,0,0,1.6857,89605.5
+"13.8 kV/480 V transformer, bolted fault","phase voltage, low side",V,4e-05,0.000282293,389.972,0.0258106,389.972
+"13.8 kV/480 V transformer, bolted fault",fault current,A,2e-05,0,0,0.421095,89606.2
+"13.8 kV/480 V transformer, bolted fault","phase voltage, low side",V,2e-05,7.05719e-05,389.972,0.00773992,389.972
+"13.8 kV/480 V transformer, bolted fault",fault current,A,1e-05,0,0,0.105277,89606.3
+"13.8 kV/480 V transformer, bolted fault","phase voltage, low side",V,1e-05,1.76429e-05,389.972,0.00193875,389.972
+"13.8 kV/480 V transformer, bolted fault",fault current,A,5e-06,0,0,0.026314,89606.4
+"13.8 kV/480 V transformer, bolted fault","phase voltage, low side",V,5e-06,4.41072e-06,389.972,0.000507322,389.972
+"48 V feeder, fault and clearing",line current,A,4e-05,1.15463e-14,3.69231,0.023117,30.5084
+"48 V feeder, fault and clearing",load voltage,V,4e-05,3.55271e-14,44.3077,0.116054,79.0928
+"48 V feeder, fault and clearing",line current,A,2e-05,1.86517e-14,3.69231,0.00583375,30.5084
+"48 V feeder, fault and clearing",load voltage,V,2e-05,3.55271e-14,44.3077,0.0331341,79.1231
+"48 V feeder, fault and clearing",line current,A,1e-05,4.15223e-13,3.69231,0.00146016,30.509
+"48 V feeder, fault and clearing",load voltage,V,1e-05,4.68958e-13,44.3077,0.00840443,79.1231
+"48 V feeder, fault and clearing",line current,A,5e-06,1.33227e-14,3.69231,0.000365793,30.509
+"48 V feeder, fault and clearing",load voltage,V,5e-06,3.55271e-14,44.3077,0.00216491,79.1231

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from numbers import Integral, Real
 
 import numpy as np
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_array
 
 from .accuracy import _output_index
 from .circuit import Circuit
@@ -29,7 +29,7 @@ class VoltageProbe:
     time_s: float
     unknown_nodes: tuple[str, ...]
     component: int
-    matrix: csr_matrix
+    matrix: csr_array
     rhs: np.ndarray
     reference_v: float
 

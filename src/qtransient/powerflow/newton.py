@@ -5,8 +5,8 @@ from numbers import Integral
 from time import perf_counter
 
 import numpy as np
-from scipy.sparse import bmat, diags
 
+from .._sparse import on_diagonal, stack
 from ..linsolve import LUSolver, get_solver
 from ..linsolve.base import _solve_real
 from .case import BUS_I, Case
@@ -16,16 +16,16 @@ from .solve import PowerFlowResult, _ac_start, _validate_tol
 
 def _jacobian(Y, v, free, pq):
     """Polar derivatives of S = V * conj(Y V), restricted to unknowns."""
-    V = diags(v)
-    I = diags(Y @ v)
-    unit = diags(np.divide(v, np.abs(v), where=v != 0, out=np.zeros_like(v)))
+    V = on_diagonal(v)
+    I = on_diagonal(Y @ v)
+    unit = on_diagonal(np.divide(v, np.abs(v), where=v != 0, out=np.zeros_like(v)))
     angle = 1j * V @ (I - Y @ V).conjugate()
     magnitude = unit @ I.conjugate() + V @ (Y @ unit).conjugate()
     aa = angle[free][:, free].real
     if pq.size == 0:
         return aa.tocsc()
-    return bmat([[aa, magnitude[free][:, pq].real],
-                 [angle[pq][:, free].imag, magnitude[pq][:, pq].imag]], format="csc")
+    return stack([[aa, magnitude[free][:, pq].real],
+                  [angle[pq][:, free].imag, magnitude[pq][:, pq].imag]]).tocsc()
 
 
 def _record_step(stats, solver):

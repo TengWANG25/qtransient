@@ -68,7 +68,7 @@ def random_network(line, kind: str, seed: int = 0, n: int = 30) -> dict:
     C = np.zeros((i.size, n))
     C[np.arange(i.size), i], C[np.arange(i.size), j] = 1.0, -1.0
     L = C.T @ np.diag(1.0 / x) @ C
-    return {"A": sp.csr_matrix(L[1:, 1:]), "p": p, "i": i, "j": j, "y": 1.0 / x, "shift": np.zeros(i.size),
+    return {"A": sp.csr_array(L[1:, 1:]), "p": p, "i": i, "j": j, "y": 1.0 / x, "shift": np.zeros(i.size),
             "ends": [f"{a}-{b}" for a, b in zip(i, j)], "negative": int((x < 0).sum()), "C": C, "L": L}
 
 
@@ -101,7 +101,7 @@ def test_a_line_is_in_a_loop_if_the_network_holds_together_without_it(line):
         expected = []
         for a, b in zip(i, j):
             left = (np.minimum(i, j) != min(a, b)) | (np.maximum(i, j) != max(a, b))
-            graph = sp.coo_matrix((np.ones(left.sum()), (i[left], j[left])), (n, n))
+            graph = sp.coo_array((np.ones(left.sum()), (i[left], j[left])), (n, n))
             expected.append(connected_components(graph, directed=False)[0] == 1)
         assert line.in_loops(n, i, j).tolist() == expected
         found |= set(expected)

@@ -1,0 +1,41 @@
+name: Benchmark result
+description: Share how a linear solver scores on the systems of qt.linear_systems.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        See the [guide](https://github.com/TengWANG25/qtransient/blob/main/docs/linear_systems.md).
+        This form is public. Remove private paths, credentials and job IDs before submitting.
+  - type: input
+    id: solver
+    attributes:
+      label: Solver
+      description: Name of the algorithm, with a link to its code or paper if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: score
+    attributes:
+      label: Score
+      description: Paste the output of print(qt.score(solver)) or the file from to_csv.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where did it run?
+      options:
+        - Simulated without noise
+        - Simulated with noise
+        - Quantum computer
+        - Classical solver
+    validations:
+      required: true
+  - type: textarea
+    id: costs
+    attributes:
+      label: How are the costs counted?
+      description: Say whether runs that fail and the measurements of the solution are included, and what you compute on a classical computer, such as a scaling of the matrix.
+    validations:
+      required: true

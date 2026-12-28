@@ -11,9 +11,9 @@ from numbers import Integral
 from typing import TYPE_CHECKING
 
 import numpy as np
-import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 
+from ._sparse import csr
 from .circuit import Circuit
 
 if TYPE_CHECKING:
@@ -132,8 +132,7 @@ def _gain(net: _Network, dt: float, n_steps: int, node: str) -> VoltageGain:
         a, c = net.br_a[dynamic], net.br_c[dynamic]
         j = np.arange(a.size)
         ones = np.ones(a.size)
-        inc = sp.csr_matrix((np.r_[ones, -ones], (np.r_[a, c], np.r_[j, j])),
-                            shape=(len(net.nodes) + 1, a.size))[net.unknown]
+        inc = csr(np.r_[ones, -ones], np.r_[a, c], np.r_[j, j], (len(net.nodes) + 1, a.size))[net.unknown]
         inc_t = inc.T.tocsr()
         sign = np.where(net.is_l[dynamic], 1., -1.)
         twice_g = 2 * net.br_g[dynamic]

@@ -160,7 +160,8 @@ def test_the_estimate_is_close_on_a_grid(pglib, small):
 
 def test_slow_modes_on_few_buses_raise_the_price_of_a_uniform_reference(pglib):
     d = np.r_[np.full(4, 1e-4), np.linspace(0.5, 1.0, 396)]  # four slow modes, each on one bus
-    s = {"n": 400, "A": sp.diags(d).tocsr(), "lu": sp.linalg.splu(sp.diags(d).tocsc())}
+    D = sp.dia_array((d, 0), (400, 400))
+    s = {"n": 400, "A": D.tocsr(), "lu": sp.linalg.splu(D.tocsc())}
     modes = pglib.slow_modes(s, 12)
     assert modes["slow_modes"] == pytest.approx(4.0, rel=0.5)
     assert modes["price_uniform"] > 35 and modes["price_learned"] == pytest.approx(1.5, abs=0.02)
@@ -173,7 +174,7 @@ def test_eliminating_negative_diagonals_is_exact(pglib):
     for i, j, y in [*lines, (5, 12, -8.0), (8, 17, -5.0)]:  # two branches with a negative reactance
         for p, q, sign in ((i, i, 1), (j, j, 1), (i, j, -1), (j, i, -1)) if i != j else ((i, i, 1),):
             A[p, q] += sign * y
-    b, A = rng.standard_normal(20), sp.csr_matrix(A)
+    b, A = rng.standard_normal(20), sp.csr_array(A)
     keep = A.diagonal() > 0
     small, c = pglib.eliminate(A, b)
     assert pglib.negative_eigenvalues(A) == (np.linalg.eigvalsh(A.toarray()) < 0).sum() == 2

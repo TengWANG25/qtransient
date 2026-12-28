@@ -9,7 +9,14 @@ forms it the way PSCAD did, and then reproduces PSCAD to under 1e-12 V on
 every sample of all nine runs. Eight more runs check the three-phase
 transformer and six the transmission line, see the guides to
 [transformers](transformer.md#against-pscad) and
-[lines](line.md#against-pscad).
+[lines](line.md#against-pscad). For [diode
+rectifiers](rectifier.md#against-pscad), for a [grid-following
+inverter](grid_following.md#against-pscad), for a [battery
+storage](battery.md#against-pscad), for [induction
+motors](induction_motor.md#against-pscad), for [synchronous
+generators](synchronous_generator.md#against-pscad) and for a [grid-forming
+inverter](grid_forming.md#against-pscad) both programs are compared with the
+exact solution.
 
 ## Reproduce the study
 
@@ -79,8 +86,9 @@ PSCAD's start is not closer to the exact answer, so use it to compare with
 PSCAD, not for accuracy. Its sample at t = 0 averages the states half a step
 and a full step after switch-on, so its waveform runs roughly three quarters
 of a step early, while the default start runs half a step late. The
-[voltage error bound](accuracy.md) assumes the default start, so `simulate`
-rejects `accuracy` together with `start="pscad"`.
+[voltage error bound](accuracy.md) assumes a start at rest or in
+[steady state](steady_start.md), so `simulate` rejects `accuracy` together with
+`start="pscad"`.
 
 Two backward Euler half steps at a discontinuity is the critical damping
 adjustment of [Martí and Lin (1989)](https://doi.org/10.1109/59.193849). The

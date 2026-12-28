@@ -30,6 +30,8 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 
+from ._sparse import csr, on_diagonal, stack
+
 #: Speed of light in km/s, the upper limit for a wave on a line.
 LIGHT = 299792.458
 
@@ -128,28 +130,51 @@ class Lines:
             self.currents += line.currents
             data += [(line.travel_s, line.surge_ohm, line.resistance_ohm)] * (2 * n)
         self.nodes, self.other, self.group = (np.array(x, dtype=int) for x in (nodes, other, group))
-        self.travel, surge, ohms = np.array(data).transpose(1, 2, 0)
-        z = surge + ohms / 4
+        self.travel, self.surge, ohms = np.array(data).transpose(1, 2, 0)
+        surge, z = self.surge, self.surge + ohms / 4
         self.h = (surge - ohms / 4) / z
 
         size = len(nodes)
         ones, order = np.ones(size), np.arange(size)
-        member = sp.csr_matrix((ones, (order, self.group)))
-        mean = member @ sp.diags(1 / np.bincount(self.group)) @ member.T
-        split = sp.identity(size) - mean, mean
-        through = [sp.diags(1 / z[s]) @ split[s] for s in (0, 1)]
+        members = np.bincount(self.group)
+        member = csr(ones, order, self.group, (size, members.size))
+        mean = member @ on_diagonal(1 / members) @ member.T
+        split = on_diagonal(ones) - mean, mean
+        through = [on_diagonal(1 / z[s]) @ split[s] for s in (0, 1)]
         #: Terminal voltages from all node voltages, ground last.
-        self.at = sp.csr_matrix((ones, (order, self.nodes)), shape=(size, ground + 1))
+        self.at = csr(ones, order, self.nodes, (size, ground + 1))
         #: Currents v / z into the terminals from their voltages, and the same at the nodes without ground.
         self.y = _matrix(through[0] + through[1])
         self.conductance = (self.at.T @ (through[0] + through[1]) @ self.at).tocsr()[:-1, :-1]
         #: Waves that leave the terminals, from their voltages and currents.
-        self.from_v = _matrix(sp.vstack(through))
-        self.from_i = _matrix(sp.vstack([sp.diags(self.h[s]) @ split[s] for s in (0, 1)]))
+        self.from_v = _matrix(stack([part] for part in through))
+        self.from_i = _matrix(stack([on_diagonal(self.h[s]) @ split[s]] for s in (0, 1)))
 
     def into_nodes(self, i):
         """Sum of the terminal currents at every node, ground last."""
         return np.bincount(self.nodes, i, minlength=self.at.shape[1])
+
+    def between(self, alike, apart):
+        """Matrix from the voltages at the terminals to currents into them.
+
+        ``alike`` and ``apart`` are the currents, as shares of v / z, for equal and for
+        opposite voltages at both ends of a line. They have the shape of ``travel``.
+        """
+        total, size = 0, self.travel.shape[1]
+        for s, (own, other) in enumerate(zip((alike + apart) / 2, (alike - apart) / 2)):
+            through = sp.csr_array(self.from_v)[s * size:(s + 1) * size]  # v / z of this sequence
+            total = total + on_diagonal(own) @ through + on_diagonal(other) @ through[self.other]
+        return total.tocsr()
+
+    def constant(self):
+        """The lines at constant voltages: conductances between their ends, capacitances of their ends to ground, and
+        the inductance of the conductors without resistance, by terminal and zero for all others. The conductances
+        leave these conductors out."""
+        perfect = (self.h == 1).all(axis=0)
+        loss = np.where(perfect, np.inf, np.maximum(1 - self.h, 1e-9))  # r / (2 z)
+        half = self.travel / (1 + self.h)  # half of the capacitance, times z
+        return (self.between(np.zeros(loss.shape), 1 / loss), self.between(half, half),
+                np.where(perfect, self.travel[0] * self.surge[0], 0.0))
 
 
 def _matrix(m):
@@ -199,6 +224,20 @@ class Waves:
     def leaving(self, v, i):
         """The waves w that leave the terminals, from their voltages and currents."""
         return self.lines.from_v @ v + self.lines.from_i @ i
+
+    def steady(self, turn):
+        """Matrix from the voltages at the terminals to the currents into them, if all turn by this angle per step."""
+        h, whole = self.lines.h, np.floor(self.delay)
+        late = np.exp(-1j * turn * whole) * (1 - (self.delay - whole) * (1 - np.exp(-1j * turn)))  # as in _recipe
+        return self.lines.between((1 - late) / (1 + late * h), (1 + late * h) / (1 - late * h * h))
+
+    def precede(self, turn, v, i):
+        """Add the waves of a steady state to the samples up to t = 0, from node voltages and terminal currents."""
+        steps = np.arange(1 - self.length, 1)
+        w = self.leaving(self.lines.at @ v, i)
+        past = (np.exp(1j * turn * steps)[:, None] * w).real
+        self.kept[steps % self.length] += past
+        self.kept[steps % self.length + self.length] += past
 
     def record(self, step, w):
         """Keep the waves of a new sample."""

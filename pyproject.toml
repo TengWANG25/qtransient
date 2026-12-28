@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qtransient"
-version = "1.0.0rc2"
+version = "1.0.0rc8"
 description = "Electromagnetic transient (EMT) and power flow simulation in Python, with optional quantum linear solvers"
 readme = "PYPI.md"
 license = "MIT"
@@ -20,13 +20,21 @@ keywords = [
     "simulation",
     "quantum computing",
     "HHL",
+    "QSVT",
     "VQLS",
     "qiskit",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Physics",
 ]
@@ -37,6 +45,7 @@ dependencies = [
 
 [project.optional-dependencies]
 quantum = ["qiskit>=2.0"]
+nwqlib = ["nwqlib[aer]>=1.0.6,<1.1; python_version >= '3.12'"]
 hardware = ["qiskit>=2.0", "qiskit-aer>=0.18.4", "qiskit-ibm-runtime>=0.53,<0.54"]
 noise = ["qiskit>=2.0", "qiskit-aer>=0.17.2"]
 plot = ["matplotlib>=3.7"]
@@ -53,6 +62,9 @@ Issues = "https://github.com/TengWANG25/qtransient/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+qtransient = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

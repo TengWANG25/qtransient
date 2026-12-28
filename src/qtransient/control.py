@@ -27,7 +27,7 @@ from typing import Callable
 import numpy as np
 
 from .circuit import is_ground
-from .sources import _coincident
+from .sources import _coincident, constant
 from .switching import ResistanceEvent, SwitchEvent
 
 __all__ = ["Now", "PI", "every"]
@@ -41,8 +41,9 @@ class Now:
     their state, until something changes them again.
     """
 
-    def __init__(self, stepper):
+    def __init__(self, stepper, models=()):
         self._m = stepper
+        self._models = {model.data.name: model for model in models}
         self._node = {name: i for i, name in enumerate(stepper.net.nodes)}
         self._slot = {}
         for i, node in enumerate(stepper.net.unknown):
@@ -83,6 +84,18 @@ class Now:
         if name in self._m.diode_names:
             return bool(self._m.on[self._m.diode_names.index(name)])
         raise KeyError(f"no switch or diode named {name!r}")
+
+    def signal(self, name: str) -> float:
+        """Present value of a signal of an inverter, a battery or a model, such as ``"PV.hz"``.
+
+        The name of a value that :meth:`record` saved gives the last one.
+        """
+        model, _, signal = name.rpartition(".")
+        if model in self._models and signal in self._models[model].SIGNALS:
+            return float(self._models[model].samples[self.step, self._models[model].SIGNALS.index(signal)])
+        if name in self.signals:
+            return self.signals[name][-1][1]
+        raise KeyError(f"no signal named {name!r}")
 
     # ----------------------------------------------------------------- acting
     def _act(self, event, at):
@@ -128,8 +141,30 @@ class Now:
         """
         self._m.hold(name, float(value), self.t)
 
+    def set(self, name: str, value: float) -> None:
+        """Change a set-point of an inverter or a generator, the load of a motor or an attribute of a model.
+
+        The name is that of the element and of the value, such as ``"PV.p"`` or ``"G1.v_pu"``.
+
+        It keeps the value until it is set again, or until the end of the run.
+        """
+        value, (owner, _, attribute) = float(value), name.rpartition(".")
+        own = {key: model for key, model in self._models.items() if hasattr(model, "settings")}
+        if name not in self._m.orders and not (owner in own and attribute in own[owner].settings()):
+            known = [*self._m.orders, *(f"{key}.{each}" for key, model in own.items() for each in model.settings())]
+            raise KeyError(f"no set-point named {name!r}. Set-points of this circuit: {', '.join(known) or 'none'}")
+        if not math.isfinite(value):
+            raise ValueError(f"{name}: a set-point needs a finite value")
+        if name in self._m.orders:
+            self._m.orders[name] = constant(value)
+        else:
+            own[owner].set(attribute, value)
+
     def record(self, name: str, value: float) -> None:
         """Save a value. ``run.signals[name]`` keeps it until the next one."""
+        model, _, signal = name.rpartition(".")
+        if model in self._models and signal in self._models[model].SIGNALS:
+            raise ValueError(f"{name!r} is a signal of {model!r} already")
         self.signals.setdefault(name, []).append((self.step, float(value)))
 
 

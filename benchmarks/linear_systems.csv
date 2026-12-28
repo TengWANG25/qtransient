@@ -1,0 +1,71 @@
+system,unknowns,kappa,scaled_kappa,accuracy,gmres,solver,readout,setting,copies,qubits,calls,runs,uses
+emt-rlc,2,19.91,1.002,0.0006067,1,GMRES,,,,,,,1
+emt-rlc,2,19.91,1.002,0.0006067,1,QSVT,exact,tolerance 0.9,,4,1,1.004,1.004
+emt-rlc,2,19.91,1.002,0.0006067,1,QSVT,measured,tolerance 0.001,524288,4,1,6.278e+05,1.883e+06
+emt-rlc,2,19.91,1.002,0.0006067,1,HHL,exact,signed clock with 2 qubits,,4,1,1,5
+emt-rlc,2,19.91,1.002,0.0006067,1,HHL,measured,signed clock with 2 qubits,1048576,4,1,1.049e+06,5.243e+06
+emt-line,4,10.38,1.998,0.000285,3,GMRES,,,,,,,3
+emt-line,4,10.38,1.998,0.000285,3,QSVT,exact,tolerance 0.001,,5,1,3.111,40.45
+emt-line,4,10.38,1.998,0.000285,3,QSVT,measured,tolerance 0.0001,33554432,5,1,1.434e+08,2.724e+09
+emt-line,4,10.38,1.998,0.000285,3,HHL,exact,signed clock with 10 qubits,,13,1,1.939,6222
+emt-line,4,10.38,1.998,0.000285,3,HHL,measured,signed clock with 12 qubits,33554432,15,1,6.464e+07,8.312e+11
+emt-9bus,12,29.37,25.18,3.83e-05,11,GMRES,,,,,,,11
+emt-9bus,12,29.37,25.18,3.83e-05,11,QSVT,exact,tolerance 0.01 kappa 12.59,,7,5,9.311,623.9
+emt-9bus,12,29.37,25.18,3.83e-05,11,QSVT,measured,tolerance 0.1,8192,7,4.8,9.13e+05,6.847e+07
+emt-9bus,12,29.37,25.18,3.83e-05,11,HHL,exact,signed clock with 5 qubits,,10,5,14.74,1356
+emt-9bus,12,29.37,25.18,3.83e-05,11,HHL,measured,clock with 5 qubits,16384,10,5,1.933e+06,3.654e+08
+dc-14bus,13,119.3,53.95,0.0008743,11,GMRES,,,,,,,11
+dc-14bus,13,119.3,53.95,0.0008743,11,QSVT,exact,tolerance 0.001 kappa 3.372,,7,5,28.6,715
+dc-14bus,13,119.3,53.95,0.0008743,11,QSVT,measured,tolerance 0.001 kappa 6.744,8192,7,5,4.131e+05,2.107e+07
+dc-14bus,13,119.3,53.95,0.0008743,11,HHL,exact,clock with 6 qubits,,11,2,9.021,3518
+dc-14bus,13,119.3,53.95,0.0008743,11,HHL,measured,clock with 4 qubits,32768,9,5,4.57e+06,4.068e+08
+ac-14bus,22,118.2,54.65,0.006192,14,GMRES,,,,,,,14
+ac-14bus,22,118.2,54.65,0.006192,14,QSVT,exact,tolerance 0.001 kappa 3.416,,9,5,26.15,653.9
+ac-14bus,22,118.2,54.65,0.006192,14,QSVT,measured,tolerance 0.01 kappa 6.831,4096,9,6.4,1.882e+05,6.586e+06
+ac-14bus,22,118.2,54.65,0.006192,14,HHL,exact,signed clock with 6 qubits,,13,3,35.98,6907
+ac-14bus,22,118.2,54.65,0.006192,14,HHL,measured,signed clock with 6 qubits,2048,13,5.233,3.156e+05,6.059e+07
+emt-230kv,22,861.3,860.2,4.893e-07,11,GMRES,,,,,,,11
+emt-230kv,22,861.3,860.2,4.893e-07,11,QSVT,exact,tolerance 0.01 kappa 430.1,,8,4,89.48,2.039e+05
+emt-230kv,22,861.3,860.2,4.893e-07,11,QSVT,measured,tolerance 0.01 kappa 430.1,268435456,8,5,5.72e+10,1.304e+14
+emt-230kv,22,861.3,860.2,4.893e-07,11,HHL,exact,signed clock with 11 qubits,,17,4,226.5,1.455e+06
+emt-230kv,22,861.3,860.2,4.893e-07,11,HHL,measured,signed clock with 11 qubits,268435456,17,5,6.914e+10,4.442e+14
+dc-30bus,29,492.5,168.1,0.001211,19,GMRES,,,,,,,19
+dc-30bus,29,492.5,168.1,0.001211,19,QSVT,exact,tolerance 0.001 kappa 5.253,,8,7,29.27,1142
+dc-30bus,29,492.5,168.1,0.001211,19,QSVT,measured,tolerance 0.1 kappa 21.01,4096,8,7.8,1.218e+06,7.673e+07
+dc-30bus,29,492.5,168.1,0.001211,19,HHL,exact,signed clock with 5 qubits,,11,7,266.3,2.45e+04
+dc-30bus,29,492.5,168.1,0.001211,19,HHL,measured,signed clock with 7 qubits,4096,13,8,6.432e+06,2.528e+09
+ac-30bus,53,500.7,164.3,0.03255,19,GMRES,,,,,,,19
+ac-30bus,53,500.7,164.3,0.03255,19,QSVT,exact,tolerance 0.01 kappa 20.54,,10,3,25.81,2813
+ac-30bus,53,500.7,164.3,0.03255,19,QSVT,measured,tolerance 0.3 kappa 20.54,8192,10,7.467,1.729e+06,6.743e+07
+ac-30bus,53,500.7,164.3,0.03255,19,HHL,exact,signed clock with 8 qubits,,16,2,47.99,3.815e+04
+ac-30bus,53,500.7,164.3,0.03255,19,HHL,measured,signed clock with 7 qubits,8192,15,7.6,3.402e+06,1.337e+09
+dc-57bus,56,799.4,251.5,0.0002842,33,GMRES,,,,,,,33
+dc-57bus,56,799.4,251.5,0.0002842,33,QSVT,exact,tolerance 0.01 kappa 7.858,,9,14,84.99,3484
+dc-57bus,56,799.4,251.5,0.0002842,33,QSVT,measured,tolerance 0.1 kappa 31.43,16384,9,14.83,3.509e+06,3.333e+08
+dc-57bus,56,799.4,251.5,0.0002842,33,HHL,exact,clock with 4 qubits,,11,15,522.7,4.652e+04
+dc-57bus,56,799.4,251.5,0.0002842,33,HHL,measured,clock with 6 qubits,16384,13,13,1.156e+07,4.508e+09
+emt-39bus,71,6.063e+04,9386,7.559e-07,55,GMRES,,,,,,,55
+emt-39bus,71,6.063e+04,9386,7.559e-07,55,QSVT,exact,tolerance 0.01 kappa 293.3,,10,13,421.7,6.549e+05
+emt-39bus,71,6.063e+04,9386,7.559e-07,55,QSVT,measured,tolerance 0.01 kappa 293.3,16777216,10,20.13,1.431e+10,2.223e+13
+emt-39bus,71,6.063e+04,9386,7.559e-07,55,HHL,exact,signed clock with 12 qubits,,20,7,3729,4.795e+07
+emt-39bus,71,6.063e+04,9386,7.559e-07,55,HHL,measured,signed clock with 12 qubits,4194304,20,18.07,1.406e+11,1.808e+15
+dc-118bus,117,2896,597,8.337e-05,52,GMRES,,,,,,,52
+dc-118bus,117,2896,597,8.337e-05,52,QSVT,exact,tolerance 0.01 kappa 9.328,,10,22,170.8,8371
+dc-118bus,117,2896,597,8.337e-05,52,QSVT,measured,tolerance 0.1 kappa 37.31,65536,10,22.87,3.114e+07,3.456e+09
+dc-118bus,117,2896,597,8.337e-05,52,HHL,exact,signed clock with 6 qubits,,14,17,606.4,1.164e+05
+dc-118bus,117,2896,597,8.337e-05,52,HHL,measured,clock with 7 qubits,65536,15,18.83,2.02e+08,1.6e+11
+ac-118bus,181,3167,607.6,0.06019,3,GMRES,,,,,,,3
+ac-118bus,181,3167,607.6,0.06019,3,QSVT,exact,tolerance 0.0001 kappa 2.374,,12,1,2.277,52.38
+ac-118bus,181,3167,607.6,0.06019,3,QSVT,measured,tolerance 0.1 kappa 9.494,131072,12,1,1.265e+06,3.67e+07
+ac-118bus,181,3167,607.6,0.06019,3,HHL,exact,signed clock with 4 qubits,,14,1,7.939,333.4
+ac-118bus,181,3167,607.6,0.06019,3,HHL,measured,signed clock with 4 qubits,262144,14,1,2.081e+06,8.74e+07
+emt-118bus,188,8204,955.4,8.853e-08,78,GMRES,,,,,,,78
+emt-118bus,188,8204,955.4,8.853e-08,78,QSVT,exact,tolerance 0.1 kappa 59.71,,11,35,316.2,5.66e+04
+emt-118bus,188,8204,955.4,8.853e-08,78,QSVT,measured,tolerance 0.1 kappa 119.4,524288,11,34.03,4.098e+08,1.463e+11
+emt-118bus,188,8204,955.4,8.853e-08,78,HHL,exact,signed clock with 8 qubits,,17,21,1364,1.085e+06
+emt-118bus,188,8204,955.4,8.853e-08,78,HHL,measured,clock with 8 qubits,131072,17,34.1,1.685e+09,2.69e+12
+dc-300bus,299,1.06e+05,6552,2.029e-05,123,GMRES,,,,,,,123
+dc-300bus,299,1.06e+05,6552,2.029e-05,123,QSVT,exact,tolerance 0.01 kappa 12.8,,12,46,204.8,1.372e+04
+dc-300bus,299,1.06e+05,6552,2.029e-05,123,QSVT,measured,tolerance 0.01 kappa 102.4,2097152,12,24.87,1.426e+09,7.741e+11
+dc-300bus,299,1.06e+05,6552,2.029e-05,123,HHL,exact,signed clock with 6 qubits,,16,49,590.6,1.134e+05
+dc-300bus,299,1.06e+05,6552,2.029e-05,123,HHL,measured,signed clock with 6 qubits,134217728,16,55.73,1.168e+11,2.243e+13
