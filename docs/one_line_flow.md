@@ -1,15 +1,15 @@
 # Reading out one line flow
 
 A quantum solver loses against sparse LU when the
-[whole solution is read out](hhl_krylov.md). Does it win when only one number is
-wanted? We counted what the flow on one line of a DC power flow takes on the 44
+[whole solution is read out](hhl_krylov.md). This study asks whether it wins when only one
+number is wanted. We counted what the flow on one line of a DC power flow takes on the 44
 networks of that study, 1354 to 78,484 buses from
 [PGLib-OPF v23.07](https://github.com/power-grid-lib/pglib-opf)
 ([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). Their original
 sources are listed [below](#networks). The rules were
 [committed before the run](https://github.com/TengWANG25/qtransient/commit/f955a52).
 
-**No. With error-correction cycles of 1 µs the known method takes at least 378 times as
+**It does not. With error-correction cycles of 1 µs the known method takes at least 378 times as
 long as sparse LU on every network, and at least 13,000 times as long on the 21 models of
 real grids.** In small steps, with ranges over the networks from
 [networks.csv](../benchmarks/one_line_flow/networks.csv),

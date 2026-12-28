@@ -1,7 +1,7 @@
-# Power flow through 16,384 buses
+# Power flow with up to 16,384 buses
 
-How much of a large network can a small simulated quantum solver handle?
-In the [72 recorded cases](../benchmarks/large_networks.csv), a hybrid
+This study solves the power flow of large networks with a small simulated
+quantum solver. In the [72 recorded cases](../benchmarks/large_networks.csv), a hybrid
 method kept eight unknowns for signed HHL and eliminated the rest with
 classical sparse LU. With 12 clock qubits it met the power balance target
 on all eight networks for both DC and AC. **Full sparse LU had the shortest
@@ -66,7 +66,7 @@ bytes. Removing variables can change the sparsity of the factors.
 [Tutorial 8](../notebooks/08_scaling.ipynb) varies grid size and lets
 you change the retained count.
 
-## Which configurations passed?
+## Results
 
 The [study driver](../examples/large_networks.py) combines PYPOWER
 `case14`, `case57`, `case118` and `case300` with [synthetic square

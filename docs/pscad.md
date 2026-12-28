@@ -1,4 +1,4 @@
-# Does the EMT engine reproduce PSCAD/EMTDC?
+# Comparison with PSCAD/EMTDC
 
 The same circuits were built in PSCAD/EMTDC 5.0.2 by script and in
 qtransient, and their node voltages were compared sample by sample. After

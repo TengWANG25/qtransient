@@ -1,4 +1,4 @@
-# A coupled three-phase PWM inverter
+# Three-phase PWM inverter
 
 Use [tutorial 6](../notebooks/06_inverter.ipynb) to change a winding
 resistance and inspect the line currents. The [independent simulator

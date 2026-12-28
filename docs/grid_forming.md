@@ -274,7 +274,7 @@ $$
 Without a limit and with $k = 0$ this is $e = E$. While the source would drive too much current, the reactance seems to grow, with a time constant of 5 ms:
 
 $$
-5\,\mathrm{ms} \cdot \frac{dk}{dt} = \max\left( \frac{|E - v|}{|z| I} - 1,\ 0 \right) - k .
+5\thinspace\mathrm{ms} \cdot \frac{dk}{dt} = \max\left( \frac{|E - v|}{|z| I} - 1,\ 0 \right) - k .
 $$
 
 So the current stays below its limit at every instant. If the fault lasts, it takes the angle that the filter alone would give it. That is the rule of REGFM_A1. During this time $\bar v$ follows $|v + E - e|$, the voltage without the limit, so the control of the voltage does not wind up.

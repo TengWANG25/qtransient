@@ -1,4 +1,4 @@
-# How close is the waveform to the continuous-time solution?
+# Comparison with continuous-time solutions
 
 A run can satisfy a **1 mV solver target** and still miss the continuous-time
 waveform by much more. In the two-section line at a 20 µs step, adaptive HHL
@@ -79,7 +79,7 @@ $$
 
 Both inductors are 5 mH and both capacitors are 20 µF. The resistances
 $R_s,R_2,R_\mathrm{load}$ are 1, 2 and 50 Ω, respectively. A two-state
-oscillator supplies the cosine, with $\omega=2\pi\,60$ rad/s,
+oscillator supplies the cosine, with $\omega=2\pi\thinspace60$ rad/s,
 $\dot u=-\omega w$, $\dot w=\omega u$, $u(0)=1$ and $w(0)=0$.
 
 For example, evaluate the continuous-time line solution at three times

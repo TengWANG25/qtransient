@@ -1,6 +1,6 @@
 # HHL inside a classical solver
 
-Can a few HHL solves take over part of a classical solver's work? Here HHL runs
+This study lets a few HHL solves take over part of the work of a classical solver. HHL runs
 inside a Krylov solver, whose cost is products with the matrix A, and we count
 how many HHL runs each saved product costs.
 
@@ -150,7 +150,7 @@ costs 2 to 10 % more copies
 
 ## Transmission networks
 
-Does the constant copy count hold on networks that are not square grids? We
+To see whether the constant copy count holds on networks that are not square grids, we
 repeated the test for the DC power flow on the 44 cases above 1000 buses of
 [PGLib-OPF v23.07](https://github.com/power-grid-lib/pglib-opf)
 ([Babaeinejadsarookolaee et al., 2019](https://arxiv.org/abs/1908.02788)). By their

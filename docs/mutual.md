@@ -31,8 +31,8 @@ for run in (fixed, switched):
 ```
 
 The secondary has one grounded terminal and no external load. Its current
-is zero. In this model the primary voltage is $L_1\,di_1/dt$, and the
-secondary voltage is $M\,di_1/dt$. The ratio $M/L_1=0.8$ therefore predicts
+is zero. In this model the primary voltage is $L_1\thinspace di_1/dt$, and the
+secondary voltage is $M\thinspace di_1/dt$. The ratio $M/L_1=0.8$ therefore predicts
 2.4 V at each noninitial sample. Changing $M$ to −0.4 H reverses the
 secondary voltage. Magnetic coupling does not provide a path to ground.
 A completely floating secondary still needs a voltage reference.
@@ -59,7 +59,7 @@ resistance separately as an electrical branch.
 
 ## Equations used by the package
 
-The following derivation starts from $v=L\,di/dt$ for the vectors of
+The following derivation starts from $v=L\thinspace di/dt$ for the vectors of
 oriented branch voltages and currents. For step width $h$, trapezoidal
 integration gives
 

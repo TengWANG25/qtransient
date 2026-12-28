@@ -1,7 +1,7 @@
-# Cross-checking hybrid power flow against PYPOWER
+# Hybrid power flow compared with PYPOWER
 
-Do the voltages from the hybrid solver predict the same power at **both
-ends of each line** as another implementation? In the
+The voltages from the hybrid solver are used to compute the power at **both
+ends of each line**, which is compared with the result of PYPOWER. In the
 [recorded run](../benchmarks/mesh_validation.csv), all 13 DC and 13 AC
 solutions passed. Each formulation covered 9,338 branch ends, counting
 each input once. The largest differences from PYPOWER were 3.89e-7 MW

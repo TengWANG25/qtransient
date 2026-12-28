@@ -2,7 +2,7 @@
 
 `add_single_phase_motor` adds a single-phase induction motor with a run capacitor, such as that of a residential air conditioner. One element can stand for many equal motors. Single-phase motors need version 1.0.0rc6 or later. The interface is experimental and can still change.
 
-## Does an air conditioner stall?
+## Stalling after a fault
 
 The voltage of the grid falls to 70 % or to 50 % for five cycles. If you give no data beyond the rating, the motor is a typical one.
 
@@ -78,7 +78,7 @@ sag from a peak of the voltage: 3535 rpm at the end
 
 The authors [report](https://www.pscad.com/knowledge-base/download/pulse_aug2014.pdf) from their PSCAD runs that such a sag stalls the motor if it begins at 0°, and that the instant matters more than the depth. They do not say how long the sag lasts. Three cycles are our choice.
 
-## Which load fits a hot day?
+## Load torque on a hot day
 
 The largest torque of the typical motor is 2.90 per unit at rated voltage, and it falls with the square of the voltage. So the motor can carry a constant load of 1.0448 per unit down to 60 % of the rated voltage. With 1.23 and 1.42 per unit this limit is 65 % and 70 %. [Tests by Southern California Edison](https://eta-publications.lbl.gov/sites/default/files/7-bravo-sce.pdf) found stall voltages of 60 %, 65 % and 70 % at 80 °F, 100 °F and 115 °F outdoors. A sag of only a few cycles has to be deeper, because the shaft needs time to slow down.
 

@@ -1,4 +1,4 @@
-# Check the three delta currents against ngspice
+# PWM inverter compared with ngspice
 
 For the default 48 V inverter, the largest absolute difference in branch
 current between qtransient and ngspice fell from **104.300 mA** to
@@ -59,7 +59,7 @@ pulse at $t_j=(j+0.5)/1000$ s, for $j=0,\ldots,39$. The half-width in
 seconds is
 
 $$
-w_j=0.00025\,[1+0.8\sin(2\pi\,50t_j+\phi)].
+w_j=0.00025\thinspace[1+0.8\sin(2\pi\thinspace50t_j+\phi)].
 $$
 
 The three shifts are $0,-2\pi/3,+2\pi/3$. This reconstructs the 50 Hz

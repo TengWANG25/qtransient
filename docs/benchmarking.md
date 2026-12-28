@@ -1,4 +1,4 @@
-# Benchmark a solver at a specified node
+# Benchmarking a linear solver
 
 A smaller condition number did not consistently predict fewer HHL calls in the
 [72-run study](../benchmarks/scaling.csv). Across 12 paired adaptive comparisons,

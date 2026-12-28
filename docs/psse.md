@@ -142,6 +142,8 @@ PSS/E calculates with phasors. It leaves out the transients of the stators and t
 | GENSAL, EXST1, HYGOV | Field voltage | 3.93 per unit | 0.115 per unit | 0.037 per unit |
 | Nine generators, one of which trips | Speed | 0.0119 per unit | 0.0010 per unit | 0.00006 per unit |
 
+Of all rotor angles, that of the case with GAST differs the most from PSS/E, by 0.070 degrees of 13.9 degrees. In the phasor simulation the largest difference is 0.019 degrees.
+
 In the last case 664 MW are lost, and the frequency falls by up to 0.77 Hz, but by 0.72 Hz in PSS/E. There the network receives as much power as the torque of the generators would give at rated speed, although they turn 1.2 % slower. The [recorded results](../benchmarks/psse_dynamics.csv) hold all cases and quantities. The files themselves are not in this repository. To repeat the comparison, run
 
 ```sh

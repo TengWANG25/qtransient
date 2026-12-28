@@ -1,4 +1,4 @@
-# Solving systems with both signs of eigenvalue
+# HHL for indefinite matrices
 
 The original `HHLSolver` expects a real symmetric positive definite
 matrix. A negative eigenvalue makes that encoding unsuitable. The
@@ -81,9 +81,9 @@ For a real nonsymmetric square matrix $J$, the
 [Harrow et al., Eq. (1)](https://arxiv.org/pdf/0811.3171#page=2).
 
 $$
-\begin{bmatrix}0&J\\J^T&0\end{bmatrix}
-\begin{bmatrix}y\\x\end{bmatrix}=
-\begin{bmatrix}b\\0\end{bmatrix}.
+\begin{bmatrix}0&J\cr J^T&0\end{bmatrix}
+\begin{bmatrix}y\cr x\end{bmatrix}=
+\begin{bmatrix}b\cr 0\end{bmatrix}.
 $$
 
 If $J$ is invertible, the bottom equation forces $y=0$ and the top

@@ -1,4 +1,4 @@
-# Migrating to the 1.0 release candidate
+# Migration to version 1.0
 
 A script using the public 0.3.0 API can keep its existing imports and call
 patterns. The [0.3.0 source](https://github.com/TengWANG25/qtransient/tree/v0.3.0)

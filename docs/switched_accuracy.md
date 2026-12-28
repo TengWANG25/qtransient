@@ -1,4 +1,4 @@
-# How a voltage error survives a switch
+# Voltage error bounds with switching
 
 This is a derivation for the backward Euler model implemented in
 [`switching.py`](../src/qtransient/switching.py). It gives a sufficient
@@ -54,19 +54,19 @@ the response to the previous state with $r=0$ and the response to $r$
 with the previous state set to zero.
 
 For the first response, multiply the current balance by $2h e^T$ and use
-$2a^T(a-b)=\|a\|_2^2-\|b\|_2^2+\|a-b\|_2^2$. This gives
+$2a^T(a-b)=\Vert a\Vert_2^2-\Vert b\Vert_2^2+\Vert a-b\Vert_2^2$. This gives
 
 $$
-\|s\|_2^2-\|s^-\|_2^2 + \|s-s^-\|_2^2 + 2h e^T G_R e = 0.
+\Vert s\Vert_2^2-\Vert s^-\Vert_2^2 + \Vert s-s^-\Vert_2^2 + 2h e^T G_R e = 0.
 $$
 
 Thus the previous error cannot grow in this norm. For the second response,
 $e=G^{-1}r$ and
 
 $$
-\|s\|_2^2 = h e^T G_D e
+\Vert s\Vert_2^2 = h e^T G_D e
 \le h r^T G^{-1}r
-\le h \mathbf{1}^T |G^{-1}|\mathbf{1}\,\|r\|_\infty^2.
+\le h \mathbf{1}^T |G^{-1}|\mathbf{1}\thinspace\Vert r\Vert_\infty^2.
 $$
 
 The final inequality applies the triangle inequality entry by entry. The
@@ -82,15 +82,15 @@ entries.
 
 The triangle inequality now propagates the norm across the entire schedule.
 With $a_j=\sqrt{h_j\mathbf{1}^T |G_j^{-1}|\mathbf{1}}$ and
-$\rho_k=\max_{1\le j\le k}\|r_j\|_\infty$,
+$\rho_k=\max_{1\le j\le k}\Vert r_j\Vert_\infty$,
 
 $$
-\|s_k\|_2 \le \sum_{j=1}^k a_j\|r_j\|_\infty
+\Vert s_k\Vert_2 \le \sum_{j=1}^k a_j\Vert r_j\Vert_\infty
 \le \rho_k\sum_{j=1}^k a_j.
 $$
 
 The sum runs through switching boundaries. For a lone capacitor driven
-by a constant residual, the voltage error grows as $t\,r/C$. Resetting
+by a constant residual, the voltage error grows as $t\thinspace r/C$. Resetting
 the accumulated state at a switch or summing squared increments would
 miss this coherent accumulation.
 
@@ -102,7 +102,7 @@ Cauchy–Schwarz to the two history terms in the step equation. The result is
 
 $$
 |e_{m,k}|\le g_k\rho_k,\qquad
-g_k=\|z_k\|_1+
+g_k=\Vert z_k\Vert_1+
 \sqrt{z_k^T G_{D,k} z_k/h_k}\sum_{j<k}a_j.
 $$
 

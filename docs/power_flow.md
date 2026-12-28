@@ -1,4 +1,4 @@
-# Power flow across four network sizes
+# AC and DC power flow
 
 This earlier study uses positive definite HHL. For the signed solver,
 see the [v0.8 comparison](large_networks.md), which includes the

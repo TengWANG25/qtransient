@@ -1,4 +1,4 @@
-# Check the waveforms against ngspice
+# Comparison with ngspice
 
 In the 48 V fault study at a 20 µs nominal step, adaptive HHL and sparse LU
 differed by at most **1.30 µV** at the load. The LU waveform differed from

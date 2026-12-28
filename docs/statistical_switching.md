@@ -84,7 +84,7 @@ Even then, a quadratic speedup is not expected to beat classical computers on
 early fault-tolerant machines unless error correction becomes much cheaper
 ([Babbush et al., 2021](https://doi.org/10.1103/PRXQuantum.2.010103)).
 
-## What would a reversible oracle cost?
+## Cost of a reversible oracle
 
 `qtransient.resources` estimates the circuit that runs the EMT simulation of
 a linear network as a reversible computation, for a closing angle held in

@@ -1,4 +1,4 @@
-# Bounding EMT voltage error over a finite run
+# Voltage error bounds for EMT runs
 
 Choose an unknown node, a time grid and an absolute solver-error target in volts.
 For a fixed circuit, `voltage_gain` computes how much a sequence of current
@@ -100,8 +100,8 @@ For $N$ solves, the triangle inequality gives
 
 $$
 \max_{1\le k\le N}|u^{\mathsf{T}}e_k|
-\le \underbrace{\left(\sum_{j=0}^{N-1}\|H_j\|_1\right)}_{\Gamma_N\ \mathrm{in\ ohms}}
-\max_{1\le k\le N}\|r_k\|_\infty.
+\le \underbrace{\left(\sum_{j=0}^{N-1}\Vert H_j\Vert_1\right)}_{\Gamma_N\ \mathrm{in\ ohms}}
+\max_{1\le k\le N}\Vert r_k\Vert_\infty.
 $$
 
 The controller therefore sets a uniform limit of $\varepsilon_V/\Gamma_N$

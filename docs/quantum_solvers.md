@@ -1,6 +1,6 @@
 # Quantum solver research
 
-How much can a small error in a linear solve change a voltage waveform? Run the same circuit with sparse LU, simulated HHL, [quantum singular value transformation](qsvt.md) (QSVT) or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
+These studies show how a small error in each linear solve changes a voltage waveform. Run the same circuit with sparse LU, simulated HHL, [quantum singular value transformation](qsvt.md) (QSVT) or a variational quantum linear solver (VQLS), then measure what changes in volts, amperes or power mismatch.
 
 The studies run on classical computers. The main EMT and power flow solvers use ideal readout. Circuit widths and expected post-selection attempts are model estimates. **These simulations establish no quantum speedup.** For simulation work use the default solver, sparse LU, as on the [front page](../README.md).
 
@@ -314,7 +314,7 @@ python examples/ieee118_power_flow.py --vqls
 
 The first script writes a CSV and figure in `benchmarks/`. Use `--out DIR` to keep another run, or `--no-plot` for CSV only. The other scripts update their plots in `examples/`. Omit `--vqls` on the IEEE case for a faster LU and HHL comparison.
 
-### How much voltage error carries into later steps?
+### Propagation of the voltage error
 
 A 1 V peak, 60 Hz source energizes a line at the voltage peak. Two lumped sections each have a 5 mH inductor and a 20 µF capacitor. Series resistances of 1 Ω and 2 Ω feed a 50 Ω load. The load voltage is `n4`. The benchmark below uses 20 µs steps for 20 ms.
 

@@ -1,14 +1,14 @@
-# Research and development roadmap
+# Roadmap
 
-The first question for qtransient is how much linear-solver accuracy a transient study needs. The work below is proposed. Priorities may change with benchmark results and contributions.
+This page lists what each version added, the next studies and the models that are still missing. Priorities may change with benchmark results and contributions.
 
-## Earlier release · 0.3.0
+## Version 0.3.0
 
 - Fixed-step, linear RLC simulations with sparse LU, simulated HHL and VQLS.
 - [History replay and a finite-horizon voltage bound](docs/accuracy.md) for one unknown node on a fixed network.
 - [EMT benchmark data](benchmarks/emt_accuracy.csv) and [IEEE 118-bus power flow](examples/ieee118_power_flow.py).
 
-## Release candidate · 1.0
+## Version 1.0
 
 The candidates of version 1.0 contain the six development milestones through 0.9, a compatibility contract and a repeatable verification workflow. The final column lists open research and review questions.
 
@@ -38,7 +38,7 @@ The candidate 1.0.0rc8 also simulates [events, controls and diodes](docs/control
 | How long does one HHL run take? | Compile the refinement circuits for a named backend and read their schedules. | Duration, depth and two-qubit gates per system, and the budgets that `TimeModel` then gives. |
 | Can the solution be read out with fewer HHL runs? | Replace sampling from copies with [tomography that uses the state-preparation unitary](https://arxiv.org/abs/2207.08800). | HHL calls for the same residual, including the deeper circuits it needs. |
 
-## Longer-term directions
+## Models and methods
 
 **Converters and line models.** Add a thyristor bridge. Give the [grid-forming inverter](docs/grid_forming.md) limits of its active and reactive power. Let the cores of transformers saturate and the data of a line depend on the frequency. Compare each with PSCAD.
 
@@ -54,6 +54,6 @@ The candidate 1.0.0rc8 also simulates [events, controls and diodes](docs/control
 
 **Power flow.** Vary the retained variables and their locations in the Schur complement. Compare sparse fill, residuals, clock resolution and state preparation on irregular networks. Keep the acceptance test in the original power equations.
 
-## Start a contribution
+## Contribute
 
 Pick one research question and propose a small reproducible case through the **Research or feature proposal** issue form. Include the baseline and the result that would change your recommendation. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and testing.
