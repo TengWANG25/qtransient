@@ -38,7 +38,7 @@ The [motor example](../examples/motor_start.py) connects the same motor to a 480
 
 The starting current reaches 409 A, and the bus voltage dips from 479 V to 446 V. After 0.53 s the motor has 95 % of its final speed. At steady state it draws 54 A. During the fault the voltage falls to 211 V and the motor slows down to 1,617 rpm. After clearing it reaccelerates and draws up to 209 A. Voltages and currents are RMS values over one cycle. The script names the source of the motor data. The network, the pump and the fault are our choice.
 
-## Does the motor stall after a sag?
+## Stalling after a voltage sag
 
 With `running=True` a motor turns from the start, at the speed at which it carries its load. Here a 500 hp motor with two cages drives a load of constant torque, such as a compressor. The voltage of the grid falls to 30 % for a short time.
 

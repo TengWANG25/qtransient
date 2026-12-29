@@ -1,8 +1,8 @@
-# Experimental HHL basis probabilities
+# Basis probabilities of HHL
 
 For a signed node voltage, use the separate [interference experiment](readout.md).
 
-How many shots survive post-selection, and what can those shots tell us about a node? Run [the two-node example](../examples/measure_hhl.py) locally.
+This experimental interface samples the HHL circuit. It shows how many shots survive post-selection and what they tell about a node. Run [the two-node example](../examples/measure_hhl.py) locally.
 
 ```bash
 python examples/measure_hhl.py

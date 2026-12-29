@@ -1,0 +1,109 @@
+<main id="main">
+<svg class="defs" aria-hidden="true"><defs>
+<path id="sine" d="M-11 0c3.6-11 7.3-11 11 0s7.3 11 11 0"/>
+<path id="breaker" class="mask" d="M-7-7H7V7H-7z"/>
+<path id="coils" d="M-18-12a6 6 0 0 0 12 0a6 6 0 0 0 12 0a6 6 0 0 0 12 0M-18 12a6 6 0 0 1 12 0a6 6 0 0 1 12 0a6 6 0 0 1 12 0"/>
+<g id="source"><circle class="mask" r="21"/><use href="#sine"/></g>
+<g id="generator"><circle class="mask" r="24"/><text class="letter" y="8">G</text></g>
+<g id="motor"><circle class="mask" r="24"/><text class="letter" y="8">M</text></g>
+<g id="motor1"><circle class="mask" r="24"/><text class="letter" y="3">M</text><text class="letter" x="-7" y="18" style="font-size:15px">1</text><path d="M-2 13c1.7-5 3.3-5 5 0s3.300 5 5 0"/></g>
+<g id="inverter"><path class="mask" d="M-20-20H20V20H-20z"/><path d="M-20 20L20-20M1 9H15M1 14H15M-16-10c2.3-7 4.7-7 7 0s4.7 7 7 0"/></g>
+<g id="diode"><path class="mask" d="M-20-20H20V20H-20z"/><path d="M0-20V-8M-10-8H10L0 8zM-10 8H10M0 8V20"/></g>
+<path id="module" class="mask" d="M-24-16H24V16H-24zM-8-16V16M8-16V16M-24 0H24"/>
+<path id="battery" d="M-20-12H20M-10-5H10M-20 5H20M-10 12H10"/>
+<path id="earth" d="M-14 0H14M-9 5H9M-4 10H4"/>
+<path id="arrow" class="solid" d="M-7-14H7L0 0z"/>
+<g id="model"><path class="mask" d="M-30-20H30V20H-30z"/><text class="letter" y="6" style="font-size:18px">f(t, v)</text></g>
+<path id="fault" class="short" d="M2 0L-8 21H6L-5 44M-11 34L-5.500 45L5 38"/>
+</defs></svg>
+<section class="sheet" aria-labelledby="title">
+<div class="about">
+<h1 id="title">Power system simulation in Python</h1>
+<p>qtransient simulates electromagnetic transients (EMT) and power flow. Build a network from lines, transformers, machines and inverters, or read it from a PSS/E or MATPOWER file. Every voltage and current is returned as a NumPy array.</p>
+<p>The linear solver is exchangeable: sparse LU by default, or a quantum algorithm (HHL, VQLS or QSVT) that runs on a simulator.</p>
+<pre class="install"><code>python -m pip install qtransient</code></pre>
+<p class="quiet">Version {{version}}, for Python 3.10 or later with NumPy and SciPy. MIT license.</p>
+</div>
+<div class="supply">
+<svg viewBox="0 0 660 250" aria-hidden="true"><path d="M40 52H610V1200" vector-effect="non-scaling-stroke"/><path d="M112 22V82M560 22V82" stroke-width="7"/>
+<use href="#source" x="40" y="52"/><use href="#breaker" x="146" y="52"/><use href="#breaker" x="526" y="52"/><use href="#fault" x="336" y="52"/>
+<g transform="translate(610 226)"><path d="M-22-11H22V11H-22z" fill="#fff" stroke="none"/><use href="#coils"/></g></svg>
+<ol aria-label="Supply">
+<li class="grid"><a href="guides/case_to_circuit.html"><svg viewBox="-28 -28 56 56" aria-hidden="true"><use href="#source"/></svg><b>Grid case</b><span>from a PSS/E or MATPOWER file</span></a></li>
+<li class="line"><a href="guides/line.html"><svg viewBox="-28 -28 56 56" aria-hidden="true"><path d="M-24-20H24" stroke-width="7"/><use href="#breaker" y="4"/></svg><b>Transmission line</b><span class="wide">with travelling waves</span></a></li>
+<li class="event"><a href="guides/control.html"><svg viewBox="-28 -28 56 56" aria-hidden="true"><use href="#fault" y="-24"/></svg><b>Faults and breakers</b><span>at set times, or from a relay that you write</span></a></li>
+<li class="trafo"><a href="guides/transformer.html"><svg viewBox="-28 -28 56 56" aria-hidden="true"><path d="M-22-11H22V11H-22z" fill="#fff" stroke="none"/><use href="#coils"/></svg><b>Transformer</b><span>from its nameplate, in any vector group</span></a></li>
+</ol>
+</div>
+<p class="bus kv">34.5 kV</p>
+<ul class="feeders" aria-label="Devices">
+<li><a href="guides/synchronous_generator.html"><svg class="col" viewBox="0 0 80 166" aria-hidden="true"><path d="M40 0V58M40 82V118"/><use href="#breaker" x="40" y="32"/><use href="#coils" x="40" y="70"/><use href="#generator" x="40" y="138"/></svg><svg class="row" viewBox="0 0 118 52" aria-hidden="true"><path d="M0 26H70"/><use href="#breaker" x="24" y="26"/><use href="#generator" x="80" y="26"/></svg><b>Synchronous generator</b><span>with exciter, governor, stabilizer and saturation</span></a></li>
+<li><a href="guides/grid_following.html"><svg class="col" viewBox="0 0 80 166" aria-hidden="true"><path d="M40 0V130"/><use href="#breaker" x="40" y="32"/><use href="#inverter" x="40" y="84"/><use href="#module" x="40" y="140"/></svg><svg class="row" viewBox="0 0 118 52" aria-hidden="true"><path d="M0 26H90"/><use href="#breaker" x="18" y="26"/><use href="#inverter" x="50" y="26"/><use href="#module" transform="translate(98 26) scale(.8)"/></svg><b>Grid-following inverter</b><span>with phase-locked loop, current limit and filter</span></a></li>
+<li><a href="guides/grid_forming.html"><svg class="col" viewBox="0 0 80 166" aria-hidden="true"><path d="M40 0V126"/><use href="#breaker" x="40" y="32"/><use href="#inverter" x="40" y="84"/><use href="#battery" x="40" y="138"/></svg><svg class="row" viewBox="0 0 118 52" aria-hidden="true"><path d="M0 26H86"/><use href="#breaker" x="18" y="26"/><use href="#inverter" x="50" y="26"/><use href="#battery" transform="translate(98 26) rotate(-90)"/></svg><b>Grid-forming inverter</b><span>with droops, and a battery on the DC side</span></a></li>
+<li><a href="guides/induction_motor.html"><svg class="col" viewBox="0 0 80 166" aria-hidden="true"><path d="M40 0V58M40 82V118"/><use href="#breaker" x="40" y="32"/><use href="#coils" x="40" y="70"/><use href="#motor" x="40" y="138"/></svg><svg class="row" viewBox="0 0 118 52" aria-hidden="true"><path d="M0 26H70"/><use href="#breaker" x="24" y="26"/><use href="#motor" x="80" y="26"/></svg><b>Induction motor</b><span>with one or two cages, its shaft and load</span></a></li>
+<li><a href="guides/single_phase_motor.html"><svg class="col" viewBox="0 0 80 166" aria-hidden="true"><path d="M40 0V58M40 82V118"/><use href="#breaker" x="40" y="32"/><use href="#coils" x="40" y="70"/><use href="#motor1" x="40" y="138"/></svg><svg class="row" viewBox="0 0 118 52" aria-hidden="true"><path d="M0 26H70"/><use href="#breaker" x="24" y="26"/><use href="#motor1" x="80" y="26"/></svg><b>Single-phase motor</b><span>of air conditioners, which can stall after a fault</span></a></li>
+<li><a href="guides/rectifier.html"><svg class="col" viewBox="0 0 80 166" aria-hidden="true"><path d="M40 0V146"/><use href="#breaker" x="40" y="32"/><use href="#diode" x="40" y="84"/><use href="#arrow" x="40" y="160"/></svg><svg class="row" viewBox="0 0 118 52" aria-hidden="true"><path d="M0 26H100"/><use href="#breaker" x="24" y="26"/><use href="#diode" transform="translate(66 26) rotate(-90)"/><use href="#arrow" transform="translate(114 26) rotate(-90)"/></svg><b>Diode rectifier</b><span>for one or three phases, with its DC side</span></a></li>
+<li><a href="guides/models.html"><svg class="col" viewBox="0 0 80 166" aria-hidden="true"><path d="M40 0V140"/><use href="#breaker" x="40" y="32"/><use href="#model" x="40" y="92"/><use href="#earth" x="40" y="140"/></svg><svg class="row" viewBox="0 0 118 52" aria-hidden="true"><path d="M0 26H108"/><use href="#breaker" x="16" y="26"/><use href="#model" x="66" y="26"/><use href="#earth" transform="translate(107 26) rotate(-90)"/></svg><b>User-defined model</b><span>your equations, solved together with the network</span></a></li>
+</ul>
+<figure class="trace">{{oscillogram}}
+<figcaption>A 230 kV line of 100 km with a ground fault at its open end. Reclosing onto the trapped charge gives {{reclosing_peak}} per unit. <a href="guides/line.html#a-first-line">Example</a></figcaption></figure>
+</section>
+<div class="sections">
+<section id="first-simulation">
+<h2>First simulation</h2>
+<p>The breaker energizes a 230 kV line of 100 km whose far end is open. Its three poles close together at the voltage peak of phase a. The line consists of ten pi sections.</p>
+<div class="example">
+<div>{{example}}{{output}}</div>
+<div class="trace">{{energization}}
+<p>The program prints the highest voltage of each phase in per unit. As in any EMT study, check it with a finer model: a quarter of the time step and four times as many sections give 2.27 in phase a. The <a href="repo:examples/first_simulation.py">script of this figure</a> names the source of the line data.</p>
+<p><code>run.t</code>, <code>run.v(node)</code> and <code>run.i(element)</code> are NumPy arrays in seconds, volts and amperes.</p></div>
+</div>
+</section>
+<div class="pair">
+<section id="validation">
+<h2>Validation</h2>
+<p>The table shows the largest difference in one event, such as a fault or a voltage sag, next to the peak value. The time step is 20 µs unless stated otherwise.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th>Element</th><th>Exact solution</th><th>PSCAD/EMTDC 5.0.2</th></tr></thead>
+<tbody>
+<tr><td><a href="repo:docs/line.md#choose-the-time-step">Transmission line</a></td><td>3.2 A of 1.94 kA at 10 µs</td><td>1.2 µV of 420 kV at 50 µs</td></tr>
+<tr><td><a href="repo:docs/transformer.md#checks">Transformer</a></td><td>0.42 A of 89.6 kA</td><td>2.3 µV of 187 kV at 50 µs</td></tr>
+<tr><td><a href="repo:docs/rectifier.md#choose-the-time-step">Diode rectifier</a></td><td>0.13 A of 2.40 kA at 10 µs</td><td>0.38 A of 1.24 kA</td></tr>
+<tr><td><a href="repo:docs/grid_following.md#choose-the-time-step">Grid-following inverter</a></td><td>0.21 A of 1.90 kA</td><td>29 A of 1.90 kA</td></tr>
+<tr><td><a href="repo:docs/grid_forming.md#choose-the-time-step">Grid-forming inverter</a></td><td>0.045 A of 2.08 kA</td><td>194 A of 2.08 kA</td></tr>
+<tr><td><a href="repo:docs/battery.md#choose-the-time-step">Battery storage</a></td><td>0.054 A of 1.39 kA</td><td>34 A of 1.39 kA</td></tr>
+<tr><td><a href="repo:docs/induction_motor.md#choose-the-time-step">Induction motor</a></td><td>0.013 A of 449 A</td><td>2.4 A of 445 A</td></tr>
+<tr><td><a href="repo:docs/single_phase_motor.md#choose-the-time-step">Single-phase motor</a></td><td>0.036 A of 220 A</td><td>not compared</td></tr>
+<tr><td><a href="repo:docs/synchronous_generator.md#choose-the-time-step">Synchronous generator</a></td><td>0.099 A of 4.30 kA</td><td>59 A of 3.60 kA</td></tr>
+</tbody></table></div>
+<p>In PSCAD the control blocks act one step late, and the machines use the voltage of the step before. This causes the larger differences in the last column, which shrink with the step. Networks and generators from grid files are compared with PSS/E, ANDES and PYPOWER. See <a href="validation.html">all comparisons</a>.</p>
+</section>
+<section id="limitations">
+<h2>Limitations</h2>
+<ul class="plain">
+<li>Inverters have an averaged bridge. There is no thyristor bridge.</li>
+<li>The cores of transformers and motors do not saturate, so a run shows no inrush current.</li>
+<li>There is no built-in surge arrester. Write one as a <a href="guides/models.html">user-defined model</a>.</li>
+<li>The resistance and inductance of a line do not depend on the frequency, and parallel circuits do not couple.</li>
+<li>Diodes and user-defined models do not start in steady state.</li>
+<li>In a circuit from a grid file the loads are impedances. DC lines and FACTS devices are missing.</li>
+</ul>
+<p>The <a href="roadmap.html">roadmap</a> lists what comes next.</p>
+</section>
+</div>
+<div class="pair">
+<section id="quantum-solvers">
+<h2>Quantum linear solvers</h2>
+<p>Every time step solves a linear system. Pass another solver to use HHL, VQLS or QSVT instead of sparse LU, for circuits without switching or diodes:</p>
+<pre><code class="python">solver = qt.HHLSolver(clock_qubits=8)
+run = qt.simulate(net, dt=20e-6, t_end=20e-3, solver=solver)</code></pre>
+<p>The studies count qubits, solver calls and measurements, and compare the voltages with those of sparse LU. All quantum runs are simulated on a classical computer, and none of the studies shows a speedup. See the <a href="quantum.html">results</a>, the <a href="guides/quantum_solvers.html">overview of the studies</a> and the <a href="guides/linear_systems.html">test systems</a> for a solver of your own.</p>
+</section>
+<section id="citation">
+<h2>Citation and contributions</h2>
+<p>qtransient is written by Teng Wang and has the MIT license. If you use it in a publication, cite the version of the software and the papers behind the methods. The <a href="repo:CITATION.cff">citation file</a> has the details. Bug reports, models and comparisons with other programs are welcome on <a href="https://github.com/TengWANG25/qtransient/issues">GitHub</a>. The <a href="contributing.html">contribution guide</a> describes the tests.</p>
+<p>The <a href="files/qtransient-{{version}}.zip" download>source archive</a> of version {{version}} has the package, the tests, all examples and their recorded results.</p>
+</section>
+</div>
+</div>
+</main>

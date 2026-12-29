@@ -7,8 +7,10 @@
 - Open both ends of a line without capacitance. In a circuit from `to_circuit` a run stopped with "no conductive path" when the breakers at both ends of such a line had opened. The line now has a large resistance to ground behind its breakers.
 - Keep the IDs of generators from RAW files. A case has the new optional field `gen_ids`, and `write_psse_raw` writes them.
 - Compare the grid-forming inverter with PSCAD. The results of three cases with four time steps each are archived, so the comparison runs without PSCAD. In a voltage sag PSCAD's current is up to 194 A of 2.08 kA off at a 20 µs step, because its control blocks act one step late. A copy of the controls that acts just as late in qtransient makes the same error, so both programs solve the same equations. See the [guide](docs/grid_forming.md#against-pscad).
+- Show all 44 guides as pages of the [documentation website](https://tengwang25.github.io/qtransient/), which offered them only as downloads before. The website has a new style, that of an engineering drawing. Its front page is a one-line diagram whose elements lead to their guides. New are pages for all functions and classes, for all comparisons with other programs and for the nine tutorials, and a search. The new extra `docs` installs what the [builder](website/README.md) needs.
+- Give the older guides plain titles, and correct the formulas in ten of them that GitHub showed wrongly, such as norms with one bar and matrices in a single row.
 
-# 1.0.0rc8 · Release candidate
+# 1.0.0rc8 (27 December 2026)
 
 - Turn a power flow case into a circuit with three phases. `powerflow.to_circuit` builds the lines, transformers, loads, shunts and generators of a case, and a run with `start="steady"` begins at the operating point of the power flow. Lines have travelling waves if these need at least 50 µs. Generators are voltage sources, or synchronous generators with typical or your own data, or inverters. `groups` sets the vector groups of transformers, `breakers` puts switches at both ends of a branch, and `leave_out` makes room for your own devices. Seven IEEE cases with up to 300 buses start within 2.1e-4 per unit of their power flow at a 50 µs step. In the IEEE 39-bus case the fault currents at all buses agree with symmetrical components to within 3e-5 of their size at a 20 µs step. The frequencies of its ten generators agree with ANDES to within 0.05 Hz during a fault and 0.04 Hz after it, see the [example](examples/ieee39_fault.py). See the [guide](docs/case_to_circuit.md).
 - Read PSS/E files. `powerflow.load_psse_raw` turns a RAW file of revision 30 or 32 to 35 into a power flow case, with transformers that have two or three windings. It stops with an error if a DC line or a FACTS device is in service, unless `leave_out` names its kind. In 75 public files with up to 2,007 buses a new solution agrees with the voltages that PSS/E stored to within 1e-4 per unit. A case now has the optional fields `frequency_hz` and `gen_z_pu`, and `write_psse_raw` takes the frequency from the case. See the [guide](docs/psse.md).
@@ -16,30 +18,30 @@
 - Start generators without a load in steady state. A generator whose load was only a large resistor could stop at the first step with "found no solution". One with `p_w=0` and a governor could stop because its turbine power was below zero by a rounding error. Neither happens any more.
 - Couple coils faster. `add_transformer` and `add_mutual_inductance` no longer slow down as the circuit grows.
 
-# 1.0.0rc7 · Release candidate
+# 1.0.0rc7 (26 December 2026)
 
 - Start a run in steady state. With `simulate(..., start="steady")` everything has been in operation for a long time when the run begins, so a fault can come right away. In an [example](examples/cable_switch_off.py) a breaker switches off a cable with a shunt reactor. From rest one of its poles opens after 908 ms, from the steady state after 4 ms. The start follows from phasors for the trapezoidal rule, so nothing has to settle. If a source is a function of your own, its attribute `before_start` tells what it was before. At a 20 µs step the current of a line that trips and recloses is within 7.8 A of 1.92 kA of the exact solution. Diodes and user-defined models carry no current at t = 0 and join then. See the [guide](docs/steady_start.md).
 - Start generators, motors and inverters at the operating point of a power flow. With `start="steady"` a generator delivers `p_w` at the voltage `v_pu` from the first sample on, or what the others leave if it has no `p_w`. Inverters deliver their powers or follow their droops, also with a battery on the DC side, and motors with `running=True` turn with their loads. In an island the droops decide on the frequency. Three IEEE networks with up to 54 generators start within 2e-6 per unit of their power flow at a 50 µs step, and in a balanced network nothing moves until something changes. An [example](examples/two_area_system.py) trips a line between two areas, and in the first second the power agrees with ANDES to within 0.4 MW of 400 MW. `start_s` of a grid-forming inverter is now `None` by default. A run from rest still starts the inverter after 50 ms. See the [guide](docs/steady_start.md#start-from-a-power-flow).
 - Support SciPy 2.0, whose first release candidate came out in December 2026. It deprecates sparse matrices such as `csr_matrix`, so the package now uses sparse arrays. Results stay the same bit by bit. `make_ybus`, `make_b_xb`, `make_bdc` and `VoltageProbe.matrix` give a `csr_array`, and a custom solver receives a sparse array. If your code multiplies one of them with `*`, write `@` instead, because `*` multiplies arrays entry by entry. The solvers still accept sparse matrices. See the [migration notes](docs/api_compatibility.md#migration-notes).
 - Run the tests with the pre-releases of NumPy and SciPy too. The DC power flow of PYPOWER 5.1.21, with which some tests and examples compare, fails in SciPy 2.0. They now call it through a [short function](examples/pypower_dc.py) that corrects it.
 
-# 1.0.0rc6 · Release candidate
+# 1.0.0rc6 (26 December 2026)
 
 - Add grid-forming inverters. `Circuit.add_grid_forming_inverter` puts an inverter into a network that makes its own voltage, so a battery can supply an island alone, share a load with other sources or work on a grid. Droops set its frequency and its voltage as in the model REGFM_A1, and its current stays below a limit at every instant. It joins a live network without a jump or builds up a voltage itself. With `dc` it takes its power from a DC side, such as a battery. A control changes `p_w`, `q_var` and `v_pu` with `now.set`. The simulation solves its equations together with the network, also with the simulated quantum solvers. At a 20 µs step its current through a voltage sag is within 0.045 A of 2.08 kA of the exact solution. An [example](examples/data_center_island.py) lets a data center leave the grid. See the [guide](docs/grid_forming.md).
 - Add single-phase motors with a run capacitor. `Circuit.add_single_phase_motor` adds one motor of an air conditioner or, with `units`, many equal ones. Without further data it is a typical motor, whose stall voltage of 60 % fits laboratory tests. `qt.compressor_load` gives the pulsating torque of a piston compressor. Results give the current, voltage, power, speed and torque. A control changes the load or the number of motors with `now.set`, so it can act as a thermal protection. At a 20 µs step the current through a voltage sag is within 0.036 A of 220 A of the exact solution. An [example](examples/delayed_voltage_recovery.py) shows how 1,260 stalled air conditioners delay the recovery of the voltage. See the [guide](docs/single_phase_motor.md).
 
-# 1.0.0rc5 · Release candidate
+# 1.0.0rc5 (25 December 2026)
 
 - Add induction motors. `Circuit.add_induction_motor` takes the per-unit data of a squirrel-cage motor with one or two cages, its inertia and the torque of its load. The motor starts from standstill, or it turns from the beginning with `running=True`. Results give its currents, speed, torque and power, and a control changes the load with `now.set`. The simulation solves its equations together with the network, also with the simulated quantum solvers. At a 20 µs step the current of a motor start, 449 A at its peak, is within 0.013 A of the exact solution. PSCAD ran [two cases](docs/induction_motor.md#against-pscad) with four time steps each, and both programs approach the same solution. The [motor example](examples/motor_start.py) uses the new element. See the [guide](docs/induction_motor.md).
 - Add synchronous generators. `Circuit.add_synchronous_generator` takes the reactances, time constants and inertia of a data sheet. `qt.SEXS` and `qt.TGOV1` are its exciter and its governor with a turbine. The generator starts without a load, or with `p_w` in steady state at its load. Results give its currents, speed, rotor angle, voltage, power, torque and field, and a control changes the set-points with `now.set`. The simulation solves all these equations together with the network, also with the simulated quantum solvers. At a 20 µs step the current of a generator that picks up a load, 4.30 kA at its peak, is within 0.099 A of the exact solution. PSCAD ran [three cases](docs/synchronous_generator.md#against-pscad) with four time steps each, and both programs approach the same solution. The [standby generator example](examples/standby_generator.py) feeds a data center and starts a chiller. See the [guide](docs/synchronous_generator.md).
 - Leave states of a user-defined model whose names begin with an underscore out of the results.
 
-# 1.0.0rc4 · Release candidate
+# 1.0.0rc4 (25 December 2026)
 
 - Add user-defined models. `Circuit.add_model` takes a function `f(t, v)` or an object of a subclass of the new `Model`, which gives the currents of the device and the derivatives of its states. The simulation solves these equations together with the network at every step, so a nonlinear device acts without a delay and the result stays second order. At a 20 µs step the current of an induction motor, 559 A at its peak, is within 0.020 A of the exact solution. A model can change after a sample, for example to trip, and a control changes its attributes with `now.set`. An [example](examples/motor_start.py) starts a motor and takes it through a fault. See the [guide](docs/models.md).
 - Run controls, inverters, batteries and user-defined models with every linear solver, also with the simulated quantum solvers. They leave the nodal matrix as it is, so the solver prepares it once. Until now these runs needed the default solver. Diodes and changes of switches and resistors still do.
 
-# 1.0.0rc3 · Release candidate
+# 1.0.0rc3 (24 December 2026)
 
 - Publish the package on PyPI, so that `python -m pip install qtransient` installs it.
 - Support Python 3.15. In Python 3.15.0 AC power flow failed with an `LUSolver` object that had been used before, because `copy.deepcopy` works differently in that version.
@@ -67,7 +69,7 @@
 - Export a power flow case as a PSS/E RAW revision 33 file with `powerflow.write_psse_raw`, with [scripts to compare with PSS/E](docs/psse.md).
 - State in the README that each in-service island needs a reference or online PV bus, which 1.0.0rc2 already resolves per island.
 
-# 1.0.0rc2 · Release candidate
+# 1.0.0rc2 (21 December 2026)
 
 - Keep the original circuit matrix, right-hand side and solution intact during refinement. Both integrators now check for nonfinite currents at prescribed nodes and use scaled residual norms.
 - Align built-in steps with coincident switching events at floating-point precision. A step at 5 µs on a 1 µs grid now reaches the load before a switch opens after that sample.
@@ -75,49 +77,49 @@
 - Stabilize HHL rotation selection at clock-grid boundaries and retain small nonzero Pauli terms in VQLS estimator calculations. Require a single finite real vector for quantum solves.
 - Preserve the source directory structure in the offline guide. Check local links in the homepage, Markdown files and tutorial notebooks during the build.
 
-# 1.0.0rc1 · Release candidate
+# 1.0.0rc1 (21 December 2026)
 
 - Define a [proposed 1.x compatibility policy](docs/api_compatibility.md). Test public call signatures, result fields, voltage conventions, solver extensions and power flow. Run the original 0.3.0 tests against an installed wheel in CI.
 - Reset solver state after failed setup. Preserve complex components and accept single-precision inputs in standalone sparse LU. Reject invalid solver output before real-valued transient and power-flow calculations. Require a nonnegative integer iteration budget in fast decoupled AC power flow.
 - Add a [replication protocol](docs/replication.md), a JSON result with explicit skip reasons and a research replication issue form.
 - [Rehearse the IBM experiment locally](docs/hardware.md#rehearse-a-physical-trial-locally). Verify the archived circuits, receipt, polarity order and individual bits when replaying a run. No physical device data are included.
 
-# 0.9.0a1 · Development preview
+# 0.9.0a1 (21 December 2026)
 
 - Compile batches of signed HHL readouts, inspect routing and decode ordered V2 sampler results.
 - Compare [12 local device simulations](docs/hardware.md) using historical Lima and Manila snapshots. Explore the results in [tutorial 9](notebooks/09_hardware.ipynb) and the interactive documentation.
 - Prepare a separate opt-in IBM Runtime pilot with an explicit shot budget, saved circuits and a job receipt. No physical device results are included.
 - Check [16 RC endpoint calculations](docs/readout_spice.md) against an analytical solution and ngspice. Verify [26 hybrid AC and DC runs](docs/mesh_validation.md) against PYPOWER and independently reconstruct branch powers.
 
-# 0.8.0a1 · Development preview
+# 0.8.0a1 (20 December 2026)
 
 - Add [signed HHL](docs/signed_hhl.md) for nonsingular symmetric systems with either sign of eigenvalue. The existing positive definite solvers keep their original matrix requirements.
 - Allow a caller-supplied Newton solver, including symmetric dilation and sparse Schur elimination. Report classical factor storage and work alongside ideal quantum resource estimates.
 - Generate [synthetic meshes](docs/synthetic.md) with known DC angles. Compare [72 power flows](benchmarks/large_networks.csv), including missed tolerances and the 300-bus indefinite DC case. Explore the comparisons in [tutorial 8](notebooks/08_scaling.ipynb).
 - Handle common extreme changes of units during quantum norm recovery and reject complex right-hand sides. Preserve solver labels and reduced gate counts in EMT reports.
 
-# 0.7.0a1 · Development preview
+# 0.7.0a1 (20 December 2026)
 
 - Extract a fixed-network nodal system and its sparse LU voltage with `voltage_probe`.
 - Estimate a [signed voltage](docs/readout.md) with a one-bit HHL interference measurement. Decode stored counts, inspect target circuits and run a supplied V2 sampler. The original `sample_hhl` probability interface remains available.
 - Compare [36 finite-shot estimates](benchmarks/readout.csv) with analytic and density-matrix predictions. The optional `noise` extra enables Qiskit Aer.
 - Explore shot uncertainty and bias in [tutorial 7](notebooks/07_readout.ipynb) and the offline documentation. All published experiments use simulators.
 
-# 0.6.0a1 · Development preview
+# 0.6.0a1 (19 December 2026)
 
 - Define signed [mutual inductances](docs/mutual.md) for multi-winding groups. Both transient integrators and both solver-error bounds include the coupling.
 - Model a [two-level three-phase inverter](docs/inverter.md) with a delta or floating-wye load. Generate sinusoidal PWM or specify per-leg duties. Compute duration-weighted RMS and fundamental RMS on variable grids.
 - Compare eight analytic HHL configurations, check a carrier period with ideal Qiskit and [compare three winding currents with ngspice](docs/inverter_spice.md).
 - Explore an unbalanced delta in [tutorial 6](notebooks/06_inverter.ipynb) and the offline documentation.
 
-# 0.5.0a1 · Development preview
+# 0.5.0a1 (19 December 2026)
 
 - Open or reclose resistor branches exactly with `SwitchEvent`. Insert scheduled events between nominal samples with `align_events=True`. Strict grid checks remain the default.
 - Bound solver errors across switching boundaries and vary the correction count using `VoltageTolerance`. See [the derivation](docs/switched_accuracy.md).
 - Compare a 48 V fault with continuous state equations in [tutorial 5](notebooks/05_fault_clearing.ipynb). Explore the effect of time step in the offline documentation.
 - Check three circuits against [ngspice](docs/spice.md) on three grids. The external executable is optional.
 
-# 0.4.0rc1 · For review
+# 0.4.0rc1 (19 December 2026)
 
 - Wrap a solver with `DiagonalScaling` and compare the original and scaled systems with `benchmark`. See [the paired study](docs/benchmarking.md).
 - Compare load voltage and branch current with [independent state equations](docs/validation.md).
@@ -125,7 +127,7 @@
 - Try the separate [switched-circuit](docs/switching.md) and [finite-shot](docs/measurement.md) modules. These APIs are experimental.
 - Added a fourth notebook and expanded the offline benchmark explorer. Existing fixed-topology examples and the original 36-row dataset remain available.
 
-# Changes in 0.3.0
+# 0.3.0 (18 December 2026)
 
 ## EMT
 

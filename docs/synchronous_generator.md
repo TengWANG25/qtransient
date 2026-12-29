@@ -2,7 +2,7 @@
 
 `add_synchronous_generator` adds a three-phase synchronous machine with its turbine or engine, such as a standby generator or a turbine generator. It has a field winding and two or three damper windings. An exciter can control its voltage and a governor its power, and a stabilizer can damp its swings. For a grid with PSS/E files, the [data come from the files](psse.md#read-dynamic-data). Synchronous generators need version 1.0.0rc5 or later. The interface is experimental and can still change.
 
-## How far does the voltage dip?
+## Voltage dip after a load step
 
 A standby generator of 2,500 kW runs without a load when motors start. Its [data sheet](https://powergenenterprises.com/mpattachment/file/download/id/5195) lists the starting kVA that pull the voltage down by 2.5, 5, 10, 20 and 40 %, for a power factor of 0.4. This script connects these loads.
 
@@ -45,7 +45,7 @@ The [standby generator example](../examples/standby_generator.py) connects a loa
 
 The load pulls the voltage from 480 V to 462 V and the frequency to 58.68 Hz. The motor pulls them to 438 V and 58.42 Hz. The field voltage reaches its ceiling for a moment, and after 1.07 s the motor has 95 % of its final speed. The governor has a droop of 4 %, so the frequency stays below 60 Hz under load. Voltages are RMS values over one cycle.
 
-## How long may a fault last?
+## Critical clearing time
 
 With `p_w` a generator starts with a load. Here a turbine generator of 555 MVA delivers 500 MW through a transformer and a line to a stiff grid. A fault behind the transformer short-circuits all three phases.
 

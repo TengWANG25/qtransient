@@ -1,4 +1,4 @@
-# Release a new version
+# Release process
 
 Users install qtransient from [PyPI](https://pypi.org/project/qtransient/). GitHub holds the source code, the tag and the release notes. Every upload to PyPI is started by hand. A push, a tag or a GitHub release alone uploads nothing.
 
@@ -22,7 +22,7 @@ Users install qtransient from [PyPI](https://pypi.org/project/qtransient/). GitH
 
 The commands use version 1.0.0rc8 as the example.
 
-1. **Prepare a pull request.** Set the version in `pyproject.toml`, `src/qtransient/__init__.py` and `CITATION.cff`, and make it the first heading of the [changelog](../CHANGELOG.md). This command says which of them differs:
+1. **Prepare a pull request.** Set the version in `pyproject.toml`, `src/qtransient/__init__.py` and `CITATION.cff`, and make it the first heading of the [changelog](../CHANGELOG.md), followed by the date. This command says which of them differs:
 
    ```bash
    python tools/check_release.py --tag v1.0.0rc8

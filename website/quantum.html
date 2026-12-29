@@ -1,0 +1,150 @@
+<h1 id="quantum-solvers">Quantum linear solvers</h1>
+<p>Every time step of an EMT run and every iteration of a power flow solves a linear system. qtransient can pass this system to a quantum algorithm: HHL, the variational solver VQLS or the quantum singular value transformation (QSVT). This page shows recorded results of these studies. All quantum runs are simulated on a classical computer, and none of the studies shows a speedup.</p>
+<p>The <a href="repo:docs/quantum_solvers.md">overview of the studies</a> explains the methods. To test a solver of your own, run it on <a href="repo:docs/linear_systems.md">14 systems</a> from EMT and power flow runs.</p>
+<h2 id="line-energization">Line energization</h2>
+<p>A line with two sections is energized. The voltage at its load comes from HHL with 5 to 8 clock qubits and from sparse LU. Each HHL solution has a small error, which the following steps carry on.</p>
+<div class="plot"><div class="switch" aria-label="HHL clock qubits" role="group"><span>Clock qubits</span><button aria-pressed="true">5</button><button aria-pressed="false">6</button><button aria-pressed="false">7</button><button aria-pressed="false">8</button></div>
+<div class="legend"><span>Load voltage (V)</span><span class="lu">Sparse LU</span><span class="hhl">HHL</span></div>
+<svg id="trace" viewBox="0 0 520 216" role="img" aria-label="Load voltage over the first five milliseconds"></svg>
+<div class="readings" aria-live="polite"><div><small>Peak with LU</small><strong id="luPeak"></strong></div><div><small>Peak with HHL</small><strong id="hPeak"></strong></div><div><small>Largest error</small><strong id="hErr"></strong></div></div></div>
+<p>The plot shows the first 5 ms. The peaks and the error cover 20 ms with 20 µs steps, ideal HHL and no refinement (<a href="repo:docs/quantum_solvers.md">study</a>).</p>
+<h2 id="voltage-tolerance">Voltage tolerance</h2>
+<p>An error bound for one voltage turns into a limit for the residual of each solve. The run then corrects only the solves that need it. Here a series RLC circuit gets a 1 V step, and the capacitor voltage may differ from that of sparse LU by 1 mV.</p>
+<pre><code class="python">import qtransient as qt
+
+c = qt.Circuit("Series RLC")
+c.add_voltage_source("V", "src", "0", qt.step(1))
+c.add_resistor("R", "src", "a", 1)
+c.add_inductor("L", "a", "out", 1e-3)
+c.add_capacitor("C", "out", "0", 100e-6)
+
+ref = qt.simulate(c, dt=1e-5, t_end=5e-3)
+goal = qt.VoltageTolerance("out", 1e-3, on_failure="raise")
+run = qt.simulate(c, dt=1e-5, t_end=5e-3,
+                  solver=qt.HHLSolver(clock_qubits=6),
+                  accuracy=goal)
+print(run.accuracy.met)
+print(round(1000 * run.max_error(ref, ["out"]), 3), "mV")</code></pre>
+<pre><code class="text">True
+0.115 mV</code></pre>
+<p>The bound assumes exact arithmetic and does not include the error of the time step or of the models (<a href="repo:docs/accuracy.md">derivation</a>). Building quantum circuits needs Qiskit, which <code>python -m pip install "qtransient[quantum]"</code> adds.</p>
+<h2 id="refinement">Refinement strategies</h2>
+<p>The table compares runs without correction, with two corrections in every step, and with as many as the 1 mV tolerance needs, up to six.</p>
+<div class="filters"><label>Network and time step<select id="case"><option value="line20">Line, 20 µs, 20 ms</option><option value="line10">Line, 10 µs, 20 ms</option><option value="rlc10">RLC, 10 µs, 5 ms</option></select></label>
+<label>Clock qubits<select id="clock"><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label></div>
+<div class="table" tabindex="0"><table><thead><tr><th>Strategy</th><th class="num">Largest error (mV)</th><th class="num">Bound (mV)</th><th class="num">HHL calls</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="insight" aria-live="polite"></p>
+<p>A call applies an ideal, cached HHL map. Setup, sampling and the readout of the solution are not counted, so the number of calls is no run time (<a href="repo:benchmarks/emt_accuracy.csv">36 runs</a>).</p>
+<h3 id="diagonal-scaling">Diagonal scaling</h3>
+<p>Scaling the equations changes the condition number κ of the matrix that HHL gets.</p>
+<div class="table" tabindex="0"><table><thead><tr><th>Matrix</th><th class="num">κ</th><th class="num">Error (mV)</th><th class="num">Calls</th><th class="num">Expected attempts</th></tr></thead><tbody id="paired"></tbody></table></div>
+<p id="scalingNote" aria-live="polite"></p>
+<p>The attempts count how often HHL has to run until its post-selection succeeds once per call (<a href="repo:benchmarks/scaling.csv">72 runs</a>, <a href="repo:docs/benchmarking.md">guide</a>).</p>
+<h3 id="continuous-time">Comparison with continuous time</h3>
+<p>For the line at a 20 µs step with six clock qubits, refined HHL differs from sparse LU by at most 0.0338 mV. Sparse LU itself differs from the continuous-time solution by 22.253 mV, because of the time step and the first sample (<a href="repo:benchmarks/validation.csv">six cases</a>, <a href="repo:docs/validation.md">guide</a>).</p>
+<h2 id="fault-clearing">Fault clearing</h2>
+<p>A fault of 0.6 Ω on a 48 V feeder begins at 8.01 ms and is cleared at 12.01 ms. The first-order loop <code>simulate_switched</code>, which also accepts quantum solvers, is compared with the continuous solution.</p>
+<div class="filters">
+<label>Time step<select id="faultStep"><option value="20">20 µs</option><option value="10">10 µs</option><option value="5">5 µs</option></select></label>
+<label>Plot<select id="faultPlot"><option value="wave">Load voltage</option><option value="error">Error of the load voltage</option></select></label>
+</div>
+<div class="plot">
+<div class="legend"><span id="faultUnits">Load voltage (V)</span><span class="lu" id="faultLU">Sparse LU</span><span class="hhl" id="faultExact">Continuous solution</span></div>
+<svg id="faultTrace" role="img" aria-label="Load voltage during a shunt fault" viewBox="0 0 570 205"></svg>
+<div class="readings" aria-live="polite">
+<div><small>Peak after clearing</small><strong id="faultPeak"></strong></div>
+<div><small>LU against ngspice</small><strong id="spiceDelta"></strong></div>
+<div><small>HHL against LU</small><strong id="solverDelta"></strong></div>
+</div></div>
+<p id="faultNote" aria-live="polite"></p>
+<p>With <code>qt.simulate</code> and the same events the largest error at 20 µs is <a href="repo:docs/control.md#checks">33 mV</a>. The HHL runs use six clock qubits and a tolerance of 1 mV (<a href="repo:benchmarks/fault_clearing.csv">five runs</a>, <a href="repo:docs/switched_accuracy.md">error bound</a>, <a href="repo:docs/spice.md">ngspice</a>).</p>
+<h2 id="pwm-inverter">PWM inverter with a delta load</h2>
+<p>A 48 V bridge supplies three coupled windings in delta. The resistance of winding AB can be 6 Ω like that of the others, or 3 Ω.</p>
+<div class="filters">
+<label>Resistance of AB<select id="invLoad"><option value="6">6 Ω, balanced</option><option value="3">3 Ω, unbalanced</option></select></label>
+<label>Currents<select id="invView"><option value="0">Windings</option><option value="3">Supply lines</option></select></label>
+</div>
+<div class="plot">
+<div class="legend"><span>Current (A)</span><span id="legA" class="lu"></span><span id="legB" class="hhl"></span><span id="legC" class="third"></span></div>
+<svg id="inverterTrace" role="img" aria-label="Three currents during the last cycle" viewBox="0 0 570 237"></svg>
+<div class="readings" id="invRms" aria-live="polite"></div>
+</div>
+<p id="invSummary" aria-live="polite"></p>
+<p>The reference has 50 Hz and the carrier 1 kHz. The plot shows the second cycle at a 20 µs step with sparse LU (<a href="repo:benchmarks/inverter.csv">eight HHL runs</a>, <a href="repo:docs/inverter.md">guide</a>, <a href="repo:docs/inverter_spice.md">ngspice</a>).</p>
+<h2 id="readout">Readout with finite shots</h2>
+<p>A current of 1 A flows out of node b of an RC circuit and reverses after two steps. The voltage at the node is estimated from a finite number of measurements of the HHL circuit. More shots narrow the interval around the mean of each channel, but they do not remove the bias of the clock and of the noise.</p>
+<div class="filters">
+<label>Time<select id="sampleStep"><option value="1">100 µs, before the reversal</option><option value="4">400 µs, after the reversal</option></select></label>
+<label>Clock qubits<select id="sampleClock"><option value="2">2, eigenvalues on the grid</option><option value="3">3, eigenvalues off the grid</option></select></label>
+<label>Shots<select id="sampleShots"><option value="256">256</option><option value="4096" selected>4,096</option><option value="65536">65,536</option></select></label>
+</div>
+<div class="plot">
+<div class="legend"><span>Voltage at b (V)</span><span class="lu">Sparse LU</span><span class="sample">Estimate and 95 % interval</span></div>
+<svg id="readoutTrace" viewBox="0 0 620 194" role="img" aria-label="Three signed voltage estimates with individual 95% intervals"></svg>
+<div class="readings" aria-live="polite">
+<div><small>Sparse LU</small><strong id="sampleLU"></strong></div>
+<div><small>Bias of the clock</small><strong id="sampleClockBias"></strong></div>
+<div><small>Added bias of the noise</small><strong id="sampleNoiseBias"></strong></div>
+</div></div>
+<div class="table" tabindex="0"><table aria-label="Readout results in volts"><thead><tr><th>Channel</th><th class="num">Mean (V)</th><th class="num">Estimate (V)</th><th class="num">95 % interval (V)</th></tr></thead><tbody id="sampleRows"></tbody></table></div>
+<p>The intervals describe the sampling uncertainty of one voltage (<a href="repo:benchmarks/readout.csv">36 estimates</a>, <a href="repo:docs/readout.md">guide</a>).</p>
+<h2 id="device-noise">Simulated device noise</h2>
+<p>A current ramps from zero to ±1 A within 100 µs in an RC circuit with two nodes. A circuit of five qubits estimates the final voltage with the noise of two IBM devices, from their calibration data. No quantum processor ran these circuits.</p>
+<div class="filters">
+<label>Current at 100 µs<select id="deviceSign"><option value="1">+1 A</option><option value="-1">−1 A</option></select></label>
+<label>Seed of the compiler<select id="deviceSeed"><option>17</option><option selected>42</option><option>97</option></select></label>
+</div>
+<div class="plot">
+<div class="legend"><span>Voltage at b (V)</span><span class="third">Continuous solution</span><span class="lu">One step with LU</span><span>◇ Mean of the model</span><span class="sample">Estimate and 95 % interval</span></div>
+<svg id="deviceTrace" viewBox="0 0 620 194" role="img" aria-label="Simulated Lima and Manila estimates with individual 95% intervals"></svg>
+<div class="readings" aria-live="polite">
+<div><small>Continuous solution</small><strong id="deviceExact"></strong></div>
+<div><small>LU and ideal HHL</small><strong id="deviceLU"></strong></div>
+<div><small>Error of the time step</small><strong id="deviceError"></strong></div>
+</div></div>
+<div class="table" tabindex="0"><table aria-label="Simulated hardware results"><thead><tr><th>Device</th><th class="num">Zeros of 8,192</th><th class="num">Mean (V)</th><th class="num">Estimate (V)</th><th class="num">95 % interval (V)</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+<p id="deviceNote" aria-live="polite"></p>
+<p>One trapezoidal step and the ideal HHL circuit give the same voltage. The gap to the continuous solution comes from the time step (<a href="repo:benchmarks/hardware.csv">12 runs</a>, <a href="repo:docs/hardware.md">guide</a>, <a href="repo:docs/readout_spice.md">reference voltages</a>).</p>
+<h2 id="large-networks">Power flow of large networks</h2>
+<p>Classical elimination leaves eight unknowns for HHL, so that the circuit stays small in a network with 16,384 buses. The table compares this hybrid method with sparse LU and, where possible, with HHL for the whole system.</p>
+<div class="filters">
+<label>Network<select id="gridName">
+<option value="case14">PYPOWER, 14 buses</option>
+<option value="case57">PYPOWER, 57 buses</option>
+<option value="case118">PYPOWER, 118 buses</option>
+<option value="case300">PYPOWER, 300 buses</option>
+<option value="grid_16x16">Synthetic, 256 buses</option>
+<option value="grid_32x32">Synthetic, 1,024 buses</option>
+<option value="grid_64x64">Synthetic, 4,096 buses</option>
+<option value="grid_128x128" selected>Synthetic, 16,384 buses</option>
+</select></label>
+<label>Power flow<select id="gridFlow"><option value="ac">AC, Newton</option><option value="dc">DC</option></select></label>
+</div>
+<div class="readings" aria-live="polite">
+<div><small>Unknowns</small><strong id="gridOrder"></strong></div>
+<div><small>Eliminated by LU</small><strong id="gridInterior"></strong></div>
+<div><small>Left for HHL</small><strong id="gridSmall"></strong></div>
+</div>
+<p id="gridDetail" aria-live="polite"></p>
+<div class="table" tabindex="0"><table aria-label="Power flow comparison"><thead><tr><th>Method</th><th class="num">Mismatch (pu)</th><th>Target</th><th class="num">HHL calls</th><th class="num">Time (ms)</th></tr></thead><tbody id="gridRows"></tbody></table></div>
+<p>The target is a mismatch of 1e-8 per unit in the whole network. HHL uses up to four corrections unless the table says otherwise. The times are medians of three runs on one classical computer (<a href="repo:benchmarks/large_networks.csv">72 runs</a>, <a href="repo:docs/large_networks.md">guide</a>, <a href="repo:docs/signed_hhl.md">HHL for indefinite matrices</a>, <a href="repo:docs/synthetic.md">synthetic networks</a>).</p>
+<p><span id="meshCheck"></span> See the <a href="repo:docs/mesh_validation.md">guide</a> and the <a href="repo:benchmarks/mesh_validation.csv">26 comparisons</a>.</p>
+<h2 id="compare-solvers">Compare solvers in Python</h2>
+<p><code>qt.benchmark</code> runs several solvers on the same inputs. With the RLC circuit <a href="#voltage-tolerance">above</a>:</p>
+<pre><code class="python">report = qt.benchmark(c, 1e-5, 5e-3, "out", {
+    "plain": qt.HHLSolver(6),
+    "scaled": qt.DiagonalScaling(qt.HHLSolver(6)),
+}, current="L", accuracy=goal)
+report.to_csv("results.csv")
+report.to_json("results.json")</code></pre>
+<h2 id="repeat">Repeat the studies</h2>
+<p>These commands recompute the results on this page in a checkout of the repository. The first compares some of the runs with small Qiskit circuits.</p>
+<pre><code class="sh">python examples/emt_accuracy.py --check-circuits --out benchmark-run
+python examples/benchmark_solvers.py --check --out benchmark-run
+python examples/validate_emt.py --out benchmark-run
+python examples/fault_clearing.py --check-circuits --out benchmark-run
+python examples/inverter_study.py --check-circuits --out benchmark-run
+python examples/readout_study.py --out benchmark-run
+python examples/hardware_study.py --out benchmark-run
+python examples/large_networks.py --repeats 3 --out benchmark-run</code></pre>
+<p>A shorter <a href="repo:docs/replication.md">protocol</a> repeats three studies with one command.</p>

@@ -1,6 +1,5 @@
 """Run every example on the front page, without Qiskit, and compare its output."""
 
-import html
 import re
 import subprocess
 import sys
@@ -44,10 +43,7 @@ def test_example_prints_what_the_page_says(page, code, expected):
 
 def test_first_example_is_the_same_everywhere():
     code = BLOCK.search(PAGES["README.md"]).group(1)
-    assert BLOCK.search(PAGES["PYPI.md"]).group(1) == code
-    page = (ROOT / "website/index.html").read_text(encoding="utf-8")
-    shown = re.search(r'<pre id="first-example"><code>(.*?)</code></pre>', page, re.S).group(1)
-    assert html.unescape(re.sub(r"</?[bi]>", "", shown)).strip() == code.strip()
+    assert BLOCK.search(PAGES["PYPI.md"]).group(1) == code  # the website takes it from the README
 
     # The script behind the figure builds the same circuit from per-kilometre data.
     namespace = {}
@@ -65,13 +61,8 @@ def test_first_example_is_the_same_everywhere():
             assert a.value == pytest.approx(b.value, rel=1e-12)
 
 
-def test_converter_example_is_the_same_everywhere():
+def test_script_of_the_converter_figure_gives_the_same_waveforms():
     code = next(c for c, _ in BLOCK.findall(PAGES["README.md"]) if "def controller" in c)
-    page = (ROOT / "website/index.html").read_text(encoding="utf-8")
-    shown = re.search(r'<pre id="control-example"><code>(.*?)</code></pre>', page, re.S).group(1)
-    assert html.unescape(re.sub(r"</?[bi]>", "", shown)).strip() == code.strip()
-
-    # The script behind the figure has the same circuit and gives the same waveforms.
     namespace = {}
     exec(code, namespace)
     ours, theirs = converter.simulate(), namespace["run"]

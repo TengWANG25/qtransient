@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="https://tengwang25.github.io/qtransient/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{root}}mark.svg">
+<link rel="stylesheet" href="{{root}}style.css">
+{{head}}<script defer src="{{root}}site.js"></script>
+</head>
+<body class="{{kind}}" data-root="{{root}}">
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a class="name" href="{{root}}index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/><path d="M7 16c3-9 6-9 9 0s6 9 9 0"/></svg>qtransient</a>
+<a class="menu" href="#site">Menu</a>
+<nav id="site" aria-label="Site">
+<ul class="top">
+{{top}}
+</ul>
+<form class="search" role="search" action="{{root}}guides/index.html"><input type="search" placeholder="Search" aria-label="Search the documentation" autocomplete="off"><ol hidden></ol></form>
+</nav>
+</header>
+{{body}}
+<footer>
+<table>
+<tr><td><small>Title</small> qtransient, power system simulation in Python</td><td><small>Version</small> {{version}}</td><td><small>License</small> <a href="{{root}}license.html">MIT</a></td></tr>
+<tr><td><small>Author</small> Teng Wang</td><td><small>Changes</small> <a href="{{root}}changelog.html">Changelog</a></td><td><small>Source</small> <a href="https://github.com/TengWANG25/qtransient">GitHub</a></td></tr>
+</table>
+</footer>
+</body>
+</html>

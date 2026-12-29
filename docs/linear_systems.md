@@ -118,7 +118,7 @@ In the EMT systems x is the change of the voltages since the last time step. A s
 
 ## First results
 
-How often does a quantum solver use the matrix to save half of the products that [GMRES](https://doi.org/10.1137/0907058) needs? It may be called at most half as often. The numbers are products with A for GMRES and uses of the gate that holds A for the quantum solvers.
+The table shows how often a quantum solver uses the matrix to save half of the products that [GMRES](https://doi.org/10.1137/0907058) needs. It may be called at most half as often. The numbers are products with A for GMRES and uses of the gate that holds A for the quantum solvers.
 
 ![Products with the matrix in GMRES and uses of the matrix by the best quantum solver on 14 linear systems](../benchmarks/linear_systems.png)
 

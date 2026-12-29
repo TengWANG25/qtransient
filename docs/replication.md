@@ -1,4 +1,4 @@
-# Reproduce three qtransient results
+# Replication protocol
 
 The [replication driver](../examples/replicate.py) recomputes the results
 from circuit parameters and a PYPOWER test case. It reads no archived
@@ -62,15 +62,15 @@ inductor currents and the two capacitor voltages. In SI units,
 
 $$
 \begin{aligned}
-0.005\,\dot i_1 &= u-i_1-v_1, &
-0.00002\,\dot v_1 &= i_1-i_2, \\
-0.005\,\dot i_2 &= v_1-2i_2-v_2, &
-0.00002\,\dot v_2 &= i_2-v_2/50.
+0.005\thinspace\dot i_1 &= u-i_1-v_1, &
+0.00002\thinspace\dot v_1 &= i_1-i_2, \\
+0.005\thinspace\dot i_2 &= v_1-2i_2-v_2, &
+0.00002\thinspace\dot v_2 &= i_2-v_2/50.
 \end{aligned}
 $$
 
 For an independent implementation, set all states and the source to
-zero at sample 0. At subsequent samples set $u_k=\cos(2\pi\,60\,kh)$
+zero at sample 0. At subsequent samples set $u_k=\cos(2\pi\thinspace60\thinspace kh)$
 with $h=20$ µs. Write the equations as $D\dot x=Fx+eu$ in the order
 $(i_1,v_1,i_2,v_2)$ with $e=(1,0,0,0)^T$. Solve
 

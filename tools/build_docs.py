@@ -1,4 +1,7 @@
-"""Build the offline documentation with python tools/build_docs.py [--out PATH]."""
+"""Build the documentation website with python tools/build_docs.py [--out PATH].
+
+It needs the extras quantum and docs of the package. The pages come from tools/pages.py.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +11,7 @@ import json
 import posixpath
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -17,10 +21,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 # Use the example and implementation shipped in this source tree.
 sys.dont_write_bytecode = True
-sys.path[:0] = [str(ROOT / "src"), str(ROOT / "examples")]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "examples"), str(ROOT / "tools")]
 
+import pages
 import qtransient as qt
-import first_simulation as first
 from line_energization import build_circuit
 from fault_clearing import CLEAR, END, ON, continuous, feeder
 from qtransient.switching import simulate_switched
@@ -31,7 +35,10 @@ from readout_study import DT as PROBE_DT, network
 from qtransient.measurement import prepare_hhl_readout
 from qtransient.probe import voltage_probe
 
-ASSETS = ("index.html", "style.css", "app.js", "mark.svg")
+# Copied to the site as they are. The other files in website/ are parts of its pages.
+ASSETS = tuple(sorted(path.relative_to(ROOT / "website").as_posix() for pattern in (
+    "style.css", "site.js", "quantum.js", "mark.svg", "preview.png", "fonts/*", "katex/*", "katex/fonts/*")
+    for path in (ROOT / "website").glob(pattern) if path.is_file()))
 DOWNLOADS = (
     "docs/control.md",
     "benchmarks/control.csv",
@@ -123,12 +130,13 @@ DOWNLOADS = (
 # Publish only release inputs, even in a checkout with build outputs or private files.
 SOURCE_PATTERNS = (
     *DOWNLOADS,
-    *(f"website/{name}" for name in ASSETS),
+    *(f"website/{name}" for name in ASSETS), "website/*.html",
     ".gitignore", "CHANGELOG.md", "MANIFEST.in", "README.md", "PYPI.md", "pyproject.toml",
     ".github/ISSUE_TEMPLATE/*.yml", ".github/pull_request_template.md",
     ".github/workflows/*.yml", "benchmarks/emt_accuracy.png", "benchmarks/linear_systems.png",
     "benchmarks/two_area_andes.csv", "benchmarks/ieee39_andes.csv", "docs/*.md",
-    "examples/*.py", "examples/first_simulation.png", "examples/closed_loop_converter.png", "examples/transformer_fault.png",
+    "examples/*.py", "examples/first_simulation.png", "examples/closed_loop_converter.png",
+    "examples/transformer_fault.png",
     "examples/line_reclosing.png", "examples/rectifier_sag.png", "examples/line_energization.png",
     "examples/solar_plant_fault.png", "examples/data_center_battery.png", "examples/motor_start.png",
     "examples/standby_generator.png", "examples/data_center_island.png", "examples/delayed_voltage_recovery.png",
@@ -174,14 +182,6 @@ def benchmark_rows():
     if keys != expected or len(rows) != len(expected):
         raise ValueError("Expected all 36 distinct benchmark configurations")
     return rows
-
-
-def energize_traces():
-    """Three phases of the first simulation in kV, every fifth sample. Peaks use all samples."""
-    run = qt.simulate(first.build_circuit(), first.DT, first.END)
-    volts = [run.v(f"{phase}{first.SECTIONS}") for phase in "abc"]
-    return dict(kv=[np.round(v[::5] / 1e3, 2).tolist() for v in volts], stepMs=5e3 * first.DT,
-                sourcePeak=first.PEAK / 1e3, peaks=[float(np.abs(v).max() / first.PEAK) for v in volts])
 
 
 def line_traces(rows):
@@ -438,24 +438,45 @@ def source_files():
             yield path.relative_to(ROOT).as_posix()
 
 
-def check_links(pages, targets):
-    """Check local file links against this build, ignoring stale output files."""
+class Links(HTMLParser):
+    """Anchors and links of one page."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.anchors, self.links = set(), []
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            if attrs["id"] in self.anchors:
+                raise ValueError(f"Repeated anchor {attrs['id']}")
+            self.anchors.add(attrs["id"])
+        self.links += [attrs[name] for name in ("href", "src", "data-file") if name in attrs]
+
+
+def check_links(documents, texts, targets):
+    """Check local links against this build, ignoring stale output files."""
     directories = {posixpath.dirname(name) for name in targets}
-    for name, text in pages.items():
-        if name.endswith(".html"):
-            links = re.findall(r'(?:href|src)="([^"]+)"', text)
-        else:
-            if name.endswith(".ipynb"):
-                cells = json.loads(text)["cells"]
-                text = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "markdown")
-            links = re.findall(r"\[[^\]\n]*\]\(([^)]+)\)", text)
-        for link in links:
+    parsed = {name: Links(text) for name, text in documents.items()}
+    links = {name: page.links for name, page in parsed.items()}
+    for name, text in texts.items():
+        if name.endswith(".ipynb"):
+            cells = json.loads(text)["cells"]
+            text = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "markdown")
+        links[name] = re.findall(r"\[[^\]\n]*\]\(([^)]+)\)", text)
+    for name, found in links.items():
+        for link in found:
             url = urlsplit(link)
-            if url.scheme or url.netloc or not url.path:
+            if url.scheme or url.netloc:
                 continue
-            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(url.path)))
+            path = unquote(url.path)
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
             if target not in targets and target not in directories:
                 raise ValueError(f"Broken local link in {name}: {link}")
+            if url.fragment and target in parsed and unquote(url.fragment) not in parsed[target].anchors:
+                raise ValueError(f"No such heading in {name}: {link}")
 
 
 def build(out):
@@ -464,7 +485,7 @@ def build(out):
     if out == ROOT or out in ROOT.parents or any(out in (ROOT / name).parents for name in sources):
         raise ValueError("Choose a separate site output directory")
     rows = benchmark_rows()
-    data = json.dumps({"rows": rows, "energize": energize_traces(), "traces": line_traces(rows),
+    data = json.dumps({"rows": rows, "traces": line_traces(rows),
                        "scaling": scaling_rows(rows), "fault": fault_traces(),
                        "inverter": inverter_traces(), "readout": readout_rows(),
                        "hardware": hardware_rows(), "meshMaxMW": mesh_max_mw(),
@@ -472,17 +493,20 @@ def build(out):
     files = out / "files"
     files.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
         (out / name).write_bytes((ROOT / "website" / name).read_bytes())
-    home = (out / "index.html").read_text(encoding="utf-8").replace("{{version}}", qt.__version__)
-    (out / "index.html").write_text(home, encoding="utf-8", newline="\n")
+    documents = pages.write_pages(out)
     (out / "data.js").write_text(f"const DATA = {data};\n", encoding="utf-8", newline="\n")
-    # Keep the source layout so guides and notebooks can follow links such
-    # as ../examples/replicate.py even when the site is opened offline.
+    # Keep the source layout for figures and downloads. Without a network the pages
+    # also open scripts and data from here.
     archive_name = f"qtransient-{qt.__version__}.zip"
-    pages = {"index.html": home}
-    targets = {*ASSETS, "data.js", f"files/{archive_name}"}
+    texts = {}
+    targets = {*ASSETS, *documents, "data.js", f"files/{archive_name}"}
+    targets |= {path.relative_to(out).as_posix() for path in (out / "tutorials").glob("*.png")}
     for name in sources:
-        if name.startswith(".") or (name.startswith("website/") and name != "website/README.md"):
+        if name.startswith("website/") and not name.endswith((".md", ".png", ".txt", "LICENSE")):
+            continue  # a part of the pages
+        if name.startswith("."):
             continue
         dest = files / name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -491,8 +515,8 @@ def build(out):
         key = f"files/{name}"
         targets.add(key)
         if name.endswith((".md", ".ipynb")):
-            pages[key] = data.decode("utf-8")
-    check_links(pages, targets)
+            texts[key] = data.decode("utf-8")
+    check_links(documents, texts, targets)
 
     with ZipFile(files / archive_name, "w") as archive:
         for name in sources:
@@ -501,7 +525,9 @@ def build(out):
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
-    print(f"Built {out / 'index.html'} with 36 baseline, 24 adaptive scaling rows, 5 line traces, 3 fault grids, 2 inverter loads, 36 readout cases, 72 power flows, 12 device simulations, 16 RC endpoints and 26 mesh comparisons")
+    print(f"Built {out / 'index.html'} and {len(documents) - 1} other pages. Checked 36 benchmark runs, 24 scaling "
+          "runs, 5 line traces, 3 fault runs, 2 inverter runs, 36 readouts, 72 power flows, 12 device simulations, "
+          "16 RC endpoints and 26 comparisons with PYPOWER.")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
-# Measuring a signed voltage with finite shots
+# Readout of a signed voltage with finite shots
 
-Can a circuit distinguish current injection from withdrawal? The
-[older basis measurement](measurement.md) gives the same probabilities
-when all currents reverse. The experiment here interferes the current
+This experiment distinguishes current injection from withdrawal. The
+[older basis measurement](measurement.md) cannot, because it gives the same
+probabilities when all currents reverse. The experiment here interferes the current
 state with a known reference. The average of a single bit gives a signed
 estimate in volts. [Tutorial 7](../notebooks/07_readout.ipynb) lets you
 reverse the current and change the shot budget.
@@ -40,7 +40,7 @@ $L$ be the largest eigenvalue of $G$ and $C$ be the dimensionless
 rotation constant used by the [HHL solver](../src/qtransient/linsolve/hhl.py).
 The solver pads the matrix and uses $G/L$ for phase estimation.
 
-1. Prepare the normalized current $u=b/\|b\|_2$ and basis vector $e_j$
+1. Prepare the normalized current $u=b/\Vert b\Vert_2$ and basis vector $e_j$
    together, with equal weights on the two values of a label qubit.
    A joint state preparation fixes the **relative** sign of the two branches.
 2. Apply the same phase estimation $Q$ to both branches. For $m$ clock
@@ -60,7 +60,7 @@ gives the real cross term
 $$
 \mathbb E[Y]=\operatorname{Re}\langle e_j|F|u\rangle,
 \qquad \widehat v_j=S(2n_0/N-1),
-\qquad S=\frac{\|b\|_2}{LC}.
+\qquad S=\frac{\Vert b\Vert_2}{LC}.
 $$
 
 Here $N$ counts **all** shots and $n_0$ counts zeros. Summing over

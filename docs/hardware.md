@@ -1,4 +1,4 @@
-# Can five qubits recover a signed voltage?
+# Signed voltage with simulated device noise
 
 The sign survived all 12 local simulations of the two-node RC ramp.
 The estimated magnitude fell short in every run. Each individual 95%

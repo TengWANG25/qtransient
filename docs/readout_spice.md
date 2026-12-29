@@ -1,4 +1,4 @@
-# Which voltage should the quantum circuit recover?
+# Reference voltages for the readout
 
 The five-qubit circuit recovers **+2/3 V** for the positive current ramp.
 The continuous RC model gives **+0.747669 V** at the same instant. Almost
@@ -75,9 +75,9 @@ adds $2C/h$ to each diagonal of the conductance matrix. For $h=T$
 the capacitor history vanishes and the system in SI units is
 
 $$
-\begin{bmatrix}2&-1\\-1&2\end{bmatrix}
-\begin{bmatrix}v_a\\v_b\end{bmatrix}
-=\begin{bmatrix}0\\I\end{bmatrix}.
+\begin{bmatrix}2&-1\cr-1&2\end{bmatrix}
+\begin{bmatrix}v_a\cr v_b\end{bmatrix}
+=\begin{bmatrix}0\cr I\end{bmatrix}.
 $$
 
 This gives the first-step target $v_b=2I/3$ in volts. Its scaled
