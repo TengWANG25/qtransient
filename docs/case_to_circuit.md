@@ -54,7 +54,7 @@ By default every generator is a voltage source behind an impedance. [E-TRAN](htt
 
 | Option | Generators |
 | --- | --- |
-| `dynamics=pf.load_psse_dyr("grid.dyr")` | All have the machines, exciters, governors and stabilizers of a [DYR file of PSS/E](psse.md#read-dynamic-data). `machines` and `inverters` can replace the data of some. This option is newer than version 1.0.0rc8 |
+| `dynamics=pf.load_psse_dyr("grid.dyr")` | All have the machines, exciters, governors and stabilizers of a [DYR file of PSS/E](psse.md#read-dynamic-data). `machines` and `inverters` can replace the data of some. This option needs version 1.0.0rc9 or later |
 | `machines="typical"` | All are [synchronous generators](synchronous_generator.md) with typical data, an exciter `SEXS` and a governor `TGOV1` |
 | `machines={30: {"inertia_s": 4.2}, 31: {}}` | Only those at buses 30 and 31 are. The data replace typical ones |
 | `inverters=[37, 38]` | Those at buses 37 and 38 are [grid-following inverters](grid_following.md) that keep their power. This also works together with `machines="typical"` |

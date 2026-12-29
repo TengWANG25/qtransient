@@ -149,7 +149,7 @@ at least 59.13 Hz, at the end 60.00 Hz
 
 ## Exciter and governor
 
-The simplest models are `qt.SEXS` and `qt.TGOV1`. The [guide to the controls](generator_controls.md) has more detailed ones, the stabilizer and the saturation of the core, which are newer than version 1.0.0rc8.
+The simplest models are `qt.SEXS` and `qt.TGOV1`. The [guide to the controls](generator_controls.md) has more detailed ones, the stabilizer and the saturation of the core, which need version 1.0.0rc9 or later.
 
 `qt.SEXS` is the simplified excitation system SEXS. The voltage error passes a lead-lag block and then the exciter, whose output is the field voltage:
 

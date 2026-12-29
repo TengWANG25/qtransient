@@ -212,7 +212,7 @@ A DYR file of PSS/E has the dynamic data of the generators. `pf.to_circuit(case,
 
 ![Angle between two generators and power of one of them, with and without stabilizers](examples/two_area_stabilizer.png)
 
-The [PSS/E guide](docs/psse.md#read-dynamic-data) lists the models that the reader knows. Version 1.0.0rc8 on PyPI does not have it yet, so it needs the [development version](docs/psse.md#read-dynamic-data).
+The [PSS/E guide](docs/psse.md#read-dynamic-data) lists the models that the reader knows. The reader needs version 1.0.0rc9 or later.
 
 ## Add a transmission line
 
