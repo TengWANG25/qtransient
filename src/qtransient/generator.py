@@ -18,7 +18,7 @@ import math
 
 from ._operating import SHARE, Device
 from .models import Model, Placed, Running
-from .regulators import BESIDE, KINDS, curve
+from .regulators import BESIDE, KINDS, SEXS, TGOV1, curve  # noqa: F401 (SEXS and TGOV1 were defined here)
 from .sources import as_waveform, constant
 
 #: Resistance from each terminal to ground, in per unit. It is the path to ground of a generator behind an open breaker.
