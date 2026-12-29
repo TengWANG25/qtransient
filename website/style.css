@@ -142,6 +142,8 @@ text.ta{fill:var(--a)!important}text.tb{fill:var(--b)!important}text.tc{fill:var
 
 /* guides */
 .layout{display:grid;grid-template-columns:15rem minmax(0,48rem) minmax(9rem,12rem);column-gap:clamp(28px,3.4vw,52px);justify-content:space-between;padding:0 var(--sides)}
+/* Boxes that scroll. Windows and Linux always show their bars. */
+.tree,.toc nav,pre,.table,div.math,.search ol{scrollbar-width:thin;scrollbar-color:#c4c4c4 transparent}
 .tree{font-size:1rem;line-height:1.35;position:sticky;top:0;max-height:calc(100vh - 58px);overflow-y:auto;align-self:start;padding:36px 6px 20px 0}
 .tree h2,.toc h2{font-size:1.06rem;margin:0 0 6px}
 .tree ul{list-style:none;padding:0;margin:0 0 20px}

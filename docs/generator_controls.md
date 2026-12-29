@@ -1,10 +1,6 @@
 # Exciters, governors and stabilizers
 
-`add_synchronous_generator` takes five exciters, four governors with their turbines and a power system stabilizer, and the core of the machine can saturate. They have the names and equations of models in PSS/E, so `load_psse_dyr` can take their data from a [DYR file](psse.md#read-dynamic-data). This page is for generators whose data you give yourself. The interface is experimental and can still change. Version 1.0.0rc8 on PyPI has only `SEXS` and `TGOV1`, so install the development version for the others:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
+`add_synchronous_generator` takes five exciters, four governors with their turbines and a power system stabilizer, and the core of the machine can saturate. They have the names and equations of models in PSS/E, so `load_psse_dyr` can take their data from a [DYR file](psse.md#read-dynamic-data). This page is for generators whose data you give yourself. The interface is experimental and can still change. All controls except `SEXS` and `TGOV1` need version 1.0.0rc9 or later, and so does the saturation.
 
 ## Damp a swing with a stabilizer
 

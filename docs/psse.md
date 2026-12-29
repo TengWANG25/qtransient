@@ -71,11 +71,7 @@ run = qt.simulate(net, dt=50e-6, t_end=2, start="steady")
 print(run.signals["generator 30.efd"])
 ```
 
-Version 1.0.0rc8 on PyPI does not have this reader yet, so install the development version:
-
-```sh
-python -m pip install git+https://github.com/TengWANG25/qtransient
-```
+This reader needs version 1.0.0rc9 or later.
 
 `print(data)` counts the models in the file. The generators find their data by the number of their bus and their ID. If one that is in service has none, `to_circuit` names it. Then give its data with [`machines`, or name its bus in `inverters`](case_to_circuit.md#generators).
 

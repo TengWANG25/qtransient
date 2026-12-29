@@ -35,6 +35,9 @@ def test_public_imports():
     for name in SOLVERS.split():
         assert getattr(qt, name) is getattr(linsolve, name)
     assert qt.powerflow is pf
+    # The first exciter and governor were defined in this module until 1.0.0rc8.
+    from qtransient.generator import SEXS, TGOV1
+    assert (SEXS, TGOV1) == (qt.SEXS, qt.TGOV1)
 
 
 def check_call(func, required="", *, kwonly=None, var_kw=None, **defaults):
