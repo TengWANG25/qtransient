@@ -33,6 +33,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import numpy as np
@@ -232,7 +233,18 @@ class _Record:
             raise ValueError(f"{self.where}: {text!r} in column {k + 1} is not a number") from None
 
     def whole(self, k, default=0):
-        return int(self.number(k, default))
+        # Check the token before any float conversion. Even a fractional bus
+        # number that rounds to an existing bus must not attach a device there.
+        text = self.fields[k] if k < len(self.fields) else ""
+        if not text:
+            return default
+        try:
+            value = Decimal(text.upper().replace("D", "E"))
+            if value.is_finite() and value.copy_abs() < 2**53 and value == value.to_integral_value():
+                return int(value)
+        except InvalidOperation:
+            pass
+        raise ValueError(f"{self.where}: {text!r} in column {k + 1} must be a finite integer below 2**53 in magnitude")
 
 
 def _split(path):

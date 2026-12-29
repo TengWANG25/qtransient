@@ -116,6 +116,10 @@ AC, voltage magnitudes must agree within 1e-8 pu. PYPOWER uses an AC
 tolerance of 1e-10 pu. For branch-end checks and other networks run
 [the mesh study](../examples/validate_mesh.py).
 
+## Reproduce the fault study
+
+The [fault protocol](fault_systems.md#reproduce-the-study) adds six recorded steps and a standalone NumPy audit. It includes the RAW/DYR import check, the expected output sizes and a list of discrepancies to report. You can run it separately from the checks above.
+
 ## Share a result voluntarily
 
 1. Save the unchanged JSON and identify the installed version and source

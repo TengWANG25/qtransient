@@ -82,6 +82,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Magnetically coupled windings | `add_mutual_inductance` | [Guide](docs/mutual.md) |
 | Switching overvoltages over random closing times | `closing_angle_peaks`, `two_percent_value` | [Guide](docs/statistical_switching.md) |
 | AC and DC power flow | `qt.powerflow` | [Example](#solve-a-power-flow), [guide](docs/power_flow.md), [tutorial 3](notebooks/03_power_flow.ipynb) |
+| Check a RAW/DYR pair, unit by unit | `powerflow.psse_report` | [Compatibility report](docs/psse.md#check-an-import-before-a-disturbance) |
 | Reading and writing PSS/E files | `load_psse_raw`, `load_psse_dyr`, `write_psse_raw` | [Guide](docs/psse.md) |
 
 ## What it cannot do yet
@@ -598,7 +599,7 @@ Start with [line energization](notebooks/01_line.ipynb), [fault clearing](notebo
 
 The linear solver can be exchanged. `qt.simulate` also accepts simulated quantum solvers: HHL, VQLS and the [QSVT solver of NWQLib](docs/qsvt.md). They work for circuits without switching or diodes, also with inverters, batteries, motors, controls and user-defined models. In a fixed linear circuit a voltage tolerance limits the error they add. This part of the project is research. Every quantum run is simulated on a classical computer, and none of the studies shows a speedup. In our count one line flow takes a quantum computer [at least 378 times as long](docs/one_line_flow.md) as sparse LU.
 
-Do you have a quantum solver of your own? `qt.score` runs it on [14 linear systems](docs/linear_systems.md) from EMT and power flow runs. It says whether your solver is accurate enough for the simulation and whether it could save work for a classical solver.
+Do you have a quantum solver of your own? `qt.score` runs it on [14 linear systems](docs/linear_systems.md) from EMT and power flow runs. It checks the residual against a physical tolerance and reports solver calls and costs. Try the [230 kV line fault](docs/fault_systems.md) to compare the same two algorithms before, during and after a fault.
 
 [Quantum solver research](docs/quantum_solvers.md) has the questions, examples, results and references. Building circuits there needs Qiskit, which the `quantum` extra installs.
 

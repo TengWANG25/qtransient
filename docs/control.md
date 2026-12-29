@@ -176,7 +176,7 @@ Half the step makes each difference at least three times smaller. `simulate_swit
 
 The feeder and the inverter are the circuits of the [switching guide](switching.md) and the [inverter guide](inverter.md). For the converter, matrix exponentials carry the state from one switching instant to the next, and a root search finds where the diode turns off. The same control law runs on both sides. At light load the inductor current is zero during part of each period until the second load connects.
 
-ngspice runs the rectifier as a separate deck with Gear integration and a largest step of 0.5 µs. Behavioural current sources stand for the diodes. The sources rise within 5 ms, so nothing jumps at the start. In our trials ngspice stopped before the end with the trapezoidal method and with tighter tolerances, because its time step became too small.
+The archived ngspice 42 run used a separate rectifier deck with Gear integration and a maximum step of 0.5 µs. The script now uses 0.125 µs. With ngspice 47 on Windows, reducing that maximum from 0.5 to 0.125 µs changed the largest line-current difference at a qtransient step of 5 µs from 6.43 to 0.785 mA. Halving the reference step once more changed the sampled reference currents by less than 1.1 µA. The convergence criterion is unchanged. Behavioural current sources stand for the diodes. The sources rise within 5 ms, so nothing jumps at the start. In our trials ngspice stopped before the end with the trapezoidal method and with tighter tolerances, because its time step became too small.
 
 The [tests](../tests/test_control.py) also solve random diode networks for every combination of diode states and compare a control that does nothing with the fixed loop on four circuits.
 

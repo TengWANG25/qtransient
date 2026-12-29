@@ -2,7 +2,9 @@
 
 Every time step of an EMT run and every iteration of a power flow solves a linear system A x = b. Here are 14 of these systems, with 2 to 299 unknowns. Each comes with the accuracy that the simulation needs. `qt.score` runs any solver on them, quantum or classical.
 
-**No quantum solver here comes close to a classical one yet.** For the DC power flow of the IEEE 14-bus network, the classical solver GMRES needs 11 products with the matrix. To save half of them, the best quantum solver uses the matrix 720 times, or 21 million times with the measurements of the solution ([first results](#first-results)). Can you do better?
+**No quantum solver here comes close to a classical one yet.** For the DC power flow of the IEEE 14-bus network, the classical solver GMRES needs 11 products with the matrix. With at most five calls, the best quantum solver uses the matrix 715 times, or 21 million times with the measurements of the solution ([first results](#first-results)). Can you do better?
+
+For matrices on both sides of a switching event, try the [230 kV fault benchmark](fault_systems.md). It records the current vectors and voltages needed to replay each step.
 
 ## Score your solver
 
@@ -43,11 +45,13 @@ Your function gets a matrix and a vector and returns x. It can also return what 
 | --- | --- |
 | When is a system solved? | When no entry of \|b − A x\| is above the limit. This is the imbalance of current or power at a node. |
 | What if my solver is not accurate? | It is called again for the part of b that is left. The score combines all answers so that the smallest residual is left, as [flexible GMRES](https://doi.org/10.1137/0914028) does. |
-| When can my solver help? | Only if it needs fewer calls than GMRES needs products with A. Each call also takes one product on the classical computer, to find out what is left. |
+| When can my solver help? | `Score.useful` compares calls alone against the GMRES product count. Each call multiplies the proposed direction by A. Each accepted update also multiplies the new solution by A to verify the residual. Fewer calls alone do not establish a saving. |
 | Does the length of x matter? | No. A quantum state has length 1. The sign and a global phase do not matter either. |
 | Which costs should I report? | `qubits`, `runs` and `uses`. `runs` counts all runs of a circuit, also those that fail. `uses` counts how often these runs use the gate that holds the matrix. |
 | How are costs added? | `qubits` and `depth` count with their largest value. Everything else is added up over the calls. |
 | May I change the matrix first? | Yes, for example scale it. Say what you compute on a classical computer. |
+
+Use nonempty string cost names and finite, nonnegative real numbers. The fields `system`, `unknowns`, `solved`, `calls`, `gmres`, `imbalance`, `limit`, `unit` and `note` belong to the scorer. It rejects these names even with different capitalization or surrounding spaces. A solver error leaves the row unsolved and records the reason. If every system raises an error, the scorer raises the first one. `max_calls` must be a positive integer.
 
 The solvers of this package work too, for example `qt.score(qt.QSVTSolver(0.5))`. They read x out without error. A [FeedbackSolver](feedback.md) around them includes the measurements. The three `ac` systems are not symmetric, so there `HHLSolver`, `SignedHHLSolver` and `QSVTSolver` need `qt.DilationSolver` around them.
 
@@ -118,7 +122,7 @@ In the EMT systems x is the change of the voltages since the last time step. A s
 
 ## First results
 
-The table shows how often a quantum solver uses the matrix to save half of the products that [GMRES](https://doi.org/10.1137/0907058) needs. It may be called at most half as often. The numbers are products with A for GMRES and uses of the gate that holds A for the quantum solvers.
+The table compares products with A for [GMRES](https://doi.org/10.1137/0907058) and uses of the gate that holds A for the quantum solvers. The quantum solver may make at most half as many calls as GMRES needs products, rounded down with a minimum of one call.
 
 ![Products with the matrix in GMRES and uses of the matrix by the best quantum solver on 14 linear systems](../benchmarks/linear_systems.png)
 

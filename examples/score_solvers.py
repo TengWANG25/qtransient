@@ -26,7 +26,7 @@ FIELDS = ("system", "unknowns", "kappa", "scaled_kappa", "accuracy", "gmres", "s
 
 
 def most_calls(system) -> int:
-    """Half as many as GMRES needs products, so that half of the work on the classical computer is saved."""
+    """Cap calls at half the GMRES product count, rounded down with a minimum of one."""
     return max(1, system.gmres // 2)
 
 
