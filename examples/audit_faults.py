@@ -47,7 +47,9 @@ def stamp(nodes, phase, resistance):
 
 
 def systems(path):
-    data = json.loads(path.read_text(encoding="utf-8"))["systems"]
+    archive = json.loads(path.read_text(encoding="utf-8"))
+    check(archive["measurement_seeds"] == list(range(30, 60)), "measurement seeds")
+    data = archive["systems"]
     by_name = {s["name"]: s for s in data}
     check(len(data) == len(by_name) == 6, "expected six distinct systems")
     for resistance in (1, 10):
@@ -129,7 +131,7 @@ def audit(folder, hhl_only=False):
                      mean_calls=calls.mean(), mean_runs=runs.mean(), mean_uses=uses.mean())
         check(row["phase"] == s["phase"], f"{group} phase")
         for field, value in stats.items():
-            # Both CSV files round independently to ten significant digits.
+            # Summary columns are rounded to ten significant digits.
             check(isfinite(value) and isclose(float(row[field]), value, rel_tol=1.1e-9), f"{group} {field}")
     return dict(systems=len(cases), groups=len(groups), trials=len(trials), solved=solved, failed=len(trials) - solved)
 

@@ -28,6 +28,17 @@ def audit(archive, tmp_path, monkeypatch):
     return folder, audit
 
 
+def test_protocol_metadata(audit):
+    folder, check = audit
+    path = folder / "fault_systems.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["environment"]["lu_max_calls"] == 1 and "max_calls" not in data["environment"]
+    data["measurement_seeds"].pop()
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="measurement seeds"):
+        check(folder, hhl_only=True)
+
+
 def test_audit_cli(archive):
     command = [sys.executable, str(EXAMPLES / "audit_faults.py"), str(archive)]
     report = json.loads(subprocess.check_output([*command, "--hhl-only"], text=True))

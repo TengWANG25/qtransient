@@ -57,11 +57,11 @@ def summary(system, rows):
                 mean_uses=mean(t["uses"] for t in rows))
 
 
-def save(path, rows):
+def save(path, rows, *, digits=10):
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, rows[0], lineterminator="\n")
         writer.writeheader()
-        writer.writerows({k: f"{v:.10g}" if isinstance(v, float) else v for k, v in row.items()} for row in rows)
+        writer.writerows({k: f"{v:.{digits}g}" if isinstance(v, float) else v for k, v in row.items()} for row in rows)
 
 
 def main(out: Path, hhl_only=False):
@@ -79,8 +79,11 @@ def main(out: Path, hhl_only=False):
                   f"{row['solved']:2}/{row['trials']} within {system.limit:.3g} A")
     out.mkdir(parents=True, exist_ok=True)
     save(out / "fault_solvers.csv", rows)
-    save(out / "fault_trials.csv", details)
-    payload = dict(environment=lu.metadata, systems=[asdict(s) for s in systems])
+    # A trial at the threshold must survive a CSV round-trip without changing its pass flag.
+    save(out / "fault_trials.csv", details, digits=17)
+    environment = dict(lu.metadata)
+    environment["lu_max_calls"] = environment.pop("max_calls")
+    payload = dict(environment=environment, measurement_seeds=list(SEEDS), systems=[asdict(s) for s in systems])
     (out / "fault_systems.json").write_text(
         json.dumps(payload, default=np.ndarray.tolist, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return rows
