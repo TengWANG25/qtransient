@@ -14,6 +14,7 @@ from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
 from .solve import PowerFlowResult, ac_power_flow, dc_power_flow
 from .newton import newton_power_flow
 from .psse import load_psse_raw, write_psse_raw
+from .compatibility import psse_report
 from .synthetic import grid_case
 
 __all__ = [
@@ -33,6 +34,7 @@ __all__ = [
     "make_sbus",
     "make_ybus",
     "newton_power_flow",
+    "psse_report",
     "to_circuit",
     "write_psse_raw",
 ]

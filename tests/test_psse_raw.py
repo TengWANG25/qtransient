@@ -243,6 +243,20 @@ def test_errors_of_the_reader(change, message, tmp_path):
         pf.load_psse_raw(path)
 
 
+@pytest.mark.parametrize("bus", ["1.2", "1.00000000000000001", "NaN", "-inf", "1e300", "9007199254740992"])
+def test_generator_cannot_be_silently_attached_to_a_different_bus(tmp_path, bus):
+    path = tmp_path / "grid.raw"
+    path.write_text(raw(33).replace("1,'1',40,5", f"{bus},'1',40,5"))
+    with pytest.raises(ValueError, match=r"grid.raw, line \d+: .*column 1.*integer"):
+        pf.load_psse_raw(path)
+
+
+def test_whole_numbers_in_fortran_notation(tmp_path):
+    path = tmp_path / "grid.raw"
+    path.write_text(raw(33).replace("1,'1',40,5", "10D-1,'1',40,5"))
+    assert pf.load_psse_raw(path).units()[0] == (1, "1")
+
+
 def test_a_case_survives_a_round_trip(tmp_path):
     case = case118()
     case.frequency_hz = 50.0

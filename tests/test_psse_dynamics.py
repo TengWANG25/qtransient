@@ -118,6 +118,9 @@ def test_inverters_and_sources(tmp_path):
     assert repr(data) == "Dynamics('grid', machines=0, inverters=3, sources=1)"
     assert str(data) == ("grid: 3 inverters, 1 voltage source\n"
                          "from 1 GENCLS, 3 REGCA1, 1 REECA1, 1 REPCA1, 1 REECB1")
+    assert not data.records[0].adjustments
+    assert all(record.adjustments and not record.reason for record in data.records[1:])
+    assert "IMAX" in data.records[2].adjustments[0] and "plant" in data.records[3].adjustments[0]
 
 
 def test_the_format_of_a_file(tmp_path):
@@ -138,6 +141,9 @@ def test_the_format_of_a_file(tmp_path):
         (30, "1"): RECORDS["GENROU"][1] | dict(exciter=RECORDS["SEXS"][1], governor=RECORDS["TGOV1"][1]),
         (30, "B"): RECORDS["GENSAL"][1]}
     assert data.models == dict(GENROU=1, SEXS=1, TGOV1=1, GENSAL=1)
+    assert [(r.line, r.bus, r.ident, r.model, r.part) for r in data.records] == [
+        (4, 30, "1", "GENROU", "machine"), (7, 30, "1", "SEXS", "exciter"),
+        (8, 30, "1", "TGOV1", "governor"), (9, 30, "B", "GENSAL", "machine")]
 
 
 def test_special_values(tmp_path):
@@ -151,6 +157,9 @@ def test_special_values(tmp_path):
     assert one["xq1_pu"] == pytest.approx(0.999 * 0.55) and two["xq1_pu"] == 0.55  # it matters for the saturation only
     assert (one["exciter"].vrmax_pu, one["exciter"].vrmin_pu, one["exciter"].ke) == (0.3 * 3.5, -0.3 * 3.5, None)
     assert (two["exciter"].vrmax_pu, two["exciter"].ke, two["exciter"].ta_s) == (5, -0.1, 1e-3)
+    assert data.records[0].adjustments == ("XL from 0 to 0.00025 pu", "XQ1 from 0.55 to 0.54945 pu")
+    assert "TA from 0 to 0.001 s" in data.records[1].adjustments
+    assert not data.records[2].adjustments
 
 
 MACHINE = f"5 'GENROU' 1 {ROUND} /\n"
@@ -170,18 +179,78 @@ def test_unknown_models_are_named_and_replaced(tmp_path):
     # A control, a function of the constants, the data of a machine, or another model with the same constants
     data = read(tmp_path, text, replace={"stab2a": None, "IEESGO": lambda c: qt.TGOV1(t1_s=c[2])})
     assert data.machines[5, "1"]["governor"] == qt.TGOV1(t1_s=0.3)
+    assert [r.replacement for r in data.records] == ["", "None", "TGOV1", "None"]
+    assert [(r.bus, r.model) for r in data.records if r.reason] == [(5, "STAB2A"), (6, "STAB2A")]
     data = read(tmp_path, text, replace=dict(STAB2A=None, IEESGO=qt.GAST(), GENROU=dict(ROTOR, inertia_s=9)))
     assert data.machines[5, "1"] == dict(ROTOR, inertia_s=9, governor=qt.GAST())
     data = read(tmp_path, text.replace("GENROU", "GENTPJ1"), replace=dict(suggested, GENTPJ1="genrou"))
     assert data.machines[5, "1"] == RECORDS["GENROU"][1]
+    assert data.records[0].model == "GENTPJ1" and data.records[0].replacement == "GENROU"
     data = read(tmp_path, MACHINE, replace=dict(GENROU=lambda c: None))
     assert not data.machines and data.left_out == dict(GENROU=1)
 
 
 def test_a_stabilizer_leaves_with_its_exciter(tmp_path):
     text = MACHINE + "5 'ESST3A' 1 1 /\n" + f"5 'IEEEST' 1 {RECORDS['IEEEST'][0]} /"
-    data = read(tmp_path, text, replace=dict(ESST3A=None))
+    with pytest.warns(UserWarning, match="line 3: left out IEEEST.*requires an exciter"):
+        data = read(tmp_path, text, replace=dict(ESST3A=None))
     assert data.machines == {(5, "1"): RECORDS["GENROU"][1]} and data.left_out == dict(ESST3A=1, IEEEST=1)
+    assert data.records[1].reason == "excluded by replace"
+    assert "requires an exciter" in data.records[2].reason
+
+
+@pytest.mark.parametrize("bus", ["12.7", "12.00000000000000001", "NaN", "inf", "-inf", "-1", "0"])
+def test_invalid_bus_never_matches_a_unit(tmp_path, bus):
+    with pytest.raises(ValueError, match=r"grid.dyr, line 2: .*(integer|positive)"):
+        read(tmp_path, f"12 GENCLS 1 2 0 /\n{bus} TGOV1 1 {RECORDS['TGOV1'][0]} /")
+
+
+@pytest.mark.parametrize("h", ["-1", "NaN", "inf", "-inf", "1e999", "1e-999", "-1D-999", ""])
+def test_invalid_inertia_never_becomes_a_source(tmp_path, h):
+    with pytest.raises(ValueError, match="grid.dyr, line 2: GENCLS: .*H"):
+        read(tmp_path, f"@! data\n12, 'GENCLS', 1, {h}, 0 /")
+
+
+def test_invalid_constants_cannot_be_hidden_by_fallbacks(tmp_path):
+    with pytest.raises(ValueError, match="line 1: GENROU: XL .*finite"):
+        read(tmp_path, MACHINE.replace("0.2 0.04", "NaN 0.04"))
+    with pytest.raises(ValueError, match="line 1: GENSAL: inertia H must be positive"):
+        read(tmp_path, f"5 GENSAL 1 {SALIENT.replace('3.2', '0')} /")
+    with pytest.raises(ValueError, match="line 1: GENCLS: D .*finite"):
+        read(tmp_path, "1 GENCLS 1 0 NaN /")
+
+
+def test_source_control_omissions_retain_their_unit_and_line(tmp_path):
+    text = f"""12.0 'TGOV1' 'b ' {RECORDS['TGOV1'][0]} /
+        12 'GENCLS' A 2 0 /
+        12 'GENCLS' B 0 0 /
+        12 'TGOV1' A {RECORDS['TGOV1'][0]} /
+        12 'SEXS' B {RECORDS['SEXS'][0]} /"""
+    with pytest.warns(UserWarning, match="H = 0") as caught:
+        data = read(tmp_path, text)
+    assert len(caught) == 2
+    assert "line 1: left out TGOV1 for unit 'B' at bus 12" in str(caught[0].message)
+    assert data.sources == {(12, "B")} and data.machines[12, "A"]["governor"] == RECORDS["TGOV1"][1]
+    assert data.models == dict(GENCLS=2, TGOV1=2, SEXS=1) and data.left_out == dict(TGOV1=1, SEXS=1)
+    assert [(r.line, r.ident, r.model) for r in data.records if r.reason] == [(1, "B", "TGOV1"), (5, "B", "SEXS")]
+
+
+def test_mismatched_control_types_are_reported(tmp_path):
+    text = MACHINE + f"""5 REECB1 1 {FLAGS_B} /
+        5 REPCA1 1 0 0 0 '0' 0 0 0 /
+        6 REGCA1 1 1 /
+        6 TGOV1 1 {RECORDS['TGOV1'][0]} /"""
+    with pytest.warns(UserWarning, match="cannot use") as caught:
+        data = read(tmp_path, text)
+    assert len(caught) == 3 and data.left_out == dict(REECB1=1, REPCA1=1, TGOV1=1)
+    assert data.machines == {(5, "1"): RECORDS["GENROU"][1]} and data.inverters == {(6, "1"): {}}
+    assert [r.line for r in data.records if r.reason] == [2, 3, 5]
+
+
+def test_explicitly_skipped_device_extension_needs_no_bus(tmp_path):
+    data = read(tmp_path, MACHINE + "Line 'Toggle' Line_8 2.0 /", replace={"TOGGLE": None})
+    assert data.left_out == {"TOGGLE": 1} and data.records[1].bus is None
+    assert data.records[1].reason and data.records[1].part is None
 
 
 @pytest.mark.parametrize("text, options, message", [

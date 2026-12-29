@@ -78,6 +78,7 @@ GUIDES = {
         "quantum.html": ("Results", "Recorded runs of HHL to explore in the browser"),
         "quantum_solvers": ("Overview of the studies", "HHL, VQLS and QSVT in EMT and power flow runs"),
         "linear_systems": ("Test systems for solvers", "Score any solver on 14 systems from power system simulations"),
+        "fault_systems": ("Line fault benchmarks", "Compare HHL and QSVT before, during and after a 230 kV fault"),
         "benchmarking": ("Benchmarking a solver", "Compare solvers at one node, with and without scaling"),
         "accuracy": ("Voltage error bounds", "How a solver error limits the error of a voltage"),
         "switched_accuracy": ("Error bounds with switching", "The same for circuits that change during a run"),
@@ -486,14 +487,14 @@ REFERENCE = {
         "SEXS", "EXST1", "ESDC1A", "ESDC2A", "ESAC1A", "TGOV1", "GAST", "HYGOV", "IEEEG1", "IEEEST")],
     "Power flow and grid files": [f"qt.powerflow.{name}" for name in (
         "Case", "newton_power_flow", "ac_power_flow", "dc_power_flow", "PowerFlowResult", "from_ppc", "load_matpower",
-        "load_psse_raw", "load_psse_dyr", "Dynamics", "to_circuit", "write_psse_raw", "grid_case",
+        "load_psse_raw", "load_psse_dyr", "psse_report", "Dynamics", "to_circuit", "write_psse_raw", "grid_case",
         "make_ybus", "make_sbus", "make_bdc", "make_b_xb", "bus_types")],
     "Linear solvers": [*(f"qt.{name}" for name in (
         "LinearSolver", "LUSolver", "HHLSolver", "SignedHHLSolver", "DilationSolver", "QSVTSolver", "VQLSSolver",
         "SchurSolver", "DiagonalScaling", "get_solver")), "qtransient.linsolve.QuantumLinearSolver"],
     "Accuracy and comparison of solvers": [f"qt.{name}" for name in (
         "VoltageTolerance", "VoltageReport", "voltage_gain", "VoltageGain", "compare_histories", "HistoryComparison",
-        "benchmark", "BenchmarkReport", "linear_systems", "LinearSystem", "score", "Score")],
+        "benchmark", "BenchmarkReport", "linear_systems", "LinearSystem", "fault_systems", "FaultSystem", "score", "Score")],
     "Readout of one voltage": [f"qtransient.{name}" for name in (
         "probe.voltage_probe", "probe.VoltageProbe", "measurement.prepare_hhl_readout", "measurement.HHLReadout",
         "measurement.SignedEstimate", "measurement.sample_hhl", "measurement.HHLMeasurement", "noise.aer_sampler",

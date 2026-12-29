@@ -86,6 +86,24 @@ This reader needs version 1.0.0rc9 or later.
 
 `data.machines` and `data.inverters` hold the arguments of `add_synchronous_generator` and `add_grid_following_inverter`, by bus and ID. You can change them before you build the circuit, for example with `data.machines[30, "1"]["inertia_s"] = 4.2`.
 
+### Check an import before a disturbance
+
+From the source checkout, run the [report tool](../examples/psse/import_report.py) or call `pf.psse_report(raw, dyr, check_start=True)`. Use the development source that includes this feature.
+
+```sh
+python examples/psse/import_report.py examples/two_area.raw examples/two_area.dyr --check-start --out benchmark-run/import.json
+```
+
+- **blocked** means a reader, unit match, circuit build or requested startup failed. Inspect `errors`. The report never retries by silently dropping models. An invalid file may have no record details.
+- **review** means the circuit built with declared exclusions, replacements, omissions, adjustments, unused dynamic units or warnings. Check `records` by source line, bus and ID. `units` also identifies offline, unmatched and duplicate RAW units. A record can describe a simplified inverter even when `left_out` is empty.
+- **mapped** means these checks found no issues. Standard conversions such as replacing loads with impedances still apply. The report does not certify equivalence with PSS/E.
+
+The command exits with code 1 for `blocked` and, with `--strict`, also for `review`. Use `--skip-model NAME` or `--leave-out "two-terminal DC lines"` only for deliberate exclusions. The report lists requested RAW exclusions even if a file has no such device. The Python function also accepts the reader's `replace` mapping. Check reports for private names and operating information before sharing them.
+
+The two-area example matches all four generator units and retains all 12 records. It returns `review` because all four EXST1 exciters use 1 ms for TA where the file specifies zero. The optional startup runs 20 ms without a disturbance at 50 µs. It reports the largest fractional change in the Euclidean norm of the three phase voltages at each matched generator bus relative to its initial norm, then takes the maximum over buses. Choose an acceptance threshold for your study. A small drift cannot validate a fault response.
+
+Integer fields, including bus numbers, reject nonfinite or fractional entries. A synchronous machine needs positive finite inertia. The exception is GENCLS with an explicit H of zero, which selects a fixed voltage source. A governor on that source has no rotor to control. The reader warns and records the omission, as it does for a stabilizer without an exciter.
+
 ### Models that the reader does not know
 
 They stop the reader with an error. It lists them and shows what to add if you want to do without them:

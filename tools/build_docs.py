@@ -91,6 +91,8 @@ DOWNLOADS = (
     "docs/signed_hhl.md",
     "docs/linear_systems.md",
     "benchmarks/linear_systems.csv",
+    "docs/fault_systems.md",
+    "benchmarks/fault_solvers.csv",
     "docs/qsvt.md",
     "benchmarks/qsvt.csv",
     "docs/synthetic.md",

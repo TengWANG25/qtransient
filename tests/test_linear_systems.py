@@ -188,6 +188,80 @@ def test_length_sign_and_phase_do_not_matter():
     assert score.solved == len(SYSTEMS) and {row["calls"] for row in score.rows} == {1}
 
 
+def test_scaled_and_column_answers():
+    system = SYSTEMS["dc-14bus"]
+    x = np.linalg.solve(system.A, system.b)
+    assert system.imbalance(x[:, None]) <= system.limit
+    for factor in (1e-250, 1e200):
+        assert qt.score(lambda A, b: factor * x[:, None], [system], max_calls=1).solved == 1
+    with pytest.raises(ValueError, match="vector"):
+        qt.score(lambda A, b: np.eye(2), [SYSTEMS["emt-line"]])
+
+
+def test_two_orthogonal_complex_answers_span_the_solution():
+    system = qt.LinearSystem("pair", "", np.eye(2), [1, 2], 1e-10)
+    answers = iter(([1, 1j], [1, -1j]))
+    row, = qt.score(lambda A, b: next(answers), [system], max_calls=2).rows
+    assert row["solved"] and row["calls"] == 2
+
+
+@pytest.mark.parametrize("key", ["system", "unknowns", "solved", "calls", "gmres", "imbalance", "limit",
+                                 "unit", "note", "GMRES", " solved "])
+def test_cost_cannot_replace_a_score_column(key):
+    system = SYSTEMS["dc-14bus"]
+    row, = qt.score(lambda A, b: b, [system], max_calls=1).rows
+    assert not row["solved"] and row["imbalance"] > system.limit
+    assert row["imbalance"] == pytest.approx(68.03, abs=0.01)
+    with pytest.raises(ValueError, match="reserved"):
+        qt.score(lambda A, b: (b, {key: 1}), [system], max_calls=1)
+
+
+def test_bad_costs_do_not_affect_other_rows():
+    def custom(A, b):
+        return np.linalg.solve(A, b), ({"runs": 12, "calls": 0} if b.size == 13 else {"runs": 3})
+
+    score = qt.score(custom, qt.linear_systems("dc-14bus", "emt-line"))
+    bad, good = score.rows
+    assert score.solved == score.useful == 1
+    assert not bad["solved"] and "reserved" in bad["note"] and bad["runs"] is None
+    assert good["solved"] and good["calls"] == 1 and good["runs"] == 3 and good["note"] == ""
+
+
+@pytest.mark.parametrize("cost", [None, [], {1: 2}, {" ": 2}, {"runs": True}, {"runs": -1}, {"runs": "2"},
+                                  {"runs": 1j}, {"depth": np.nan}, {"uses": np.inf}, {"runs": 10**400}])
+def test_invalid_costs(cost):
+    with pytest.raises(ValueError, match="cost"):
+        qt.score(lambda A, b: (b, cost), [SYSTEMS["dc-14bus"]], max_calls=1)
+
+
+def test_costs_sum_without_wrapping_or_overflow():
+    system = SYSTEMS["dc-14bus"]
+    row, = qt.score(lambda A, b: (b, {"runs": np.int64(2**62)}), [system], max_calls=np.int64(2)).rows
+    assert row["runs"] == 2**63
+    with pytest.raises(ValueError, match="finite"):
+        qt.score(lambda A, b: (b, {"runs": 1e308}), [system], max_calls=2)
+
+
+def test_invalid_statistics_after_an_exact_solve():
+    class BadStatistics(qt.LUSolver):
+        def info(self):
+            return {"expected_postselection_attempts": np.nan if self.bad else 2.0}
+
+        def solve(self, b):
+            self.bad = b.size == 13
+            return super().solve(b)
+
+    bad, good = qt.score(BadStatistics(), qt.linear_systems("dc-14bus", "emt-line")).rows
+    assert not bad["solved"] and "finite" in bad["note"] and bad["runs"] is None
+    assert good["solved"] and good["runs"] == 2
+
+
+@pytest.mark.parametrize("budget", [True, 0, -1, 1.5, np.nan, np.inf])
+def test_invalid_score_budget(budget):
+    with pytest.raises(ValueError, match="max_calls"):
+        qt.score("lu", [SYSTEMS["dc-14bus"]], max_calls=budget)
+
+
 def test_inaccurate_solver_is_called_again_and_its_costs_add_up():
     system = SYSTEMS["dc-30bus"]
     seen = []
@@ -333,7 +407,7 @@ def test_guide_lists_the_results(results):
     assert said("in # of the 14 systems with the exact state and in # with measurements") == [
         sum("kappa" in r["setting"] for r in results if r["readout"] == readout) for readout in ("exact", "measured")]
     gmres, exact, measured = (uses[("dc-14bus", *key)] for key in [("GMRES", ""), ("QSVT", "exact"), ("QSVT", "measured")])
-    assert said("GMRES needs # products with the matrix. To save half of them, the best quantum solver uses the matrix "
+    assert said("GMRES needs # products with the matrix. With at most five calls, the best quantum solver uses the matrix "
                 "# times, or # million times") == pytest.approx([gmres, exact, measured / 1e6], rel=0.06)
 
 

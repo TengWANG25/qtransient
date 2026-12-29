@@ -1,3 +1,10 @@
+# Unreleased
+
+- Protect the residual, pass flag and other score fields from custom cost metadata. Validate costs and vector shapes, handle extreme direction scales and correct projections for complex directions. See [scoring](docs/linear_systems.md#score-your-solver).
+- Reject fractional and nonfinite integer fields in PSS/E files and invalid generator inertia. Account for controls that cannot act on their unit. [Check RAW/DYR pairs](docs/psse.md#check-an-import-before-a-disturbance) with `powerflow.psse_report`.
+- Record actual voltage corrections around a [230 kV line fault](docs/fault_systems.md). Compare analytic HHL and QSVT with simulated readout and verify the matrices and trial summaries with NumPy.
+- Refine the ngspice reference step in the [rectifier check](docs/control.md) to reduce sensitivity to the reference solver while keeping the convergence test unchanged.
+
 # 1.0.0rc9 (29 December 2026)
 
 - Read the dynamic data of PSS/E. `powerflow.load_psse_dyr` turns a DYR file into the machines, exciters, governors and stabilizers of a grid, and `to_circuit(case, dynamics=...)` puts them into the circuit. It knows 23 models, among them GENROU, GENSAL, EXST1, ESDC1A, ESAC1A, TGOV1, HYGOV, IEEEG1 and IEEEST. If a file has others, an error names them, and `replace` says what to take instead. If the power flow lies outside a limit in the file, the limit moves there and a warning tells it. In 15 cases with archived results of PSS/E, rotor angles after a line trip are within 0.08 degrees of 14 degrees. PSS/E calculates with phasors, and a phasor simulation with the same data comes within 0.02 degrees. Of 61 public files the reader knows all models in 43. An [example](examples/two_area_stabilizer.py) shows how stabilizers damp the swing between two areas. See the [guide](docs/psse.md#read-dynamic-data).
