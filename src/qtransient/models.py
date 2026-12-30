@@ -112,9 +112,9 @@ class Placed:
         """What calculates this model together with others, and its numbers of states and terminals."""
         return self.kind, len(self.model.states), len(self.nodes)
 
-    def start(self, stepper, steps: int) -> "Running":
+    def start(self, stepper) -> "Running":
         """What records this model during one run."""
-        return Running(self, stepper.coupling, steps)
+        return Running(self, stepper.coupling)
 
     def summary(self) -> str:
         """One line for Circuit.summary."""
@@ -126,9 +126,13 @@ class Placed:
 
 
 class Running:
-    """One model during a run. It records the states and outputs and calls :meth:`Model.update`."""
+    """One model during a run. It records the states and outputs and calls :meth:`Model.update`.
 
-    def __init__(self, data, coupling, steps):
+    ``SIGNALS`` are the names of what it records. ``samples`` has a column for each and a row for each of the last
+    samples, see :mod:`qtransient._record`.
+    """
+
+    def __init__(self, data, coupling):
         self.data, self.coupling = data, coupling
         _, self.model, self.place, self.volts, self.at = next(part for part in coupling.parts if part[0] is data)
         self.names = tuple(self.outputs(0.0, *self.own(coupling.here)))
@@ -136,7 +140,6 @@ class Running:
         self.SIGNALS = (*(state for state in data.model.states if not state.startswith("_")), *self.names)
         if len(set(self.SIGNALS)) < len(self.SIGNALS):
             raise ValueError(f"{data.name}: a state and an output have the same name")
-        self.samples = np.full((steps + 1, len(self.SIGNALS)), np.nan)
 
     def own(self, u):
         """The voltages and states of this model among those of all models."""
@@ -153,17 +156,13 @@ class Running:
             raise TypeError(f"{self.data.name}: outputs() must return a dictionary")
         return given
 
-    def signals(self):
-        """Names and values of the states and outputs, one value per sample."""
-        return [(f"{self.data.name}.{name}", self.samples[:, k].copy()) for k, name in enumerate(self.SIGNALS)]
-
     def measure(self, now):
         """Record the sample, then let the model change itself."""
         v, x = self.own(self.coupling.here)
         given = self.outputs(now.t, v, x)
         if given.keys() != set(self.names):
             raise ValueError(f"{self.data.name}: outputs() must return the same names at every sample")
-        self.samples[now.step] = [*x[self.shown], *(np.asarray(given[name]).item() for name in self.names)]
+        self.samples[now._row] = [*x[self.shown], *(np.asarray(given[name]).item() for name in self.names)]
         if self.data.updates:
             self.model.update(now.t, v, x)
 

@@ -188,8 +188,14 @@ class Family:
         """Whether these models know that nothing changed them since the last evaluation, at the time t."""
         return False
 
+    #: How many signals it records for all its models together, see :mod:`qtransient._record`.
+    columns = 0
+
     def measure(self, now, coupling):
         """Whatever has to happen for all models at once after a sample."""
+
+    def settle(self):
+        """Calculate what is still missing of the signals up to this sample."""
 
 
 def _ask(model, t, v, x, y, states, volts):

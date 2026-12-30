@@ -33,6 +33,7 @@ import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve
 from scipy.linalg.blas import dnrm2
 
+from ._record import Record, places, reported
 from ._sparse import csr, on_diagonal
 from ._steady import Sources, steady_sample
 from .accuracy import VoltageReport, VoltageTolerance, _gain
@@ -342,6 +343,7 @@ def simulate(
     start: str = "rest",
     control=None,
     events=(),
+    keep=None,
 ) -> SimulationResult:
     """Run an EMT simulation.
 
@@ -400,6 +402,14 @@ def simulate(
     events : iterable of SwitchEvent and ResistanceEvent, optional
         Changes at times before ``t_end`` that are known before the run. They
         need not be on the grid.
+    keep : str or iterable of str, optional
+        Names of the nodes, elements and signals whose results the run keeps, for
+        example ``["16a", "line 16-17.start.a", "G1.rpm"]``. A name also stands
+        for everything that follows it after a dot, so ``"G1"`` means all
+        currents and signals of the generator G1. ``*`` stands for any
+        characters and ``?`` for one, as in ``"*.rpm"``. The default keeps
+        everything, which needs 8 bytes for each value at each step. Controls
+        can read everything in any case, and what they record is always kept.
 
     Notes
     -----
@@ -426,7 +436,7 @@ def simulate(
                              "inverters, batteries, motors, generators and user-defined models")
         from ._events import run_events
 
-        return run_events(circuit, dt, t_end, control, events, start, given)
+        return run_events(circuit, dt, t_end, control, events, start, given, keep)
     if start == "pscad" and accuracy is not None:
         raise ValueError("the voltage accuracy bound assumes start='rest' or 'steady'")
     dt, n_steps = _time_grid(dt, t_end)
@@ -455,13 +465,17 @@ def simulate(
     n = len(net.nodes)
     n_br = len(net.br_names)
     t = dt * np.arange(n_steps + 1)
-    volts = np.zeros((n_steps + 1, n))
-    i_br = np.zeros((n_steps + 1, n_br))
-    i_ideal = np.zeros((n_steps + 1, len(net.ideal_v)))
-    i_norton = np.zeros((n_steps + 1, len(net.norton)))
-    i_src = np.zeros((n_steps + 1, len(net.isrc)))
-    if waves is not None:
-        i_line = np.zeros((n_steps + 1, len(net.lines.nodes)))
+    # The parts of a sample: node voltages, then the currents of all branches and sources and into the lines
+    ends = [] if waves is None else net.lines.currents
+    parts = places(n, n_br, len(net.ideal_v), len(net.norton), len(net.isrc), len(ends))
+    series_branches = {br for *_, br in net.norton}
+    own = {name: (n + j, 1) for j, name in enumerate(net.br_names) if j not in series_branches}
+    for part, names in zip(parts[2:], ([name for name, *_ in net.ideal_v], [name for name, *_ in net.norton],
+                                       [name for name, *_ in net.isrc], ends)):
+        own.update((name, (part.start + j, 1)) for j, name in enumerate(names))
+    record = Record(keep, n_steps, {name: j for j, name in enumerate(net.nodes)}, reported(circuit, own),
+                    parts[-1].stop)
+    volts, i_br, i_ideal, i_norton, i_src, i_line = (record.network[:, part] for part in parts)
     residual = np.zeros(n_steps + 1)
     residual_inf = np.zeros(n_steps + 1)
 
@@ -558,11 +572,11 @@ def simulate(
         np.negative(hist, out=hist, where=net.is_c)
 
     for step in range(1, n_steps + 1):
-        tk = t[step]
+        tk, row = t[step], record.row(step)
         inj = np.zeros(n + 1)  # independent injections (current and Norton sources)
         for j, (_, pos, neg, wf) in enumerate(net.isrc):
             val = wf(tk)
-            i_src[step, j] = val
+            i_src[row, j] = val
             inj[neg] += val
             inj[pos] -= val
         norton_val = np.zeros(len(net.norton))
@@ -608,35 +622,21 @@ def simulate(
         np.negative(hist, out=hist, where=net.is_c)
         if waves is not None:
             ends = v_ext[net.lines.nodes]
-            i_line[step] = net.lines.y @ ends + arriving
-            waves.record(step, waves.leaving(ends, i_line[step]))
+            i_line[row] = net.lines.y @ ends + arriving
+            waves.record(step, waves.leaving(ends, i_line[row]))
 
-        volts[step] = v_ext[:n]
-        i_br[step] = ib
+        volts[row] = v_ext[:n]
+        i_br[row] = ib
         for j, (name, *_, br) in enumerate(net.norton):
-            i_norton[step, j] = _checked_current(norton_val[j] - ib[br], name, step)
+            i_norton[row, j] = _checked_current(norton_val[j] - ib[br], name, step)
         if net.ideal_v:
             leaving = np.zeros(n + 1)
             np.add.at(leaving, net.br_a, ib)
             np.add.at(leaving, net.br_c, -ib)
             if waves is not None:
-                leaving += net.lines.into_nodes(i_line[step])
+                leaving += net.lines.into_nodes(i_line[row])
             for j, (name, k, _) in enumerate(net.ideal_v):
-                i_ideal[step, j] = _checked_current(leaving[k] - inj[k], name, step)
-
-    currents: dict[str, np.ndarray] = {}
-    series_branches = {br for *_, br in net.norton}
-    for j, name in enumerate(net.br_names):
-        if j not in series_branches:
-            currents[name] = i_br[:, j]
-    for j, (name, *_) in enumerate(net.ideal_v):
-        currents[name] = i_ideal[:, j]
-    for j, (name, *_) in enumerate(net.norton):
-        currents[name] = i_norton[:, j]
-    for j, (name, *_) in enumerate(net.isrc):
-        currents[name] = i_src[:, j]
-    if waves is not None:
-        currents.update((name, i_line[:, j]) for j, name in enumerate(net.lines.currents))
+                i_ideal[row, j] = _checked_current(leaving[k] - inj[k], name, step)
 
     info = lin.info()
     info["solve_time_s"] = solve_time
@@ -662,12 +662,10 @@ def simulate(
         )
     return SimulationResult(
         t=t,
-        nodes=list(net.nodes),
-        voltages=volts,
-        currents=circuit._reported(currents),
         residual=residual,
         residual_inf_a=residual_inf,
         accuracy=report,
         solver=info,
         wall_time=time.perf_counter() - t_start,
+        **record.results(),
     )

@@ -224,15 +224,15 @@ class SinglePhaseMotorAtWork(RotatingLoad):
 class PlacedSinglePhaseMotor(PlacedMotor):
     """A motor and its place in a circuit."""
 
-    def start(self, stepper, steps):
-        return RunningSinglePhaseMotor(self, stepper.coupling, steps)
+    def start(self, stepper):
+        return RunningSinglePhaseMotor(self, stepper.coupling)
 
 
 class RunningSinglePhaseMotor(RunningMotor):
     """A motor during a run. It measures voltage, active and reactive power over the last cycle."""
 
-    def __init__(self, data, coupling, steps):
-        super().__init__(data, coupling, steps)
+    def __init__(self, data, coupling):
+        super().__init__(data, coupling)
         # Integrals of voltage and current times exp(-j w0 t), from the start to each sample of the last cycle
         self.sums, self.last = deque([(0.0, 0j, 0j)]), (0j, 0j)
 
@@ -268,7 +268,7 @@ class RunningSinglePhaseMotor(RunningMotor):
         scale = math.sqrt(2) / cycle
         volts, amps = scale * (volts - v0 - share * (v1 - v0)), scale * (amps - i0 - share * (i1 - i0))
         power = volts * amps.conjugate()
-        self.samples[now.step, :3] = abs(volts), power.real, power.imag
+        self.samples[now._row, :3] = abs(volts), power.real, power.imag
 
     def settings(self):
         return ["load_pu", "units"]

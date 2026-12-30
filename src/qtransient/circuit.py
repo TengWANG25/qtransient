@@ -751,16 +751,22 @@ class Circuit:
                 return el
         raise KeyError(f"no element named {name!r}")
 
-    def _reported(self, currents: dict) -> dict:
-        """Add the currents at the terminals of transformers and rectifiers, leave out what is inside them."""
-        if not self._models:
-            return currents
+    def _parts(self, names) -> dict:
+        """The elements whose currents add up to each current of the results, with their signs.
+
+        ``names`` are those of the single elements. What is inside a transformer or a rectifier is left out, and
+        the currents at its terminals are added.
+        """
         inside = set().union(*(model.inside for model in self._models.values()))
-        out = {name: current for name, current in currents.items() if name not in inside}
+        out = {name: [(name, 1)] for name in names if name not in inside}
         for model in self._models.values():
-            for name, parts in model.currents.items():
-                out[name] = sum(sign * currents[part] for part, sign in parts)
+            out.update(model.currents)
         return out
+
+    def _reported(self, currents: dict) -> dict:
+        """The currents of the results from those of the single elements."""
+        return {name: currents[name] if name in currents else sum(sign * currents[part] for part, sign in parts)
+                for name, parts in self._parts(currents).items()}
 
     def summary(self) -> str:
         parts = set().union(*(model.parts for model in self._models.values()))

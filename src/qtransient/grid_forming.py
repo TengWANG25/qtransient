@@ -160,8 +160,8 @@ class PlacedGridForming(Placed):
 
     per_unit = True
 
-    def start(self, stepper, steps):
-        return RunningGridForming(self, stepper.coupling, steps)
+    def start(self, stepper):
+        return RunningGridForming(self, stepper.coupling)
 
 
 class GridFormingAtWork(Device):
@@ -210,8 +210,8 @@ class RunningGridForming(Running):
     def at_work(self):
         return None if self.model._waits else GridFormingAtWork(self)
 
-    def __init__(self, data, coupling, steps):
-        super().__init__(data, coupling, steps)
+    def __init__(self, data, coupling):
+        super().__init__(data, coupling)
         self.past = []  # time and voltage at the samples of the last cycle, while the bridge waits
         self.until = None  # time until which the voltage of the bridge rises
         self.out = [f"{data.name}.{phase}" for phase in "abc"]
@@ -224,7 +224,7 @@ class RunningGridForming(Running):
         model, (v, _) = self.model, self.own(self.coupling.here)
         # The power into the network, with the present current of the capacitors
         (a, b, c), (i_a, i_b, i_c) = v[:3].tolist(), (now.i(name) for name in self.out)
-        self.samples[now.step, :2] = (a * i_a + b * i_b + c * i_c,
+        self.samples[now._row, :2] = (a * i_a + b * i_b + c * i_c,
                                       ((b - c) * i_a + (c - a) * i_b + (a - b) * i_c) / ROOT)
         if not model._on:
             self.wait(now, v)

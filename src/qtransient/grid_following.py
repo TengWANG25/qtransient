@@ -31,7 +31,6 @@ import cmath
 import math
 from dataclasses import dataclass
 
-import numpy as np
 
 from ._operating import BACK, TURN, Device
 from .sources import as_waveform
@@ -71,9 +70,9 @@ class GridFollowing:
     orders: dict  # name of a set-point -> waveform
     dc: tuple | None = None  # nodes of the DC side, plus and minus. Without them it is stiff
 
-    def start(self, stepper, steps: int) -> "Running":
+    def start(self, stepper) -> "Running":
         """The controls of this inverter for one run."""
-        return (OnDC if self.dc else Running)(self, stepper, steps)
+        return (OnDC if self.dc else Running)(self, stepper)
 
     def reference(self, p, q, volts):
         """Reference d + jq of the inductor current for these set-points and this filtered voltage.
@@ -114,17 +113,20 @@ def _lag(dt, time_constant):
 
 
 class Running:
-    """The controls of one inverter during a run. ``v`` and ``i`` are d + jq in the frame of the loop."""
+    """The controls of one inverter during a run. ``v`` and ``i`` are d + jq in the frame of the loop.
+
+    ``samples`` has a column for each of the ``SIGNALS``, see :class:`qtransient.models.Running`. What nothing
+    writes there is zero.
+    """
 
     SIGNALS = ("p", "q", "v", "hz", "id", "iq", "e")
 
-    def __init__(self, data, stepper, steps):
+    def __init__(self, data, stepper):
         self.data, self.stepper, self.orders = data, stepper, stepper.orders
         self.p, self.q = data.orders  # names of the set-points
         self.sources = [f"{data.name}:i{phase}" for phase in "abc"]
         self.out = [f"{data.name}.{phase}" for phase in "abc"]
         self.orders.update(data.orders)
-        self.samples = np.zeros((steps + 1, len(self.SIGNALS)))
         self.current_lag = _lag(stepper.dt, data.current_loop_s)
         self.voltage_lag = _lag(stepper.dt, data.voltage_filter_s)
         self.awake = False
@@ -132,10 +134,6 @@ class Running:
         self.level = 0.0  # the filtered voltage
         self.v = self.i = 0j
         self.before = None  # frequency and filtered voltage at the previous sample
-
-    def signals(self):
-        """Names and values of what it measured, one value per sample."""
-        return [(f"{self.data.name}.{signal}", self.samples[:, k].copy()) for k, signal in enumerate(self.SIGNALS)]
 
     def at_work(self):
         return GridFollowingAtWork(self)
@@ -176,7 +174,7 @@ class Running:
         self.v = v * frame
         self.i = self.current(now, frame)
         power = 1.5 * v * out.conjugate()
-        self.samples[now.step, :6] = (power.real, power.imag, math.sqrt(1.5) * abs(v),
+        self.samples[now._row, :6] = (power.real, power.imag, math.sqrt(1.5) * abs(v),
                                       self.omega / (2 * math.pi), self.i.real, self.i.imag)
         self.drive(now, self.after(now))
 
@@ -214,7 +212,7 @@ class Running:
     def drive(self, now, reference):
         """Save the voltage of the bridge between two phases, right after this sample."""
         if self.awake:
-            self.samples[now.step, 6] = math.sqrt(1.5) * abs(self.wanted(reference, self.v, self.i, self.omega))
+            self.samples[now._row, 6] = math.sqrt(1.5) * abs(self.wanted(reference, self.v, self.i, self.omega))
 
     def act(self, now):
         """Set the current for the next sample."""
@@ -284,8 +282,8 @@ class OnDC(Running):
 
     SIGNALS = (*Running.SIGNALS, "m")
 
-    def __init__(self, data, stepper, steps):
-        super().__init__(data, stepper, steps)
+    def __init__(self, data, stepper):
+        super().__init__(data, stepper)
         self.feed = f"{data.name}:dc"  # the source on the DC side
         self.on = False  # whether the bridge works
         self.volts = 0.0  # DC voltage
@@ -375,7 +373,7 @@ class OnDC(Running):
         if self.on:
             share, self.reachable = self.bridge(reference, self.v, self.i, self.omega, self.volts)
             self.drawn = self.draw(share, self.i)
-            self.samples[now.step, 6:] = math.sqrt(0.5) * max(self.volts, 0.0) * abs(share), abs(share)
+            self.samples[now._row, 6:] = math.sqrt(0.5) * max(self.volts, 0.0) * abs(share), abs(share)
 
     def act(self, now):
         """Set the currents of both sides for the next sample."""
