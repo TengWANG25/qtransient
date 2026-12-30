@@ -32,30 +32,25 @@ class Battery:
     soc: float
     rise_s: float
 
-    def start(self, stepper, steps: int) -> "Running":
+    def start(self, stepper) -> "Running":
         """The state of this battery for one run."""
         if stepper.steady:  # its voltage has been there for ever
             stepper.preset(f"{self.name}:e", float(self.volts(self.soc)))
-        return Running(self, steps, 0.0 if stepper.steady else self.rise_s)
+        return Running(self, 0.0 if stepper.steady else self.rise_s)
 
 
 class Running:
-    """One battery during a run."""
+    """One battery during a run. ``samples`` has a column for its signal, see :class:`qtransient.models.Running`."""
 
     SIGNALS = ("soc",)
 
-    def __init__(self, data, steps, rise_s):
+    def __init__(self, data, rise_s):
         self.data, self.rise_s = data, rise_s
-        self.samples = np.zeros((steps + 1, 1))
         self.soc, self.amps, self.slope = data.soc, None, 0.0
 
     def at_work(self):
         """The network contains the battery already, with its present voltage."""
         return None
-
-    def signals(self):
-        """Name and values of the state of charge, one per sample."""
-        return [(f"{self.data.name}.soc", self.samples[:, 0].copy())]
 
     def measure(self, now):
         """Count the charge of the last step with the trapezoidal rule."""
@@ -64,7 +59,7 @@ class Running:
             self.soc -= now.dt * (self.amps + amps) / 2 / data.coulombs
             self.slope = amps - self.amps
         self.amps = amps
-        self.samples[now.step, 0] = self.soc
+        self.samples[now._row, 0] = self.soc
         if not data.low - SLACK <= self.soc <= data.high + SLACK:
             state = "empty" if self.soc < data.low else "full"
             raise ValueError(

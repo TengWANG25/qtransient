@@ -45,6 +45,7 @@ from scipy.linalg.lapack import dpotrf, dpotrs
 from scipy.sparse.linalg import splu
 
 from ._coupling import Coupling, Response
+from ._record import Record, places, reported
 from ._sparse import csr, on_diagonal
 from ._steady import Sources, steady_sample
 from .emt import _check_floating, _compile, _start_values, _time_grid
@@ -790,14 +791,6 @@ def _pscad_sample(m):
     return halves[0].towards(halves[1], 0.5)
 
 
-def _staircase(steps, pairs):
-    """Recorded values on the whole grid: each one stays until the next."""
-    out = np.full(steps + 1, np.nan)
-    for (step, value), (after, _) in zip(pairs, pairs[1:] + [(steps + 1, None)]):
-        out[step:max(after, step + 1)] = value
-    return out
-
-
 def _solver_info(m):
     """What a run says about its linear solver. Warn if a solution is not what it should be."""
     if m.coupling is not None and m.coupling.rough:
@@ -817,10 +810,75 @@ def _solver_info(m):
     return info
 
 
-def run_events(circuit, dt, t_end, control, events, start, given=None) -> SimulationResult:
+class _Samples(Record):
+    """The samples of a run, and how well the currents at every free node add up to zero."""
+
+    def __init__(self, circuit, m, models, singles, steps, keep, note):
+        net, coupling, self.m = m.net, m.coupling, m
+        self.families = [] if coupling is None else coupling.families
+        # The parts of a sample. The currents lie side by side, and ``into`` has +1 where one leaves a free node.
+        into = [m.at, -m.inject, None if m.lines is None else m.w_u.T,
+                None if coupling is None else coupling.phases_unknown]
+        branches, sources, lines, terminals = (0 if part is None else part.shape[1] for part in into)
+        self.into = sp.csr_array(sp.hstack([sp.csr_array(part) for part in into if part is not None and part.shape[1]]))
+        self.sizes = abs(self.into)
+        parts = places(net.unknown.size, net.known.size, branches, sources, lines, terminals, terminals,
+                       len(net.ideal_v))
+        _, _, ib, amps, iw, phases, _, ideal = (part.start for part in parts)
+
+        column = np.empty(len(net.nodes), dtype=int)
+        column[np.r_[net.unknown, net.known]] = np.arange(len(net.nodes))
+        series = set(m.series.values())
+        own = {name: (ib + j, 1) for j, name in enumerate(net.br_names) if j not in series}
+        own.update((name, (ideal + j, 1)) for j, (name, *_) in enumerate(net.ideal_v))
+        own.update((name, (ib + j, -1)) for name, j in m.series.items())
+        own.update((name, (amps + j, 1)) for j, (name, *_) in enumerate(net.isrc))
+        if lines:
+            own.update((name, (iw + j, 1)) for j, name in enumerate(m.lines.currents))
+        if terminals:
+            own.update((name, (phases + j, 1)) for name, j in coupling.place.items())
+
+        # The signals of a model lie side by side, and so do those of all generators
+        owners = [(model, len(model.SIGNALS)) for model in singles] + [(f, f.columns) for f in self.families]
+        tables = places(*(size for _, size in owners))
+        for (owner, _), table in zip(owners, tables):
+            owner.column = table.start
+        super().__init__(
+            keep, steps, dict(zip(net.nodes, column.tolist())), reported(circuit, own), parts[-1].stop,
+            {f"{model.data.name}.{name}": model.column + k for model in models for k, name in enumerate(model.SIGNALS)},
+            sum(size for _, size in owners), note)
+        for (owner, _), table in zip(owners, tables):
+            owner.samples = self.models[:, table]
+        self.parts = [self.network[:, part] for part in parts]
+        self.flows = slice(ib, phases + terminals)
+        self.residual, self.largest = np.zeros(steps + 1), np.zeros(steps + 1)
+
+    def take(self, k, p):
+        """Take the network at the sample k. Return the row of this sample."""
+        row = self.row(k)
+        vu, vk, ib, amps, iw, _, im, _ = self.parts
+        vu[row], vk[row], ib[row], amps[row], iw[row], im[row] = p.vu, p.vk, p.ib, p.amps, p.iw, p.im
+        return row
+
+    def complete(self, rows, at):
+        for family in self.families:
+            family.settle()
+        _, _, ib, amps, iw, phases, im, ideal = (part[rows] for part in self.parts)
+        if im.size:
+            phases[:] = self.m.coupling.per_phase(im)
+        if ideal.size:
+            ideal[:] = self.m.delivered(ib, amps, iw, im)
+        flows = self.network[rows, self.flows].T
+        imbalance = self.into @ flows
+        scale = np.linalg.norm(self.sizes @ np.abs(flows), axis=0)
+        np.divide(np.linalg.norm(imbalance, axis=0), scale, out=self.residual[at], where=scale > 0)
+        self.largest[at] = np.abs(imbalance).max(axis=0)
+
+
+def run_events(circuit, dt, t_end, control, events, start, given=None, keep=None) -> SimulationResult:
     """Simulate a circuit that changes during the run. See the module docstring.
 
-    ``given`` is a linear solver other than the default one.
+    ``given`` is a linear solver other than the default one. ``keep`` names the results to keep.
     """
     from .control import Now
 
@@ -831,34 +889,32 @@ def run_events(circuit, dt, t_end, control, events, start, given=None) -> Simula
         raise TypeError("control must be a function or a sequence of functions")
     m = Stepper(circuit, dt, events, steps, given, start == "steady")
     try:
-        return _run(circuit, m, Now, controls, steps, start, started)
+        return _run(circuit, m, Now, controls, steps, start, started, keep)
     finally:
         if m.coupling is not None:
             m.coupling.restore()
 
 
-def _run(circuit, m, Now, controls, steps, start, started):
+def _run(circuit, m, Now, controls, steps, start, started, keep):
     """The loop over all samples, and the results."""
-    net, dt = m.net, m.dt
+    dt, coupling = m.dt, m.coupling
     t = dt * np.arange(steps + 1)
-    times = t.tolist()
     if m.queue and (max(m.queue)[0] >= t[-1] or _coincident(max(m.queue)[0], t[-1])):
         raise ValueError("events must occur before t_end")
-    models = [data.start(m, steps) for data in circuit._controlled.values()]
+    models = [data.start(m) for data in circuit._controlled.values()]
     singles = [model for model in models if not getattr(model, "together", False)]  # their family measures the others
+    samples = _Samples(circuit, m, models, singles, steps, keep,
+                       ". What a control records is kept in any case" if controls else "")
     p = _pscad_sample(m) if start == "pscad" else m.steady_state(models) if m.steady else m.zero()
-    vu, vk, ib, amps, iw, im = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps, p.iw, p.im))
-    vu[0], vk[0], ib[0], amps[0], iw[0], im[0] = p.vu, p.vk, p.ib, p.amps, p.iw, p.im
     m.remember(0, p)
-    now = Now(m, models)
-    coupling = m.coupling
+    now = Now(m, models, steps + 1)
     damp = False
     for k in range(steps + 1):
-        here = times[k]
+        here, row = dt * k, samples.take(k, p)
         while m.due(here):
             m.change(heapq.heappop(m.queue)[2])
         if controls or models:
-            now._move(k, here, p)
+            now._move(k, here, p, row)
             if coupling is not None:
                 coupling.move(p)
                 for family in coupling.families:
@@ -874,46 +930,15 @@ def _run(circuit, m, Now, controls, steps, start, started):
             break
         if coupling is not None and coupling.renewed(bool(controls), p):
             fresh = m.new = True
-        there = times[k + 1]
+        there = dt * (k + 1)
         for source in m.sources.values():
             source.advance(here, there - here)
         p, damp = m.advance(p, fresh, here, there)
         if not math.isfinite(p.vu.dot(p.vu) + p.ib.dot(p.ib)):
             raise ArithmeticError(f"nonfinite voltage or current at t = {there:.12g} s")
-        vu[k + 1], vk[k + 1], ib[k + 1], amps[k + 1], iw[k + 1], im[k + 1] = p.vu, p.vk, p.ib, p.amps, p.iw, p.im
         m.remember(k + 1, p)
 
-    volts = np.zeros((steps + 1, len(net.nodes)))
-    volts[:, net.unknown], volts[:, net.known] = vu, vk
-    series = set(m.series.values())
-    currents = {name: ib[:, j] for j, name in enumerate(net.br_names) if j not in series}
-    delivered = m.delivered(ib, amps, iw, im)
-    for i, (name, *_) in enumerate(net.ideal_v):
-        currents[name] = delivered[:, i]
-    for name, b in m.series.items():
-        currents[name] = -ib[:, b]
-    for col, (name, *_) in enumerate(net.isrc):
-        currents[name] = amps[:, col]
-
-    # Kirchhoff's current law at every free node, from the stored currents.
-    imbalance = ib @ m.a - amps @ m.inject.T
-    total = np.abs(ib) @ abs(m.a) + np.abs(amps) @ np.abs(m.inject.T)
-    if m.lines is not None:
-        currents.update((name, iw[:, j]) for j, name in enumerate(m.lines.currents))
-        imbalance, total = imbalance + iw @ m.w_u, total + np.abs(iw) @ m.w_u
-    if coupling is not None:
-        im = coupling.per_phase(im)
-        currents.update((name, im[:, j]) for name, j in coupling.place.items())
-        imbalance = imbalance + im @ coupling.phases_unknown.T
-        total = total + np.abs(im) @ np.abs(coupling.phases_unknown.T)
-    scale = np.linalg.norm(total, axis=1)
-    residual = np.linalg.norm(imbalance, axis=1)
-    return SimulationResult(
-        t=t, nodes=list(net.nodes), voltages=volts, currents=circuit._reported(currents),
-        residual=np.divide(residual, scale, out=np.zeros(steps + 1), where=scale > 0),
-        residual_inf_a=np.abs(imbalance).max(axis=1),
-        solver=_solver_info(m),
-        signals={**{name: _staircase(steps, pairs) for name, pairs in now.signals.items()},
-                 **{name: column for model in models for name, column in model.signals()}},
-        events=m.log, wall_time=time.perf_counter() - started,
-    )
+    found = samples.results()
+    found["signals"] = {**now._recorded(), **found["signals"]}
+    return SimulationResult(t=t, residual=samples.residual, residual_inf_a=samples.largest, solver=_solver_info(m),
+                            events=m.log, wall_time=time.perf_counter() - started, **found)

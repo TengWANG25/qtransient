@@ -89,7 +89,9 @@ points of machines and inverters at the start, and for
 `powerflow.load_psse_dyr` with the option `dynamics` of `to_circuit`
 ([guide](psse.md#read-dynamic-data)), `EXST1`, `ESDC1A`, `ESDC2A`, `ESAC1A`,
 `GAST`, `HYGOV`, `IEEEG1`, `IEEEST` and the saturation of generators
-([guide](generator_controls.md)), which came with 1.0.0rc9. Pin an exact
+([guide](generator_controls.md)), which came with 1.0.0rc9. It also holds for
+the argument `keep` of `simulate` ([guide](case_to_circuit.md#large-networks)),
+which is newer than 1.0.0rc10. Pin an exact
 version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,

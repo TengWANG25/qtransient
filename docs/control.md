@@ -67,7 +67,7 @@ A control takes one argument. We call it `now`, because it stands for the circui
 
 **Sources.** A source that a control sets moves in a straight line and reaches the value at the next sample. It therefore follows the control one time step late. A [user-defined model](models.md) has no such delay.
 
-**Results.** `run.events` lists every change of a switch, resistor or diode with its exact time. `run.signals` holds the recorded values. Each one stays until the next.
+**Results.** `run.events` lists every change of a switch, resistor or diode with its exact time. `run.signals` holds the recorded values. Each one stays until the next. For long runs of large networks [choose which other results the run keeps](case_to_circuit.md#large-networks).
 
 ## Trip a breaker
 

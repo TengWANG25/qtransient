@@ -55,7 +55,7 @@ c 1.59 pu
 
 The open end of phase a reaches 2.31 times the peak of the source voltage. As in any EMT study, check the result with a finer model. A quarter of the time step and four times as many sections give 2.27 pu. A [travelling-wave line](#add-a-transmission-line) needs no sections and gives 2.25 pu. The [script behind the figure](examples/first_simulation.py) names the source of the line data.
 
-Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, amperes, ohms, henries, farads and seconds.
+Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, amperes, ohms, henries, farads and seconds. A run keeps all results unless you [choose those that you need](docs/case_to_circuit.md#large-networks).
 
 ## What you can simulate
 

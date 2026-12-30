@@ -311,8 +311,8 @@ class PlacedGenerator(Placed):
     family = Fleet,
     per_unit = True
 
-    def start(self, stepper, steps):
-        return RunningGenerator(self, stepper.coupling, steps)
+    def start(self, stepper):
+        return RunningGenerator(self, stepper.coupling)
 
 
 class GeneratorAtWork(Device):
@@ -354,23 +354,26 @@ class RunningGenerator(Running):
     together = True
     shown = ()
 
-    def __init__(self, data, coupling, steps):
+    def __init__(self, data, coupling):
         self.data, self.coupling, self.model = data, coupling, data.model
         self.fleet = next(family for family in coupling.families if data in family.members)
         self.row = self.fleet.members.index(data)
         self.fleet.running[self.row] = self
         _, _, self.place, self.volts, _ = self.fleet.parts[self.row]
-        if self.fleet.samples is None:
-            self.fleet.record(steps)
         self.SIGNALS = SIGNALS if data.model._stabilizer else SIGNALS[:-1]
         self.past = []  # of the source: time, voltage, current, speed and torque at the samples of the last cycle
         coupling.told = True  # its voltage is there at once, so the first step has to be a damped one
 
     @property
+    def column(self):
+        """The column of its first signal among those of all models."""
+        return self.fleet.column + self.row * len(SIGNALS)
+
+    @property
     def samples(self):
-        """Results at all samples so far."""
+        """The last samples of its signals."""
         self.fleet.settle()
-        return self.fleet.samples[:, self.row]
+        return self.fleet.table()[:, self.row]
 
     def wait(self, now):
         """After a sample, while the generator is a source: watch the last cycle, and hand over when it is time."""

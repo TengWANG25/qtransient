@@ -44,7 +44,7 @@ The candidate 1.0.0rc10 also simulates [events, controls and diodes](docs/contro
 
 **Machines and arresters.** Add a surge arrester with a measured characteristic. Compare the [single-phase motor](docs/single_phase_motor.md) with PSCAD. Let the cores of the motors saturate. Add the governor of a diesel engine and more of the [controls](docs/generator_controls.md) that grids use, such as ESST1A, GGOV1 and PSS2A.
 
-**Large grids.** A MATPOWER or PSS/E case already [becomes a circuit](docs/case_to_circuit.md) that starts at its operating point. Cut a part out of a large case with equivalents at its borders. Let the plant controls of inverters hold the voltage, and let loads follow the models of a DYR file. Keep only the results that a study needs. Calculate inverters and motors of the same kind together, as the generators already are. Let diodes and user-defined models start in steady state too.
+**Large grids.** A MATPOWER or PSS/E case already [becomes a circuit](docs/case_to_circuit.md) that starts at its operating point. Cut a part out of a large case with equivalents at its borders. Let the plant controls of inverters hold the voltage, and let loads follow the models of a DYR file. Calculate inverters and motors of the same kind together, as the generators already are. Let diodes and user-defined models start in steady state too.
 
 **Quantum measurement.** Repeat the [two-polarity pilot](docs/hardware.md) on a named physical device. Record the calibration date, routed circuit, execution costs and changes in bias over time.
 

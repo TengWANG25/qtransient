@@ -40,10 +40,15 @@ class SimulationResult:
     solver : dict
         Solver name, settings and per-step statistics.
     signals : dict
-        Values that a control recorded, one per time point. Each stays until
-        the next one. NaN before the first.
+        Name to waveform of the signals of inverters, machines, batteries and
+        models, such as ``"G1.rpm"``, and of the values that a control
+        recorded. A recorded value stays until the next one, and it is NaN
+        before the first.
     events : list
         Every change of a switch, resistor or diode with its exact time.
+    keep : tuple of str or None
+        The argument of :func:`qtransient.simulate` that chose these voltages,
+        currents and signals. None if the run kept everything.
     """
 
     t: np.ndarray
@@ -57,6 +62,7 @@ class SimulationResult:
     accuracy: VoltageReport | None = None
     signals: dict[str, np.ndarray] = field(default_factory=dict)
     events: list = field(default_factory=list)
+    keep: tuple | None = None
 
     def v(self, node: str) -> np.ndarray:
         """Voltage of ``node`` to ground."""
@@ -65,6 +71,8 @@ class SimulationResult:
         try:
             return self.voltages[:, self.nodes.index(node)]
         except ValueError:
+            if self.keep is not None:
+                raise KeyError(f"this run did not keep the voltage of {node!r}, only those of {self.nodes}") from None
             raise KeyError(f"no node named {node!r}; nodes are {self.nodes}") from None
 
     def vdiff(self, n1: str, n2: str) -> np.ndarray:
@@ -79,6 +87,9 @@ class SimulationResult:
             inside = [name for name in self.currents if name.startswith(f"{element}.")]
             if inside:
                 raise KeyError(f"{element!r} has several currents: {', '.join(inside)}") from None
+            if self.keep is not None:
+                raise KeyError(f"this run did not keep the current of {element!r}, only those of "
+                               f"{list(self.currents)}") from None
             raise KeyError(f"no element named {element!r}") from None
 
     def max_error(self, reference: "SimulationResult", nodes: Optional[Iterable[str]] = None) -> float:

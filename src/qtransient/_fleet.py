@@ -88,7 +88,7 @@ class Fleet(Family):
         super().__init__(members, width, 3)
         self.w0 = np.array([machine._w0 for machine in machines])
         self.stops = np.zeros((len(machines), width))  # 1 or -1 where a state rests at its upper or lower limit
-        self.samples, self.kept, self.when = None, [], None  # results, and the samples whose results are still missing
+        self.kept, self.when = [], None  # the samples whose results are still missing
         self.running = [None] * len(machines)
         self.gather()
 
@@ -386,9 +386,13 @@ class Fleet(Family):
         return np.ascontiguousarray(_smaller(up, down).transpose(1, 2, 0))
 
     # -------------------------------------------------------------- after each sample
-    def record(self, steps):
-        """Make room for the results of a run."""
-        self.samples = np.full((steps + 1, self.count, len(SIGNALS)), np.nan)
+    @property
+    def columns(self):
+        return self.count * len(SIGNALS)
+
+    def table(self):
+        """The last samples of all signals, for each sample, machine and signal."""
+        return self.samples.reshape(len(self.samples), self.count, len(SIGNALS))
 
     def measure(self, now, coupling):
         """Keep the sample for :meth:`settle`, and look after the limits of the controls."""
@@ -396,13 +400,13 @@ class Fleet(Family):
             self.gather()
         x, v = self.split(coupling.here)
         for row in self.held:
-            out = self.samples[now.step, row]
+            out = self.samples[now._row, row * len(SIGNALS):(row + 1) * len(SIGNALS)]
             out[:] = *self.machines[row].as_source(*self.seen(now.t, x, v, row)), 0.0  # its stabilizer waits
             if self.grounded:
                 out[3] -= v[row, 2] * x[row, ZERO] * self.zero[-1][row]
         if self.turning:
             x, v = x[self.at], v[self.at]
-            self.kept.append((now.step, now.t, x, v, self.aim(now.t)))
+            self.kept.append((now._row, now.t, x, v, self.aim(now.t)))
             if self.reached(x, v):
                 self.rest(x, coupling)
             if len(self.kept) >= BATCH:
@@ -414,7 +418,7 @@ class Fleet(Family):
         """Calculate the results of the samples that wait for it."""
         if not self.kept:
             return
-        (steps, times, *parts), self.kept = zip(*self.kept), []
+        (rows, times, *parts), self.kept = zip(*self.kept), []
         x, v, points = (np.array(part) for part in parts)
         _, _, u, i, volts, d, q, current = self.inside(np.array(times)[:, None], x, v)
         speed, given, (rpm, line_v, va, nm) = x[..., SPEED], u * i.conj(), self.shown
@@ -425,7 +429,7 @@ class Fleet(Family):
             torque * nm, power * va, signal), axis=-1)
         if self.grounded:  # the zero sequence has power, too
             out[..., 3] -= v[..., 2] * x[..., ZERO] * self.zero[-1][self.at]
-        self.samples[steps[0]:steps[-1] + 1, self.at] = out
+        self.table()[rows[0]:rows[-1] + 1, self.at] = out
 
     def reached(self, x, v):
         """Whether a limited state has reached its limit or rests there."""

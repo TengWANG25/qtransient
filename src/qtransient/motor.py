@@ -281,8 +281,8 @@ class PlacedMotor(Placed):
         """The equations are smooth, but a function for the load can have corners."""
         return Family if callable(self.model.load_pu) else Smooth
 
-    def start(self, stepper, steps):
-        return RunningMotor(self, stepper.coupling, steps)
+    def start(self, stepper):
+        return RunningMotor(self, stepper.coupling)
 
 
 class RunningMotor(Running):

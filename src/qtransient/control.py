@@ -41,7 +41,7 @@ class Now:
     their state, until something changes them again.
     """
 
-    def __init__(self, stepper, models=()):
+    def __init__(self, stepper, models=(), samples=0):
         self._m = stepper
         self._models = {model.data.name: model for model in models}
         self._node = {name: i for i, name in enumerate(stepper.net.nodes)}
@@ -52,11 +52,18 @@ class Now:
             self._slot[int(node)] = (False, i)
         self.dt = stepper.dt
         self.t, self.step = 0.0, 0
-        self.signals: dict[str, list] = {}
-        self._point = None
+        self._samples = samples  # how many the run has
+        self._records: dict[str, list] = {}  # the values of record(), and the last sample that has one
+        self._point = self._row = None  # the network, and the row of this sample among the last ones
 
-    def _move(self, step, t, point):
-        self.step, self.t, self._point = step, t, point
+    def _move(self, step, t, point, row):
+        self.step, self.t, self._point, self._row = step, t, point, row
+
+    def _recorded(self):
+        """The values of :meth:`record` at all samples. Each one stays until the next."""
+        for values, last in self._records.values():
+            values[last:] = values[last]
+        return {name: values for name, (values, _) in self._records.items()}
 
     # ---------------------------------------------------------------- reading
     def v(self, node: str) -> float:
@@ -92,9 +99,10 @@ class Now:
         """
         model, _, signal = name.rpartition(".")
         if model in self._models and signal in self._models[model].SIGNALS:
-            return float(self._models[model].samples[self.step, self._models[model].SIGNALS.index(signal)])
-        if name in self.signals:
-            return self.signals[name][-1][1]
+            return float(self._models[model].samples[self._row, self._models[model].SIGNALS.index(signal)])
+        if name in self._records:
+            values, last = self._records[name]
+            return float(values[last])
         raise KeyError(f"no signal named {name!r}")
 
     # ----------------------------------------------------------------- acting
@@ -165,7 +173,13 @@ class Now:
         model, _, signal = name.rpartition(".")
         if model in self._models and signal in self._models[model].SIGNALS:
             raise ValueError(f"{name!r} is a signal of {model!r} already")
-        self.signals.setdefault(name, []).append((self.step, float(value)))
+        value, step = float(value), self.step
+        if name not in self._records:
+            self._records[name] = [np.full(self._samples, np.nan), step]
+        values, last = self._records[name]
+        if last < step - 1:
+            values[last:step] = values[last]
+        values[step], self._records[name][1] = value, step
 
 
 class PI:

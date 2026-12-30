@@ -78,7 +78,8 @@ def test_circuit_and_analysis_signatures():
     check_call(qt.constant, "value")
     check_call(qt.step, "amplitude", t_on=0.)
     check_call(qt.sine, "amplitude freq", phase_deg=0.)
-    check_call(qt.simulate, "circuit dt t_end", solver="lu", kwonly=dict(accuracy=None))
+    check_call(qt.simulate, "circuit dt t_end", solver="lu",
+               kwonly=dict(accuracy=None, start="rest", control=None, events=(), keep=None))
     check_call(qt.voltage_gain, "circuit dt t_end node")
     check_call(qt.compare_histories, "circuit dt t_end solver node")
     check_call(qt.benchmark, "circuit dt t_end node solvers",
@@ -87,7 +88,7 @@ def test_circuit_and_analysis_signatures():
 
 def test_result_and_policy_signatures():
     check_call(qt.SimulationResult, "t nodes voltages currents residual", solver=MISSING,
-               wall_time=0., residual_inf_a=MISSING, accuracy=None)
+               wall_time=0., residual_inf_a=MISSING, accuracy=None, signals=MISSING, events=MISSING, keep=None)
     check_call(qt.SimulationResult.v, "self node")
     check_call(qt.SimulationResult.vdiff, "self n1 n2")
     check_call(qt.SimulationResult.i, "self element")
