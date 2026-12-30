@@ -149,17 +149,21 @@ def test_equal_generators_at_one_node_share_both_powers():
     assert run.signals["G1.q"][0] + run.signals["G2.q"][0] == pytest.approx(4e5, rel=1e-3)
 
 
-@pytest.mark.parametrize("count", [1, 2])
-@pytest.mark.parametrize("ohm", [1e2, 1e4, 1e6])
+@pytest.mark.parametrize("count", [1, 2, 3])
+@pytest.mark.parametrize("ohm", [1e2, 1e3, 1e4, 1e5, 1e6])
 def test_generators_without_a_load(count, ohm):
-    """Some of their states and the powers of their turbines are zero then, except for rounding errors."""
+    """Some of their states and the powers of their turbines are zero then, except for rounding errors.
+
+    Every generator has a large resistor to ground, which takes 0.1 W.
+    """
     net = island(480 ** 2 / ohm)
     for k in range(count):
         net.add_synchronous_generator(f"G{k}", ABC, p_w=0 if k else None, neutral="0", **GENSET)
     run = begin(net)
     for k in range(count):
         watts = 0 if k else 480 ** 2 / ohm
-        for signal, wanted, within in (("v", 480, 1e-3), ("rpm", 1800, 1e-3), ("p", watts, 0.3), ("pm", watts, 0.3)):
+        for signal, wanted, within in (("v", 480, 1e-3), ("rpm", 1800, 1e-3), ("p", watts, 0.15 * count),
+                                       ("pm", watts, 0.15 * count)):
             np.testing.assert_allclose(run.signals[f"G{k}.{signal}"], wanted, atol=within)
 
 

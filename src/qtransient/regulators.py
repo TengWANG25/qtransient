@@ -5,9 +5,12 @@ models in PSS/E, whose data files :func:`qtransient.powerflow.load_psse_dyr` rea
 generator solves these equations together with its own and those of the network, see
 :mod:`qtransient.generator`, so no control acts late.
 
-The states of a control are plain numbers in per unit. A drive moves each of them: the state
-x of a lag with the time constant T and the input u has the drive u - x and the slope
-(u - x) / T. A state with limits rests there as long as its drive points outwards.
+The states of a control are in per unit. A drive moves each of them: the state x of a lag
+with the time constant T and the input u has the drive u - x and the slope (u - x) / T. A
+state with limits rests there as long as its drive points outwards.
+
+The equations take numbers as well as arrays with one value for each of many machines. For
+these :func:`together` makes one control out of many.
 
 docs/generator_controls.md has the block diagrams as equations, the checks and the limits.
 """
@@ -18,26 +21,40 @@ import math
 from dataclasses import dataclass, fields, replace
 from typing import Union, get_args
 
+import numpy as np
+
 #: Below this opening of a gate, in per unit, the head of the water no longer depends on it.
 SHUT = 1e-4
 #: The slope of a state that must not fall below a limit fades out over this distance, in per unit, and does not jump.
 FADE = 1e-3
 #: At the start a load may lie outside a limit by this much, in per unit. Then the limit moves there.
 BESIDE = 1e-3
+#: A voltage that is as good as zero but can be divided by, in per unit.
+NOTHING = 1e-30
 
 
-def _lead_lag(x, state, lead, lag):
-    """Output of (1 + s lead) / (1 + s lag), and the drive of its state. Without a lag the block passes its input."""
-    return (state + lead / lag * (x - state), x - state) if lag else (x, 0.0)
+def _lead_lag(x, state, share):
+    """Output of (1 + s lead) / (1 + s lag), and the drive of its state. ``share`` is lead / lag.
+
+    It is None without a lag. Then the block passes its input.
+    """
+    if share is None:
+        return x, 0.0
+    drive = x - state
+    return state + share * drive, drive
+
+
+def _share(lead, lag):
+    return lead / lag if lag else None
 
 
 def _between(low, value, high):
-    return min(max(value, low), high)
+    return np.minimum(np.maximum(value, low), high)
 
 
 def _above(low, value, slope):
     """The slope of a value that rests when it reaches its lower limit."""
-    return slope if slope >= 0 or value >= low else slope * max(1 + (value - low) / FADE, 0.0)
+    return np.maximum(slope, 0.0) + np.minimum(slope, 0.0) * _between(0.0, 1 + (value - low) / FADE, 1.0)
 
 
 def curve(e1, s1, e2, s2):
@@ -51,6 +68,22 @@ def curve(e1, s1, e2, s2):
     if (root2 - root1) * (e2 - e1) <= 0:
         raise ValueError("the saturation must grow with the voltage")
     return (e1 * root2 - e2 * root1) / (root2 - root1), ((root2 - root1) / (e2 - e1)) ** 2
+
+
+def together(controls):
+    """One control that calculates many of the same :meth:`_Control._shape` at once. Its data are arrays."""
+    def stack(values):
+        first = values[0]
+        if isinstance(first, (tuple, list)):
+            return [stack(each) for each in zip(*values)]
+        if first is None or isinstance(first, (bool, str)):
+            return first
+        return first if all(value == first for value in values) else np.array(values, dtype=float)
+
+    many = object.__new__(type(controls[0]))
+    for name in vars(controls[0]):
+        object.__setattr__(many, name, stack([getattr(control, name) for control in controls]))
+    return many
 
 
 class _Control:
@@ -84,7 +117,26 @@ class _Control:
         low, high = (getattr(self, end) for end in self._ends)
         if low >= high:
             raise ValueError(f"{type(self).__name__}: {self._ends[0]} must be smaller than {self._ends[1]}")
-        object.__setattr__(self, "_limits", (low, high))
+        self._keep(_limits=(low, high))
+
+    def _keep(self, **values):
+        """Keep values that follow from the data. ``_rates`` are the inverse time constants, 0 for a missing block."""
+        if "_seconds" in values:
+            values["_rates"] = [1 / seconds if seconds else 0.0 for seconds in values["_seconds"]]
+        for name, value in values.items():
+            object.__setattr__(self, name, value)
+
+    def _shape(self):
+        """What decides on the form of the equations: options, and which time constants are zero.
+
+        Controls of the same shape can be calculated together.
+        """
+        def part(name, value):
+            if value is None or isinstance(value, (bool, str)):
+                return value
+            return value > 0 if name.endswith("_s") else True
+
+        return type(self), *(part(field.name, getattr(self, field.name)) for field in fields(self))
 
     @property
     def _range(self):
@@ -92,25 +144,16 @@ class _Control:
         return self._limits
 
     def _clip(self, value):
-        low, high = self._limits
-        return min(max(value, low), high)
+        return _between(self._limits[0], value, self._limits[1])
 
-    def _slopes(self, drives, stop):
-        """Derivatives of the states. The limited one rests unless ``stop`` is 0."""
-        return [0.0 if not seconds or (stop and k == self._limited) else drive / seconds
-                for k, (drive, seconds) in enumerate(zip(drives, self._seconds))]
-
-    def _after(self, value, drive, stop, limits):
-        """Where the limited state rests after a sample: -1 at its lower limit, 1 at its upper one, or 0."""
-        low, high = limits
-        if stop:
-            return stop if stop * drive >= 0 else 0
-        return 1 if value > high else -1 if value < low else 0
+    def _slopes(self, drives):
+        """Derivatives of the states while none of them rests at a limit."""
+        return [drive * rate for drive, rate in zip(drives, self._rates)]
 
     def _beyond(self, *load):
         """Whether the load lies beyond the upper limit instead of the lower one, and where. None if it lies between."""
         value, (low, high) = self._load(*load), self._range
-        return None if low <= value <= high else (value > high, value)
+        return None if low <= value <= high else (bool(value > high), float(value))
 
     def _with_end(self, upper, value):
         """The same control with another upper or lower limit."""
@@ -121,8 +164,6 @@ class _Control:
 class _Exciter(_Control):
     """Gives the field voltage. 1 per unit gives rated voltage without a load."""
 
-    _loaded = False  # whether the field current acts on the states
-
     def _limits_at(self, volts):
         """Limits of the limited state at this voltage of the terminals."""
         return self._limits
@@ -131,13 +172,17 @@ class _Exciter(_Control):
         """What drives the states.
 
         ``reference`` is the set-point of the voltage with the signal of the stabilizer, and ``current`` the field
-        current, or 0 if the states do not depend on it.
+        current.
         """
         raise NotImplementedError
 
     def _field(self, volts, current, states):
         """Field voltage."""
         raise NotImplementedError
+
+    def _work(self, reference, volts, current, states):
+        """Field voltage and drives."""
+        return self._field(volts, current, states), self._drives(reference, volts, current, states)
 
     def _at_rest(self, volts, efd):
         """Reference and states that give this field voltage in steady state."""
@@ -183,17 +228,13 @@ class SEXS(_Exciter):
 
     def __post_init__(self):
         self._check(positive=("k", "te_s"), zero=("ta_tb", "tb_s", "tr_s"))
-
-    @property
-    def _seconds(self):
-        return self.tr_s, self.tb_s, self.te_s
+        self._keep(_seconds=(self.tr_s, self.tb_s, self.te_s), _filters=self.tr_s > 0,
+                   _share=self.ta_tb if self.tb_s else None)
 
     def _drives(self, reference, volts, current, states):
         measured, lead, efd = states
-        error = reference - (measured if self.tr_s else volts)
-        if not self.tb_s:
-            lead = error
-        return volts - measured, error - lead, self.k * (lead + self.ta_tb * (error - lead)) - efd
+        y, to_lead = _lead_lag(reference - (measured if self._filters else volts), lead, self._share)
+        return volts - measured, to_lead, self.k * y - efd
 
     def _field(self, volts, current, states):
         efd = self._clip(states[2])
@@ -237,16 +278,15 @@ class EXST1(_Exciter):
         self._check(positive=("ka", "ta_s", "tf_s"), zero=("tb_s", "tc_s", "tr_s", "kc", "kf"))
         if self.vimin_pu >= self.vimax_pu:
             raise ValueError("EXST1: vimin_pu must be smaller than vimax_pu")
-
-    @property
-    def _seconds(self):
-        return self.tr_s, self.tb_s, self.ta_s, self.tf_s
+        self._keep(_seconds=(self.tr_s, self.tb_s, self.ta_s, self.tf_s), _filters=self.tr_s > 0,
+                   _share=_share(self.tc_s, self.tb_s), _back=self.kf / self.tf_s)
 
     def _drives(self, reference, volts, current, states):
         measured, lead, amplifier, feedback = states
-        error = reference - (measured if self.tr_s else volts) - self.kf / self.tf_s * (amplifier - feedback)
-        y, to_lead = _lead_lag(_between(self.vimin_pu, error, self.vimax_pu), lead, self.tc_s, self.tb_s)
-        return volts - measured, to_lead, self.ka * y - amplifier, amplifier - feedback
+        change = amplifier - feedback
+        error = reference - (measured if self._filters else volts) - self._back * change
+        y, to_lead = _lead_lag(_between(self.vimin_pu, error, self.vimax_pu), lead, self._share)
+        return volts - measured, to_lead, self.ka * y - amplifier, change
 
     def _field(self, volts, current, states):
         less = self.kc * current
@@ -302,29 +342,27 @@ class ESDC1A(_Exciter):
     def __post_init__(self):
         self._check(positive=("ka", "ta_s", "te_s", "tf_s"), zero=("kf", "tb_s", "tc_s", "tr_s", "se1", "se2"),
                     empty=("ke", "emin_pu"))
-        object.__setattr__(self, "_curve", self._saturates())
-
-    @property
-    def _seconds(self):
-        return self.tr_s, self.tb_s, self.ta_s, self.te_s, self.tf_s
+        self._keep(_seconds=(self.tr_s, self.tb_s, self.ta_s, self.te_s, self.tf_s), _filters=self.tr_s > 0,
+                   _share=_share(self.tc_s, self.tb_s), _back=self.kf / self.tf_s, _curve=self._saturates())
 
     def _holds(self, efd):
         """Output of the regulator that keeps this field voltage."""
         start, steep = self._curve
-        return self.ke * efd + (steep * (efd - start) ** 2 if efd > start else 0.0)
+        return self.ke * efd + steep * np.maximum(efd - start, 0.0) ** 2
 
     def _drives(self, reference, volts, current, states):
         measured, lead, regulator, efd, feedback = states
-        error = reference - (measured if self.tr_s else volts) - self.kf / self.tf_s * (efd - feedback)
-        y, to_lead = _lead_lag(error, lead, self.tc_s, self.tb_s)
+        change = efd - feedback
+        error = reference - (measured if self._filters else volts) - self._back * change
+        y, to_lead = _lead_lag(error, lead, self._share)
         low, high = self._limits_at(volts)
         grows = _between(low, regulator, high) - self._holds(efd)
         if self.emin_pu is not None:
             grows = _above(self.emin_pu, efd, grows)
-        return volts - measured, to_lead, self.ka * y - regulator, grows, efd - feedback
+        return volts - measured, to_lead, self.ka * y - regulator, grows, change
 
     def _field(self, volts, current, states):
-        return states[3] if self.emin_pu is None else max(states[3], self.emin_pu)
+        return states[3] if self.emin_pu is None else np.maximum(states[3], self.emin_pu)
 
     def _load(self, volts, efd):
         return self._holds(efd)
@@ -373,13 +411,8 @@ class ESDC2A(ESDC1A):
 
 def _rectified(load):
     """Share of its voltage without load that a diode rectifier gives, see IEEE Std 421.5."""
-    if load <= 0:
-        return 1.0
-    if load <= 0.433:
-        return 1 - 0.577 * load
-    if load < 0.75:
-        return math.sqrt(0.75 - load ** 2)
-    return max(1.732 * (1 - load), 0.0)
+    light, heavy = 1 - 0.577 * np.maximum(load, 0.0), np.maximum(1.732 * (1 - load), 0.0)
+    return np.where(load <= 0.433, light, np.where(load < 0.75, np.sqrt(np.maximum(0.75 - load ** 2, 0.0)), heavy))
 
 
 @dataclass(frozen=True)
@@ -418,18 +451,14 @@ class ESAC1A(_Exciter):
 
     _states = "_measured", "_lead", "_regulator", "_alternator", "_feedback"
     _limited, _ends, _what = 2, ("vamin_pu", "vamax_pu"), "regulator output"
-    _loaded = True
 
     def __post_init__(self):
         self._check(positive=("ka", "ta_s", "te_s", "tf_s"),
                     zero=("kf", "kc", "kd", "tb_s", "tc_s", "tr_s", "se1", "se2"))
         if self.vrmin_pu >= self.vrmax_pu:
             raise ValueError("ESAC1A: vrmin_pu must be smaller than vrmax_pu")
-        object.__setattr__(self, "_curve", self._saturates())
-
-    @property
-    def _seconds(self):
-        return self.tr_s, self.tb_s, self.ta_s, self.te_s, self.tf_s
+        self._keep(_seconds=(self.tr_s, self.tb_s, self.ta_s, self.te_s, self.tf_s), _filters=self.tr_s > 0,
+                   _share=_share(self.tc_s, self.tb_s), _back=self.kf / self.tf_s, _curve=self._saturates())
 
     @property
     def _range(self):
@@ -442,19 +471,20 @@ class ESAC1A(_Exciter):
     def _holds(self, volts, current):
         """Output of the regulator that keeps this voltage of the alternator."""
         start, steep = self._curve
-        return self.ke * volts + (steep * (volts - start) ** 2 if volts > start else 0.0) + self.kd * current
+        return self.ke * volts + steep * np.maximum(volts - start, 0.0) ** 2 + self.kd * current
 
     def _drives(self, reference, volts, current, states):
         measured, lead, regulator, alternator, feedback = states
         load = self._holds(alternator, current)
-        error = reference - (measured if self.tr_s else volts) - self.kf / self.tf_s * (load - feedback)
-        y, to_lead = _lead_lag(error, lead, self.tc_s, self.tb_s)
+        change = load - feedback
+        error = reference - (measured if self._filters else volts) - self._back * change
+        y, to_lead = _lead_lag(error, lead, self._share)
         grows = _between(self.vrmin_pu, self._clip(regulator), self.vrmax_pu) - load
-        return (volts - measured, to_lead, self.ka * y - regulator, _above(0.0, alternator, grows), load - feedback)
+        return volts - measured, to_lead, self.ka * y - regulator, _above(0.0, alternator, grows), change
 
     def _field(self, volts, current, states):
-        volts = states[3]
-        return volts * _rectified(self.kc * current / volts) if volts > 0 else 0.0
+        volts = np.maximum(states[3], NOTHING)  # a dead alternator gives no field voltage
+        return volts * _rectified(self.kc * current / volts)
 
     def _alternator(self, efd):
         """Its voltage in steady state, where the field current equals the field voltage."""
@@ -493,6 +523,10 @@ class _Governor(_Control):
     def _power(self, faster, states):
         raise NotImplementedError
 
+    def _work(self, reference, faster, states):
+        """Power of the turbine and drives."""
+        return self._power(faster, states), self._drives(reference, faster, states)
+
     def _at_rest(self, faster, power):
         """Reference and states that give this power in steady state, at this deviation of the speed."""
         raise NotImplementedError
@@ -523,10 +557,7 @@ class TGOV1(_Governor):
         self._check(positive=("r_pu", "t1_s"), zero=("t2_s", "t3_s", "dt_pu"))
         if self.t2_s and not self.t3_s:
             raise ValueError("TGOV1: t3_s must be positive if t2_s is")
-
-    @property
-    def _seconds(self):
-        return self.t1_s, self.t3_s
+        self._keep(_seconds=(self.t1_s, self.t3_s), _share=self.t2_s / self.t3_s if self.t3_s else 1.0)
 
     def _drives(self, reference, faster, states):
         valve, turbine = states
@@ -534,7 +565,7 @@ class TGOV1(_Governor):
 
     def _power(self, faster, states):
         valve, turbine = self._clip(states[0]), states[1]
-        return turbine + (self.t2_s / self.t3_s if self.t3_s else 1.0) * (valve - turbine) - self.dt_pu * faster
+        return turbine + self._share * (valve - turbine) - self.dt_pu * faster
 
     def _at_rest(self, faster, power):
         valve = power + self.dt_pu * faster
@@ -566,14 +597,11 @@ class GAST(_Governor):
 
     def __post_init__(self):
         self._check(positive=("r_pu", "t1_s", "t2_s", "t3_s"), zero=("kt", "dt_pu"))
-
-    @property
-    def _seconds(self):
-        return self.t1_s, self.t2_s, self.t3_s
+        self._keep(_seconds=(self.t1_s, self.t2_s, self.t3_s))
 
     def _drives(self, reference, faster, states):
         valve, turbine, exhaust = states
-        wanted = min(reference - faster / self.r_pu, self.at_pu + self.kt * (self.at_pu - exhaust))
+        wanted = np.minimum(reference - faster / self.r_pu, self.at_pu + self.kt * (self.at_pu - exhaust))
         return wanted - valve, self._clip(valve) - turbine, turbine - exhaust
 
     def _power(self, faster, states):
@@ -623,10 +651,7 @@ class HYGOV(_Governor):
     def __post_init__(self):
         self._check(positive=("r_pu", "r_temp_pu", "tr_s", "tf_s", "tg_s", "velm_pu", "tw_s", "at"),
                     zero=("gmin_pu", "dt_pu", "qnl_pu"))
-
-    @property
-    def _seconds(self):
-        return self.tf_s, 1.0, self.tg_s, self.tw_s
+        self._keep(_seconds=(self.tf_s, 1.0, self.tg_s, self.tw_s))
 
     @property
     def _droop(self):
@@ -638,11 +663,11 @@ class HYGOV(_Governor):
         missing = self.r_pu * (reference / self.at + self.qnl_pu - wanted) - faster - error
         speed = (error + self.tr_s / self.tf_s * missing) / (self.r_temp_pu * self.tr_s)
         return (missing, _between(-self.velm_pu, speed, self.velm_pu), wanted - gate,
-                1 - (flow / max(gate, SHUT)) ** 2)
+                1 - (flow / np.maximum(gate, SHUT)) ** 2)
 
     def _power(self, faster, states):
         _, _, gate, flow = states
-        head = (flow / max(gate, SHUT)) ** 2
+        head = (flow / np.maximum(gate, SHUT)) ** 2
         return self.at * head * (flow - self.qnl_pu) - self.dt_pu * gate * faster
 
     def _at_rest(self, faster, power):
@@ -691,10 +716,9 @@ class IEEEG1(_Governor):
         if not whole > 0:
             raise ValueError("IEEEG1: the shares k1, k3, k5 and k7 must have a positive sum")
         lags = [seconds for seconds, _ in stages if seconds]  # the others pass the steam at once
-        object.__setattr__(self, "_stages", stages)
-        object.__setattr__(self, "_whole", whole)
-        object.__setattr__(self, "_seconds", (1.0, self.t1_s, *lags))
-        object.__setattr__(self, "_states", ("_valve", "_lead", *(f"_stage{k}" for k in range(1, len(lags) + 1))))
+        self._keep(_seconds=(1.0, self.t1_s, *lags), _share=_share(self.t2_s, self.t1_s), _whole=whole,
+                   _stages=[(seconds > 0, share) for seconds, share in stages],
+                   _states=("_valve", "_lead", *(f"_stage{k}" for k in range(1, len(lags) + 1))))
 
     @property
     def _droop(self):
@@ -702,7 +726,7 @@ class IEEEG1(_Governor):
 
     def _drives(self, reference, faster, states):
         valve, lead, *lags = states
-        y, to_lead = _lead_lag(faster, lead, self.t2_s, self.t1_s)
+        y, to_lead = _lead_lag(faster, lead, self._share)
         moves = (reference / self._whole - self.k * y - valve) / self.t3_s
         flow, drives = self._clip(valve), []
         for state in lags:
@@ -712,10 +736,10 @@ class IEEEG1(_Governor):
 
     def _power(self, faster, states):
         flow, lags, power = self._clip(states[0]), iter(states[2:]), 0.0
-        for seconds, share in self._stages:
-            if seconds:
+        for late, share in self._stages:
+            if late:
                 flow = next(lags)
-            power += share * flow
+            power = power + share * flow
         return power
 
     def _at_rest(self, faster, power):
@@ -727,12 +751,15 @@ class IEEEG1(_Governor):
 class _Stabilizer(_Control):
     """Adds a signal to the voltage error of the exciter. ``x`` is its input."""
 
-    def _drives(self, x, states):
+    def _work(self, x, volts, states):
+        """What it adds, and what drives its states. ``volts`` is the voltage of the terminals."""
         raise NotImplementedError
 
     def _signal(self, x, volts, states):
-        """What it adds. ``volts`` is the voltage of the terminals."""
-        raise NotImplementedError
+        return self._work(x, volts, states)[0]
+
+    def _drives(self, x, states):
+        return self._work(x, 1.0, states)[1]
 
     def _at_rest(self, x):
         """States in steady state with the input x."""
@@ -796,10 +823,11 @@ class IEEEST(_Stabilizer):
             if lag:
                 names.append(name)
                 seconds.append(lag)
-        for name, value in dict(_order=order, _below=[c / scale ** k for k, c in enumerate(below[:-1])],
-                                _above=[c / scale ** k for k, c in enumerate(above)], _states=(*names, "_washout"),
-                                _seconds=(*seconds, self.t6_s)).items():
-            object.__setattr__(self, name, value)
+        self._keep(_order=order, _below=[c / scale ** k for k, c in enumerate(below[:-1])],
+                   _above=[c / scale ** k for k, c in enumerate(above)], _states=(*names, "_washout"),
+                   _seconds=(*seconds, self.t6_s), _gain=self.ks * self.t5_s / self.t6_s,
+                   _shares=[_share(self.t1_s, self.t2_s), _share(self.t3_s, self.t4_s)],
+                   _window=(self.vcl_pu, self.vcu_pu or math.inf) if self.vcl_pu or self.vcu_pu else None)
 
     def _passed(self, x, states):
         """Input of the washout, and the drives of all states before it."""
@@ -809,21 +837,22 @@ class IEEEST(_Stabilizer):
             chain.append(x - sum(c * z for c, z in zip(self._below, chain)))
             drives += chain[1:]
             x = sum(c * z for c, z in zip(self._above, chain))
-        for lead, lag in ((self.t1_s, self.t2_s), (self.t3_s, self.t4_s)):
-            if lag:
-                x, drive = _lead_lag(x, next(states), lead, lag)
+        for share in self._shares:
+            if share is not None:
+                x, drive = _lead_lag(x, next(states), share)
                 drives.append(drive)
         return x, drives
 
-    def _drives(self, x, states):
+    def _work(self, x, volts, states):
         x, drives = self._passed(x, states)
-        return *drives, x - states[-1]
+        left = x - states[-1]  # by the washout
+        signal = self._clip(self._gain * left)
+        if self._window is not None:
+            signal = signal * ((volts >= self._window[0]) & (volts <= self._window[1]))
+        return signal, (*drives, left)
 
-    def _signal(self, x, volts, states):
-        if (self.vcu_pu and volts > self.vcu_pu) or volts < self.vcl_pu:
-            return 0.0
-        x, _ = self._passed(x, states)
-        return self._clip(self.ks * self.t5_s / self.t6_s * (x - states[-1]))
+    def _shape(self):
+        return *super()._shape(), self._order, len(self._above), self._window is None
 
     def _at_rest(self, x):
         return [x if k == 0 or k >= self._order else 0.0 for k in range(len(self._states))]

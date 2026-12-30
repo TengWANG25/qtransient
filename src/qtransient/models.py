@@ -36,6 +36,7 @@ from numbers import Real
 
 import numpy as np
 
+from ._coupling import Family
 from .sources import constant
 
 
@@ -99,9 +100,17 @@ class Placed:
     single: bool  # whether the model gets its voltage as one number
     labels: tuple  # names of the reported currents
 
+    kind = Family  # what calculates models of this kind
+    per_unit = False  # whether it is a machine of this package, whose states are around 1
+
     @property
     def updates(self) -> bool:
         return type(self.model).update is not Model.update
+
+    @property
+    def family(self) -> tuple:
+        """What calculates this model together with others, and its numbers of states and terminals."""
+        return self.kind, len(self.model.states), len(self.nodes)
 
     def start(self, stepper, steps: int) -> "Running":
         """What records this model during one run."""
@@ -121,7 +130,7 @@ class Running:
 
     def __init__(self, data, coupling, steps):
         self.data, self.coupling = data, coupling
-        _, self.model, self.place, _, self.at = next(part for part in coupling.parts if part[0] is data)
+        _, self.model, self.place, self.volts, self.at = next(part for part in coupling.parts if part[0] is data)
         self.names = tuple(self.outputs(0.0, *self.own(coupling.here)))
         self.shown = [k for k, state in enumerate(data.model.states) if not state.startswith("_")]
         self.SIGNALS = (*(state for state in data.model.states if not state.startswith("_")), *self.names)

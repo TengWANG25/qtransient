@@ -307,7 +307,7 @@ def test_blocks_of_the_controls():
     from scipy.integrate import solve_ivp
 
     def response(control, start, *signal):
-        drives = lambda t, x: control._slopes(control._drives(*signal, *[0.0] * isinstance(control, qt.SEXS), x), 0)
+        drives = lambda t, x: control._slopes(control._drives(*signal, *[0.0] * isinstance(control, qt.SEXS), x))
         return solve_ivp(drives, (0, 2.0), start, rtol=1e-10, atol=1e-12, max_step=0.01)
 
     # 0.01 of voltage error passes (1 + s) / (1 + 10 s), then 100 / (1 + 0.05 s)

@@ -102,13 +102,16 @@ class _Point:
     and ``ib`` the branch voltages and currents, ``amps`` the current sources and
     ``iw`` the currents into the ends of transmission lines. ``im`` are the currents
     into machines and user-defined models, ``x`` their states and ``dx`` the slopes of these.
+    ``mutual`` are the voltages of coupled coils times their admittances, ``waves`` what
+    leaves the ends of the lines, and ``ends`` the voltages at the terminals of the models.
     """
 
-    __slots__ = ("vu", "vk", "vb", "ib", "amps", "iw", "im", "x", "dx")
+    __slots__ = ("vu", "vk", "vb", "ib", "amps", "iw", "im", "x", "dx", "mutual", "waves", "ends")
 
-    def __init__(self, vu, vk, vb, ib, amps, iw, im=NOTHING, x=NOTHING, dx=NOTHING):
+    def __init__(self, vu, vk, vb, ib, amps, iw, im=NOTHING, x=NOTHING, dx=NOTHING, mutual=NOTHING, waves=NOTHING,
+                 ends=NOTHING):
         self.vu, self.vk, self.vb, self.ib, self.amps, self.iw = vu, vk, vb, ib, amps, iw
-        self.im, self.x, self.dx = im, x, dx
+        self.im, self.x, self.dx, self.mutual, self.waves, self.ends = im, x, dx, mutual, waves, ends
 
     def towards(self, other, part):
         """Linear interpolation. Only quantities that do not jump are used afterwards."""
@@ -233,6 +236,48 @@ class Stepper:
         self._apply_diodes()
         own = circuit._own()
         self.coupling = Coupling(own, net, dt) if own else None
+        self._join()
+
+    def _join(self):
+        """Put matrices together, so that a step needs few products.
+
+        ``of_unknown`` and ``of_known`` give everything that depends on the node voltages at once, in the order of
+        ``slots``. ``into_nodes`` adds up the currents of the branches, lines, models and sources that leave the nodes.
+        ``ends`` gives the voltages at the terminals of the models alone.
+        """
+        lines, coupling = self.lines, self.coupling
+
+        def form(m):
+            return (m.toarray() if sp.issparse(m) else m) if self.dense else sp.csr_array(m)
+
+        def depend(a, w, ends):
+            parts = {"vb": form(a)}
+            if self.coupled is not None:
+                parts["mutual"] = form(self.coupled @ a)
+            if lines is not None:
+                amps = lines.y @ w
+                parts["iw"], parts["waves"] = form(amps), form(lines.from_v @ w + lines.from_i @ amps)
+            if coupling is not None:
+                parts["ends"] = form(ends.T)
+            return parts
+
+        join, beside = (np.vstack, np.hstack) if self.dense else (
+            lambda parts: sp.csr_array(sp.vstack(parts)), lambda parts: sp.csr_array(sp.hstack(parts)))
+        w_u, w_k = (None, None) if lines is None else (self.w_u, self.w_k)
+        e_u, e_k = (None, None) if coupling is None else (coupling.at_unknown, coupling.at_known)
+        parts = depend(self.a, w_u, e_u)
+        self.ends = parts.get("ends")
+        at = np.cumsum([0, *(part.shape[0] for part in parts.values())])
+        self.slots = {name: slice(first, last) for name, first, last in zip(parts, at, at[1:])}
+        self.of_unknown = join(list(parts.values()))
+        self.of_known = join(list(depend(self.k, w_k, e_k).values()))
+        self.into_nodes = beside([form(m) for m in (
+            self.at, None if w_u is None else w_u.T, e_u, -self.inject if self.currents else None) if m is not None])
+
+    def _parts(self, vu, vk):
+        """What follows from these node voltages, see :meth:`_join`."""
+        out = self.of_unknown @ vu
+        return out + self.of_known @ vk if vk.size else out
 
     # ------------------------------------------------------------- the network
     def zero(self):
@@ -241,10 +286,21 @@ class Stepper:
         ends = 0 if self.lines is None else len(self.lines.nodes)
         p = _Point(np.zeros(self.net.unknown.size), np.zeros(self.net.known.size),
                    np.zeros(nb), np.zeros(nb), np.zeros(len(self.currents)), np.zeros(ends))
+        self._derive(p)
         if self.coupling is not None:
-            count, (_, u, p.im), (*_, y) = self.coupling.count, self.coupling.path[-1], self.coupling.probe
-            p.x, p.dx = u[:count], y[:count]
+            count, (_, u, first), (*_, y) = self.coupling.count, self.coupling.path[-1], self.coupling.probe
+            p.x, p.dx, p.im = u[:count], y[:count], first[count:]
         return p
+
+    def _derive(self, p):
+        """Fill in what follows from the node voltages and the currents of the lines."""
+        parts = self._parts(p.vu, p.vk)
+        if self.coupled is not None:
+            p.mutual = parts[self.slots["mutual"]]
+        if self.lines is not None:
+            p.waves = self.waves.leaving(self.w_u @ p.vu + self.w_k @ p.vk, p.iw)
+        if self.coupling is not None:
+            p.ends = parts[self.slots["ends"]]
 
     def steady_state(self, models):
         """The network in steady state at t = 0, together with those of the models that can tell theirs.
@@ -263,11 +319,12 @@ class Stepper:
             if name in self.injected:
                 p.amps[self.injected[name]] = source.last
         p.vu, p.vk, p.vb, p.ib = v[net.unknown], v[net.known], v[net.br_a] - v[net.br_c], ib
+        self._derive(p)
         if self.coupling is not None:
-            self.coupling.connect(self.coupling.volts(p.vu, p.vk),
+            self.coupling.connect(p.ends,
                                   [(device.running, device.states) for device in devices if device.states is not None])
-            _, u, p.im = self.coupling.path[-1]
-            p.x, p.dx = u[:self.coupling.count], self.coupling.probe[2][:self.coupling.count]
+            count, (_, u, first), (*_, y) = self.coupling.count, self.coupling.path[-1], self.coupling.probe
+            p.x, p.dx, p.im = u[:count], y[:count], first[count:]
         return p
 
     def _nodal(self, y):
@@ -366,43 +423,50 @@ class Stepper:
         ``past`` is the part of the states of the models that is known beforehand.
         """
         if sources is None:
-            vk = np.array([wf(t) for wf in self.ideal], dtype=float)
+            vk = np.array([wf(t) for wf in self.ideal], dtype=float) if self.ideal else NOTHING
             series = [wf(t) for _, wf in self.norton]
-            amps = np.array([wf(t) for wf in self.currents], dtype=float)
+            amps = np.array([wf(t) for wf in self.currents], dtype=float) if self.currents else NOTHING
         else:
             vk, series, amps = sources
         for (b, _), value in zip(self.norton, series):
             self.emf[b] = value
-        prescribed = self.k @ vk if vk.size else 0.0
-        drive = matrix.y * (prescribed - self.emf) + history
-        if self.coupled is not None and vk.size:
-            drive = drive + matrix.ratio * (self.coupled @ prescribed)
-        b = -(self.at @ drive)
+        y, slots, coupling, lines = matrix.y, self.slots, self.coupling, self.lines
+        if self.norton or self.diodes.size:
+            history = history - y * self.emf
+        drive, arriving = history, None if lines is None else self.waves.arriving(t / self.dt)
+        given = self.of_known @ vk if vk.size else None  # what the prescribed voltages do
+        if given is not None:
+            drive = drive + y * given[slots["vb"]]
+            if self.coupled is not None:
+                drive = drive + matrix.ratio * given[slots["mutual"]]
+        flows = [drive]
+        if lines is not None:
+            flows.append(arriving if given is None else arriving + given[slots["iw"]])
+        if coupling is not None:
+            guess, response = coupling.predict(t), self._response(matrix)
+            flows.append(guess)
         if amps.size:
-            b = b + self.inject @ amps
-        iw = im = x = dx = NOTHING
-        if self.lines is not None:
-            iw = self.waves.arriving(t / self.dt) + self.lines.y @ (self.w_k @ vk)
-            b = b - iw @ self.w_u
-        if self.coupling is None:
-            vu = matrix.solve(b)
-        else:
-            guess, response = self.coupling.predict(t), self._response(matrix)
-            vu = matrix.solve(b - self.coupling.at_unknown @ guess)
-            im, x, dx = self.coupling.solve(response, self.coupling.volts(vu, vk), guess, past, t)
+            flows.append(amps)
+        b = -(self.into_nodes @ (np.concatenate(flows) if len(flows) > 1 else drive))
+        vu, iw, im, x, dx, mutual, waves, ends = matrix.solve(b), *[NOTHING] * 7
+        if coupling is not None:
+            volts = self.ends @ vu if given is None else self.ends @ vu + given[slots["ends"]]
+            im, x, dx = coupling.solve(response, volts, guess, past, t)
             vu = vu - response.nodes @ (im - guess)
         self.solves += 1
-        own = self.a @ vu
-        ib = matrix.y * own + drive
+        parts = self.of_unknown @ vu
+        if given is not None:
+            parts = parts + given
+        vb = parts[slots["vb"]]
+        ib = y * vb + history
         if self.coupled is not None:
-            ib = ib + matrix.ratio * (self.coupled @ own)
-        if self.lines is not None:
-            iw = iw + self.lines.y @ (self.w_u @ vu)
-        return _Point(vu, vk, own + prescribed, ib, amps, iw, im, x, dx)
-
-    def leaving(self, p):
-        """The waves that leave the ends of the lines at this point."""
-        return self.waves.leaving(self.w_u @ p.vu + self.w_k @ p.vk, p.iw)
+            mutual = parts[slots["mutual"]]
+            ib = ib + matrix.ratio * mutual
+        if lines is not None:
+            iw, waves = arriving + parts[slots["iw"]], lines.from_i @ arriving + parts[slots["waves"]]
+        if coupling is not None:
+            ends = parts[slots["ends"]]
+        return _Point(vu, vk, vb, ib, amps, iw, im, x, dx, mutual, waves, ends)
 
     def remember(self, step, p):
         """Keep the waves of this sample.
@@ -413,7 +477,7 @@ class Stepper:
         """
         if self.lines is None:
             return
-        w = self.leaving(p)
+        w = p.waves.copy() if self.jumps else p.waves
         for t, jump in self.jumps:
             early = 0.5 - (t / self.dt - (step - 1))
             if early > 0:
@@ -427,7 +491,7 @@ class Stepper:
         """Point one step width after p."""
         through = matrix.dynamic * p.vb
         if self.coupled is not None:
-            through = through + matrix.ratio * (self.coupled @ p.vb)
+            through = through + matrix.ratio * p.mutual
         past = p.x + matrix.ratio * self.dt / 2 * p.dx if p.x.size else p.x
         return self._solve(matrix, self.sign * (p.ib + through), t, past)
 
@@ -594,7 +658,7 @@ class Stepper:
             return float(p.iw[ends.index(name)])
         own = {} if self.coupling is None else self.coupling.place
         if name in own:
-            return float(p.im[own[name]])
+            return self.coupling.current(name, p.im)
         inside = [label for label in [*self.terminals, *ends, *own] if label.startswith(f"{name}.")]
         if inside:
             raise KeyError(f"{name!r} has several currents: {', '.join(inside)}")
@@ -691,7 +755,7 @@ class Stepper:
         if self.new:
             self.changed = ta
             if self.lines is not None:
-                self.jumps.append((ta, self.leaving(q) - self.leaving(p)))
+                self.jumps.append((ta, q.waves - p.waves))
         self.new = False
         yield p, q, ta, ta + short
         r = self.euler(matrix, q, ta + 2 * short)
@@ -777,9 +841,11 @@ def _run(circuit, m, Now, controls, steps, start, started):
     """The loop over all samples, and the results."""
     net, dt = m.net, m.dt
     t = dt * np.arange(steps + 1)
+    times = t.tolist()
     if m.queue and (max(m.queue)[0] >= t[-1] or _coincident(max(m.queue)[0], t[-1])):
         raise ValueError("events must occur before t_end")
     models = [data.start(m, steps) for data in circuit._controlled.values()]
+    singles = [model for model in models if not getattr(model, "together", False)]  # their family measures the others
     p = _pscad_sample(m) if start == "pscad" else m.steady_state(models) if m.steady else m.zero()
     vu, vk, ib, amps, iw, im = (np.zeros((steps + 1, part.size)) for part in (p.vu, p.vk, p.ib, p.amps, p.iw, p.im))
     vu[0], vk[0], ib[0], amps[0], iw[0], im[0] = p.vu, p.vk, p.ib, p.amps, p.iw, p.im
@@ -788,25 +854,27 @@ def _run(circuit, m, Now, controls, steps, start, started):
     coupling = m.coupling
     damp = False
     for k in range(steps + 1):
-        here = float(t[k])
+        here = times[k]
         while m.due(here):
             m.change(heapq.heappop(m.queue)[2])
         if controls or models:
             now._move(k, here, p)
             if coupling is not None:
                 coupling.move(p)
-            for model in models:
+                for family in coupling.families:
+                    family.measure(now, coupling)
+            for model in singles:
                 model.measure(now)
             for call in controls:
                 call(now)
-            for model in models:
+            for model in singles:
                 model.act(now)
         fresh = m.commit(here) or damp
         if k == steps:
             break
         if coupling is not None and coupling.renewed(bool(controls), p):
             fresh = m.new = True
-        there = float(t[k + 1])
+        there = times[k + 1]
         for source in m.sources.values():
             source.advance(here, there - here)
         p, damp = m.advance(p, fresh, here, there)
@@ -834,9 +902,10 @@ def _run(circuit, m, Now, controls, steps, start, started):
         currents.update((name, iw[:, j]) for j, name in enumerate(m.lines.currents))
         imbalance, total = imbalance + iw @ m.w_u, total + np.abs(iw) @ m.w_u
     if coupling is not None:
+        im = coupling.per_phase(im)
         currents.update((name, im[:, j]) for name, j in coupling.place.items())
-        imbalance = imbalance + im @ coupling.at_unknown.T
-        total = total + np.abs(im) @ np.abs(coupling.at_unknown.T)
+        imbalance = imbalance + im @ coupling.phases_unknown.T
+        total = total + np.abs(im) @ np.abs(coupling.phases_unknown.T)
     scale = np.linalg.norm(total, axis=1)
     residual = np.linalg.norm(imbalance, axis=1)
     return SimulationResult(

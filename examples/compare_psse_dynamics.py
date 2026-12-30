@@ -2,7 +2,7 @@
 
 PowerSimulationsDynamics.jl, a simulator of NREL, keeps RAW and DYR files of small systems together
 with what PSS/E calculated from them. This script reads those files, runs the same events and
-compares the curves, which takes about 15 minutes:
+compares the curves, which takes about 11 minutes:
 
     git clone https://github.com/NREL-Sienna/PowerSimulationsDynamics.jl
     python examples/compare_psse_dynamics.py PowerSimulationsDynamics.jl --out benchmark-run
@@ -225,12 +225,12 @@ class Machine:
                 (self.governor, lambda c, x: c._drives(self.wanted, faster, x), lambda c: c._limits)):
             if control:
                 x, (low, high), k = places[id(control)], limits(control), control._limited
-                slopes = control._slopes(drives(control, x), 0)
+                slopes = control._slopes(drives(control, x))
                 if k is not None:  # it comes to rest just behind its limit, without a jump
                     beyond = x[k] - high if slopes[k] > 0 else low - x[k]
                     slopes[k] *= min(max(1 - beyond / 1e-4, 0.0), 1.0)
                 out += slopes
-        return out + (self.stabilizer._slopes(last, 0) if self.stabilizer else []), efd
+        return out + (self.stabilizer._slopes(last) if self.stabilizer else []), efd
 
 
 def phasors(case, grid, dynamics, times):
