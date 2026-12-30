@@ -1,4 +1,4 @@
-# Unreleased
+# 1.0.0rc11 (30 December 2026)
 
 - Choose the results that a run keeps. With `simulate(..., keep=["16?", "line 16-17.start", "*.rpm"])` it keeps the voltages at bus 16, the currents into a line and the speeds of all generators, and nothing else. So the memory of a long run no longer grows with the size of the network. Controls can still read everything. See the [guide](docs/case_to_circuit.md#large-networks).
 - Need less memory without a choice too. At the end of a run with machines, controls or events its results were in memory two or three times, and now they are there once. For a tenth of a second in a [model of the western grid of North America](docs/psse.md#read-dynamic-data) with 109 generators the memory grows by about 130 MB instead of 320 MB. All voltages, currents and signals stay the same bit by bit.

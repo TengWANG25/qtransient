@@ -209,7 +209,7 @@ python examples/compare_andes_ieee39.py --out benchmark-run
 
 ## Large networks
 
-By default a run keeps every voltage, current and signal, and each value needs 8 bytes at every step. For a long run or a large network, name the results that you need with `keep`.
+By default a run keeps every voltage, current and signal, and each value needs 8 bytes at every step. For a long run or a large network, name the results that you need with `keep`. This option needs version 1.0.0rc11 or later.
 
 ```python
 from pypower.api import case39
