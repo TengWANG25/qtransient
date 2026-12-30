@@ -2,7 +2,7 @@
 
 - Run grids with many synchronous generators much faster. The simulation now calculates all generators of a circuit together, and their exciters, governors and stabilizers by kind. A step of the IEEE 118-bus grid with 54 generators takes 0.7 ms instead of 10 ms. In a [model of the western grid of North America](docs/psse.md#read-dynamic-data) with 109 generators and 37 inverters it takes 3 ms instead of 57 ms. The two-area system with four generators runs three times as fast. See the [run times](docs/synchronous_generator.md#speed).
 - Run motors, inverters and user-defined models faster too. A better first guess and a shorter way to the solution of each step save between 4 and 38 % of the time.
-- Results no longer agree with earlier versions bit by bit where a circuit has machines, inverters or user-defined models. They agree to within the tolerance of the solution. In 216 random circuits with generators, controls, motors, inverters and faults the voltages are within 8e-9 of the largest voltage in 1.0.0rc9. The comparison with PSS/E gives the same differences as before.
+- Results no longer agree with earlier versions bit by bit where a circuit has machines, inverters or user-defined models. They agree to within the tolerance of the solution. In 352 random circuits with generators, controls, motors, inverters and faults the voltages differ from those of 1.0.0rc9 by at most 1.1e-8 of the largest one. The comparison with PSS/E gives the same differences as before.
 
 # 1.0.0rc9 (29 December 2026)
 
