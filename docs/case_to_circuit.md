@@ -209,14 +209,44 @@ python examples/compare_andes_ieee39.py --out benchmark-run
 
 ## Large networks
 
-Times are those of one thread of a cloud machine, for a 50 µs step. A run keeps all voltages and currents, which needs memory.
+By default a run keeps every voltage, current and signal, and each value needs 8 bytes at every step. For a long run or a large network, name the results that you need with `keep`.
 
-| Network | Generators | Convert and start | One step with voltage sources | One step with typical machines | Memory for each second |
+```python
+from pypower.api import case39
+
+import qtransient as qt
+from qtransient import powerflow as pf
+
+case = pf.from_ppc(case39(), "IEEE 39-bus")
+net = pf.to_circuit(case, frequency_hz=60, machines="typical")
+run = qt.simulate(net, dt=50e-6, t_end=1, start="steady",
+                  keep=["16?", "line 16-17.start", "*.rpm"])
+print(", ".join([*run.nodes, *run.currents]))
+print(len(run.signals), "signals, the first is", list(run.signals)[0])
+```
+
+```text
+16a, 16b, 16c, line 16-17.start.a, line 16-17.start.b, line 16-17.start.c
+10 signals, the first is generator 30.rpm
+```
+
+| Entry | What the run keeps |
+| --- | --- |
+| `"16a"` | The voltage of this node. In the same way you name an element or a signal |
+| `"16?"` | The voltages at bus 16. `?` stands for one character |
+| `"line 16-17.start"` | The three currents into this end of the line. A name also stands for everything that follows it after a dot, so `"generator 35"` means all currents and signals of this generator |
+| `"*.rpm"` | The speeds of all generators. `*` stands for any number of characters |
+
+These results need 2.6 MB for the second, and all results 105 MB. [Controls](control.md) can still read every voltage, current and signal, and what they record is kept in any case. If nothing has one of the names, the run stops before it begins.
+
+The table has the median times on one thread of a cloud machine, for a 50 µs step. The start is that with typical machines.
+
+| Network | Generators | Convert and start | One step with voltage sources | One step with typical machines | Memory for each second with all results |
 | --- | --- | --- | --- | --- | --- |
-| IEEE 39-bus | 10 | 0.03 s | 0.1 ms | 0.8 ms | 0.1 GB |
-| IEEE 118-bus | 54 | 0.14 s | 0.3 ms | 8 ms | 0.4 GB |
-| IEEE 300-bus | 69 | 0.4 s | 0.6 ms | 13 ms | 0.9 GB |
-| [Synthetic grid of Texas](https://github.com/powsybl/powsybl-core/tree/c2a3c5e0ca8624cef9b7bd8bd0bfdf0356411397/psse/psse-model-test/src/main/resources/illinois/synthetic), 2,007 buses | 282 | 0.7 s | 2.7 ms | not measured | 6 GB |
+| IEEE 39-bus | 10 | 0.03 s | 0.1 ms | 0.3 ms | 0.1 GB |
+| IEEE 118-bus | 54 | 0.08 s | 0.3 ms | 0.5 ms | 0.4 GB |
+| IEEE 300-bus | 69 | 0.2 s | 0.5 ms | 1.1 ms | 0.9 GB |
+| [Synthetic grid of Texas](https://github.com/powsybl/powsybl-core/tree/c2a3c5e0ca8624cef9b7bd8bd0bfdf0356411397/psse/psse-model-test/src/main/resources/illinois/synthetic), 2,007 buses | 282 | 2.6 s | 3 ms | 15 ms | 6 GB |
 
 ## Limits
 

@@ -1,3 +1,9 @@
+# Unreleased
+
+- Choose the results that a run keeps. With `simulate(..., keep=["16?", "line 16-17.start", "*.rpm"])` it keeps the voltages at bus 16, the currents into a line and the speeds of all generators, and nothing else. So the memory of a long run no longer grows with the size of the network. Controls can still read everything. See the [guide](docs/case_to_circuit.md#large-networks).
+- Need less memory without a choice too. At the end of a run with machines, controls or events its results were in memory two or three times, and now they are there once. For a tenth of a second in a [model of the western grid of North America](docs/psse.md#read-dynamic-data) with 109 generators the memory grows by about 130 MB instead of 320 MB. All voltages, currents and signals stay the same bit by bit.
+- Correct the table of [large networks](docs/case_to_circuit.md#large-networks). Its times were still those from before 1.0.0rc10, so those with typical machines were 3 to 15 times too long.
+
 # 1.0.0rc10 (30 December 2026)
 
 - Run grids with many synchronous generators much faster. The simulation now calculates all generators of a circuit together, and their exciters, governors and stabilizers by kind. A step of the IEEE 118-bus grid with 54 generators takes 0.7 ms instead of 10 ms. In a [model of the western grid of North America](docs/psse.md#read-dynamic-data) with 109 generators and 37 inverters it takes 3 ms instead of 57 ms. The two-area system with four generators runs three times as fast. See the [run times](docs/synchronous_generator.md#speed).
