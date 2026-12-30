@@ -181,7 +181,7 @@ Of 61 different files from the repositories of [ANDES](https://github.com/CURENT
 | [Nordic 44](https://github.com/CURENT/andes/tree/84700fe666d6dc085abfc028bd607d17d9b18c27/andes/cases/nordic44) | 44 | 80 | 53 STAB2A, 12 IEEET2, 30 IEESGO |
 | [WECC, reduced to 240 buses](https://github.com/NREL-Sienna/PowerSimulationsDynamics.jl/tree/03acde980eaae3e6c41a71958bce1556d05c1ab9/test/data_tests) | 243 | 109, and 37 inverters | None |
 
-The [whole table](../benchmarks/psse_dyr_files.csv) names every file. Runs with many machines are slow: a time step of the last grid takes about 0.06 s, so a second of simulated time takes 20 minutes at 50 µs.
+The [whole table](../benchmarks/psse_dyr_files.csv) names every file. A time step of the last grid takes about 3 ms, so a second of simulated time takes a minute at 50 µs.
 
 ### Limits of the reader
 

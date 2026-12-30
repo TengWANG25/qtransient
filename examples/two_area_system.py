@@ -1,7 +1,7 @@
 """Two areas oscillate against each other after a line between them trips.
 
 Run python examples/two_area_system.py from the checkout. The simulation needs only NumPy
-and SciPy and takes about a minute. If Matplotlib is installed, the results are also saved as
+and SciPy and takes about 15 seconds. If Matplotlib is installed, the results are also saved as
 two_area_system.png. Use --out DIR to save them elsewhere.
 
 This is the two-area system of P. Kundur, Power System Stability and Control, example 12.6.

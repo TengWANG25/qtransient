@@ -352,11 +352,15 @@ The [script that drew the cases](../examples/pscad/run_generator_benchmark.py) r
 
 | Run | Time per step |
 | --- | ---: |
-| One generator | 0.39 ms |
-| 5 generators | 0.79 ms |
-| 20 generators | 2.5 ms |
+| One generator | 0.24 ms |
+| 5 generators | 0.25 ms |
+| 20 generators | 0.34 ms |
+| 20 generators with ten kinds of controls | 0.90 ms |
+| 100 generators | 1.0 ms |
 
-These are medians of seven runs with 2,000 steps each, on one thread of a cloud machine with an Intel Xeon processor at 2.8 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. The generators have an exciter and a governor each. They pick up a common load through cables of their own.
+These are medians of seven runs with 2,000 steps each, on one thread of a cloud machine with an Intel Xeon processor at 2.1 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. The generators have an exciter and a governor each, all of the same two kinds except in the fourth row. They pick up a common load through cables of their own.
+
+All generators of a circuit are calculated together. Their data and states stand side by side in arrays, and so do exciters, governors and stabilizers of the same kind. So twenty machines take only 1.4 times as long as one. Every further kind of control takes a time of its own.
 
 ## Limits
 
