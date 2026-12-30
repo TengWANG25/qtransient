@@ -236,11 +236,11 @@ The [script that drew the cases](../examples/pscad/run_motor_benchmark.py) runs 
 
 | Run | Time per step |
 | --- | ---: |
-| One motor | 0.19 ms |
-| 5 motors | 0.27 ms |
-| 20 motors | 0.74 ms |
+| One motor | 0.10 ms |
+| 5 motors | 0.16 ms |
+| 20 motors | 0.42 ms |
 
-These are medians of seven runs with 2,000 steps each, on one thread of a cloud machine with an Intel Xeon processor at 2.8 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. Each motor has a cable of its own to a 480 V bus.
+These are medians of seven runs with 2,000 steps each, on one thread of a cloud machine with an Intel Xeon processor at 2.1 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. Each motor has a cable of its own to a 480 V bus.
 
 ## Limits
 

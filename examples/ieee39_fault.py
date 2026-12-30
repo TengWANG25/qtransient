@@ -1,7 +1,7 @@
 """A fault in the IEEE 39-bus system, from its power flow case to a run with three phases.
 
 Run python examples/ieee39_fault.py from the checkout. It needs PYPOWER for the case
-(pip install pypower) and takes about a minute. If Matplotlib is installed, the results are also
+(pip install pypower) and takes about half a minute. If Matplotlib is installed, the results are also
 saved as ieee39_fault.png. Use --out DIR to save them elsewhere.
 
 qtransient.powerflow.to_circuit turns the case into a circuit with 34 lines, 12 transformers, 21

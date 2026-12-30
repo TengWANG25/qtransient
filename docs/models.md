@@ -110,7 +110,7 @@ net.add_model("servers", "bus", Servers())
 for end in (21.5e-3, 25e-3):
     fault = [qt.SwitchEvent(20e-3, "fault", True), qt.SwitchEvent(end, "fault", False)]
     run = qt.simulate(net, dt=10e-6, t_end=50e-3, events=fault)
-    print(f"fault of {1e3 * end - 20:.1f} ms: {run.i('servers')[-1]:.1f} A at the end")
+    print(f"fault of {1e3 * end - 20:.1f} ms: {abs(run.i('servers')[-1]):.1f} A at the end")
 ```
 
 ```text
@@ -205,7 +205,9 @@ $$
 
 where $g$ gives the currents and $f$ the derivatives of the states. For the trapezoidal rule with the step $h$ the weight $w$ is $h/2$, and $\tilde x$ is $x + w f$ of the last sample.
 
-Newton's method solves all these equations at once for $v$ and $x$. The Jacobian comes from finite differences, so you do not have to write it. The iteration starts from values that are extrapolated from the last samples. It stops when the error is below 1e-10 of the largest voltages and states so far. A line search (Deuflhard, 1974) helps with strongly nonlinear devices.
+Newton's method solves all these equations at once for $v$ and $x$. The Jacobian comes from finite differences, so you do not have to write it. It stays the same for many steps. No model acts directly on another one. So every iteration first eliminates the states of each model for itself, and the network then joins the voltages that remain.
+
+The iteration starts from values that are extrapolated from the last four samples. They continue a straight line and, for the built-in machines, also a wave with the rated frequency or twice this frequency. The iteration stops when the error is below 1e-10 of the largest voltages and states so far. Most steps evaluate a model one to three times. A line search (Deuflhard, 1974) helps with strongly nonlinear devices.
 
 The currents $i_0$ are extrapolated from the last samples. So $i - i_0$ is small, and $Z$ does not amplify the error of a quantum solver.
 
@@ -255,12 +257,12 @@ python examples/validate_models.py --out benchmark-run
 
 | Run | Time per step |
 | --- | ---: |
-| DC feeder with a resistor | 14 µs |
-| The same feeder with the servers | 82 µs |
-| One motor of the class `InductionMotor` | 0.21 ms |
-| 20 motors of this class | 1.5 ms |
-| 100 server racks, one model for each | 0.64 ms |
-| 100 server racks in one model | 0.18 ms |
+| DC feeder with a resistor | 13 µs |
+| The same feeder with the servers | 69 µs |
+| One motor of the class `InductionMotor` | 0.15 ms |
+| 20 motors of this class | 0.94 ms |
+| 100 server racks, one model for each | 0.54 ms |
+| 100 server racks in one model | 0.12 ms |
 
 These are medians of seven runs on one thread of a cloud machine with an Intel Xeon processor at 2.1 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. The first row has a control that does nothing, so that it uses the same time loop.
 

@@ -1,7 +1,7 @@
 """Damp the swing between two areas with the stabilizers from a PSS/E file.
 
 Run python examples/two_area_stabilizer.py from the checkout. The simulation needs only NumPy
-and SciPy and takes about four minutes. If Matplotlib is installed, the results are also saved as
+and SciPy and takes about a minute and a half. If Matplotlib is installed, the results are also saved as
 two_area_stabilizer.png. Use --out DIR to save them elsewhere.
 
 two_area.raw and two_area.dyr hold the two-area system of P. Kundur, Power System Stability and

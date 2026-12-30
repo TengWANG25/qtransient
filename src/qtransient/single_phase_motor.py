@@ -16,8 +16,8 @@ from collections import deque
 
 import numpy as np
 
-from .models import Model, Placed
-from .motor import CREEP, LEAK, RotatingLoad, RunningMotor, speed_under_load
+from .models import Model
+from .motor import CREEP, LEAK, PlacedMotor, RotatingLoad, RunningMotor, speed_under_load
 from .sources import as_waveform, constant
 
 #: How the rotation couples the states of a motor in steady state, and the rounds that find its pulsating speed.
@@ -82,6 +82,7 @@ class SinglePhaseMotor(Model):
 
     states = {"_main": 0.0, "_auxiliary": 0.0, "_alpha": 0.0, "_beta": 0.0, "_capacitor": 0.0, "_speed": 0.0,
               "_angle": 0.0, "_count": 1.0}
+    _alternating = tuple(states)[:5]
 
     def __init__(self, *, rated_va, rated_v, frequency_hz, poles, ohms, leakages, core, turns, capacitor_x, inertia_s,
                  load_pu, units):
@@ -220,7 +221,7 @@ class SinglePhaseMotorAtWork(RotatingLoad):
         self.states[:5] = (self.states[:5] + (self.pushed * v).real).tolist()
 
 
-class PlacedSinglePhaseMotor(Placed):
+class PlacedSinglePhaseMotor(PlacedMotor):
     """A motor and its place in a circuit."""
 
     def start(self, stepper, steps):

@@ -13,6 +13,7 @@ import math
 
 import numpy as np
 
+from ._coupling import Family, Smooth
 from ._operating import Device
 from .models import Model, Placed, Running
 
@@ -82,6 +83,7 @@ class Motor(Model):
     terminals = "a", "b", "c"
     states = {"_stator_alpha": 0.0, "_stator_beta": 0.0, "_cage1_alpha": 0.0, "_cage1_beta": 0.0,
               "_cage2_alpha": 0.0, "_cage2_beta": 0.0, "_speed": 0.0}
+    _alternating = tuple(states)[:-1]
 
     def __init__(self, *, rated_va, rated_v, frequency_hz, poles, ohms, reactances, inertia_s, load_pu):
         """``ohms`` and ``reactances``: resistances of the stator and the cages, and the matrix of their reactances."""
@@ -271,6 +273,13 @@ class MotorAtWork(RotatingLoad):
 
 class PlacedMotor(Placed):
     """A motor and its place in a circuit."""
+
+    per_unit = True
+
+    @property
+    def kind(self):
+        """The equations are smooth, but a function for the load can have corners."""
+        return Family if callable(self.model.load_pu) else Smooth
 
     def start(self, stepper, steps):
         return RunningMotor(self, stepper.coupling, steps)

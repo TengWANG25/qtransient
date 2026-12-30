@@ -45,6 +45,8 @@ class GridForming(Model):
     grown. They are in per unit and radians.
     """
 
+    _alternating = "_alpha", "_beta"
+
     def __init__(self, *, rated_va, rated_v, frequency_hz, p_w, q_var, v_pu, x, r, shunt, p_droop, q_droop, p_filter_s,
                  q_filter_s, voltage_filter_s, voltage_loop_s, limit, current_loop_s, start_s, rise_s, angle_deg, dc):
         self._va, self._line_v, self._w0 = rated_va, rated_v, 2 * math.pi * frequency_hz
@@ -156,6 +158,8 @@ class GridForming(Model):
 class PlacedGridForming(Placed):
     """A grid-forming inverter and its place in a circuit."""
 
+    per_unit = True
+
     def start(self, stepper, steps):
         return RunningGridForming(self, stepper.coupling, steps)
 
@@ -243,7 +247,7 @@ class RunningGridForming(Running):
         if model._dc and v[3] < ROOT * model._volts * (size if size >= LIVE else model.v_pu(t + model._rise_s)):
             return
         states, self.until = model.begin(t, size, angle)
-        self.coupling.jump(self.place.start, states)
+        self.coupling.jump(self.place, states)
 
     def mean(self, begin, end):
         """Mean voltage between two times, by the trapezoidal rule over the samples."""

@@ -25,6 +25,7 @@ def constant(value: float) -> Waveform:
     def f(t: float) -> float:
         return value
 
+    f._always = value  # so nobody has to call it again and again
     f.value_before_start = value  # already on before t = 0 (used by start="pscad")
     f._phasors = {0.0: value}  # on for ever (used by start="steady")
     return f

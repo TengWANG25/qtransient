@@ -349,11 +349,11 @@ The [script that drew the cases](../examples/pscad/run_grid_forming_benchmark.py
 
 | Run | Time per step |
 | --- | ---: |
-| One inverter | 0.21 ms |
-| 5 inverters | 0.36 ms |
-| 20 inverters | 1.0 ms |
+| One inverter | 0.13 ms |
+| 5 inverters | 0.26 ms |
+| 20 inverters | 0.75 ms |
 
-These are medians of seven runs with 2,000 steps each, on one thread of a cloud machine with an Intel Xeon processor at 2.8 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. The inverters share a load through cables of their own.
+These are medians of seven runs with 2,000 steps each, on one thread of a cloud machine with an Intel Xeon processor at 2.1 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. The inverters share a load through cables of their own.
 
 ## Limits
 

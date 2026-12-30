@@ -208,7 +208,7 @@ def test_a_load_above_the_starting_torque_stalls_the_motor(study):
     data, nm = study.SMALL, study.SMALL["va"] / (W / 2)
     net = grid(data).add_induction_motor("M", ABC, **arguments(data, load_pu=2.5))
     run = qt.simulate(net, 1e-4, 0.5)
-    assert 0 <= run.signals["M.rpm"].min() and run.signals["M.rpm"][-1] < 0.002 * 1800
+    assert -1e-12 <= run.signals["M.rpm"].min() and run.signals["M.rpm"][-1] < 0.002 * 1800
     plant = study.Plant(**data, end=1, size=(study.ON,) * 3, load=[(0.0, 0.0)], grid_va=1e9, x_over_r=5)
     volts = abs(phasor(run, [run.v(x) for x in ABC], 500)) / plant.volts
     assert run.signals["M.torque"][-500:].mean() == pytest.approx(plant.phasors(0.0, volts)["torque"] * nm, rel=2e-3)

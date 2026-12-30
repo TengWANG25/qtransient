@@ -242,9 +242,9 @@ python examples/validate_single_phase_motor.py --out benchmark-run
 
 | Run | Time per step |
 | --- | ---: |
-| One motor, or many with `units` | 0.19 ms |
-| 5 elements | 0.30 ms |
-| 20 elements | 0.69 ms |
+| One motor, or many with `units` | 0.13 ms |
+| 5 elements | 0.21 ms |
+| 20 elements | 0.53 ms |
 
 These are medians of seven runs with 2,000 steps each, on one thread of a cloud machine with an Intel Xeon processor at 2.1 GHz, Python 3.13, NumPy 2.5 and SciPy 1.18. Each element has a cable of its own to a 240 V bus.
 
