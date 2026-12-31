@@ -6,7 +6,7 @@ the power flow.
 
 A power flow knows only the positive sequence at one frequency, so some data have to come from
 elsewhere: the zero sequence of the lines, the connections of the transformers and the data of
-the machines. They are arguments with usual values as their defaults.
+the machines and loads. They are arguments with usual values as their defaults.
 
 docs/case_to_circuit.md has the use, the models, the checks and the limits.
 """
@@ -24,6 +24,7 @@ import numpy as np
 
 from .._operating import SHARE
 from ..circuit import Assembly, Circuit, Element
+from ..composite_load import CMLD
 from ..line import LIGHT
 from ..regulators import BESIDE, SEXS, TGOV1
 from ..sources import sine
@@ -34,6 +35,7 @@ from .case import (
     BR_R,
     BR_X,
     BS,
+    BUS_AREA,
     BUS_I,
     BUS_TYPE,
     F_BUS,
@@ -51,6 +53,7 @@ from .case import (
     T_BUS,
     TAP,
     Case,
+    Load,
 )
 from .dynamics import Dynamics, _unit
 from .network import _classify_buses, _in_service, make_ybus
@@ -77,6 +80,8 @@ MAGNETIZING = 1e-7
 LEAST_X, CLOSED = 1e-4, 1e-6
 #: Resistance to ground of a line without capacitance behind its open breakers, in per unit of the case.
 LEAK = 1e7
+#: Column of a case with the zone of a bus.
+ZONE = 10
 #: Speed of waves in km/s. It only turns the travel time into a length, which a case does not have.
 SPEED = 0.98 * LIGHT
 #: From this value on, a largest power in MW only says that there is no limit.
@@ -158,6 +163,7 @@ class _Converter:
         self.given = v * (make_ybus(case) @ v).conj() * self.va  # W and var that every bus gives to the branches
         self.branches = self._branches()
         self.net = Circuit(case.name)
+        self.composite = defaultdict(list)  # names of the composite loads at a bus
 
     def _branches(self):
         """Lines and transformers in service."""
@@ -224,8 +230,12 @@ class _Converter:
         """Tell the circuit the voltages, because inverters and machines can have several operating points."""
         for k in np.flatnonzero(self.live):
             peak = math.sqrt(2 / 3) * self.vm[k] * self.volts[k]
-            for node, phase in zip(self.nodes(k), (0, -120, 120)):  # an angle counts from a sine
-                self.net._expected[node] = cmath.rect(peak, math.radians(self.angle[k] + phase - 90))
+            phasors = {phase: cmath.rect(peak, math.radians(self.angle[k] + turn - 90))
+                       for phase, turn in zip(PHASES, (0, -120, 120))}  # an angle counts from a sine
+            self.net._expected.update(zip(self.nodes(k), phasors.values()))
+            for name in self.composite[k]:  # its own nodes end with the letter of their phase
+                for node, ratio in self.net._controlled[name].inner.items():
+                    self.net._expected[node] = ratio * phasors[node[-1]]
 
     # ----------------------------------------------------------------------- building blocks
     def nodes(self, k):
@@ -413,9 +423,12 @@ class _Converter:
             self.live[star] = False
 
     # -------------------------------------------------------------------- loads and generators
-    def loads(self):
-        """Loads and shunts as impedances. A load that feeds power into the network becomes an inverter."""
-        charging = np.zeros(len(self.numbers))  # of transformers, in per unit
+    def loads(self, given, dynamics):
+        """Loads and shunts as impedances or composite loads. One that feeds power into the network is an inverter.
+
+        ``given`` is a CMLD for all loads, or data by bus number. ``dynamics`` can have some for the other buses.
+        """
+        charging, odd = np.zeros(len(self.numbers)), []  # the first one of transformers, in per unit
         for branch in self.branches:
             if branch.transformer and branch.name not in self.options["leave_out"]:
                 charging[branch.ends[0]] += branch.b / 2 / branch.ratio ** 2
@@ -424,8 +437,19 @@ class _Converter:
             bus, nodes, volts, vm = self.numbers[k], self.nodes(k), self.volts[k], self.vm[k]
             p, q, g, b = self.case.bus[k, [PD, QD, GS, BS]] * 1e6
             p, g, b = p + min(g, 0.0) * vm ** 2, max(g, 0.0), b + charging[k] * self.va
-            for name, watts, var, at in ((f"load {bus}", p, q, vm), (f"shunt {bus}", g, -b, 1.0)):
+            groups = self.alike(k, p, q, given, dynamics)
+            names = _numbered([f"load {bus}"] * len(groups))
+            for name, watts, var, at, data in (*((name, *powers, vm, data) for name, (data, powers) in zip(
+                    names, groups.items())), (f"shunt {bus}", g, -b, 1.0, None)):
                 if not (watts or var) or self.named("leave_out", name):
+                    continue
+                meant = not isinstance(given, CMLD) and bus in given
+                if data is not None and watts > 0 and not meant and abs(var) > watts:
+                    odd.append(name)
+                elif data is not None and watts > 0:
+                    self.net.add_composite_load(name, nodes, p_w=watts, q_var=var, rated_v=volts, v_pu=float(at),
+                                                frequency_hz=self.hertz, model=data)
+                    self.composite[k].append(name)
                     continue
                 if watts < 0:
                     self.net.add_grid_following_inverter(name, nodes, rated_va=self.converter(k, watts, var),
@@ -436,6 +460,37 @@ class _Converter:
                 self.assemble(name, f"Z {name:<8} {','.join(nodes)}  {watts / 1e6:.4g} MW and {var / 1e6:.4g} Mvar at "
                               f"{at * volts / 1e3:.4g} kV", {f"{name}.{phase}": own
                                                              for phase, own in zip(PHASES, parts)})
+        if odd:
+            warnings.warn(f"{self.case.name}: {', '.join(odd[:5])}{', ...' if len(odd) > 5 else ''} "
+                          f"{'stays an impedance' if len(odd) == 1 else 'stay impedances'}, because the reactive "
+                          "power is larger than the active one. A composite load cannot represent that", stacklevel=3)
+
+    def alike(self, k, p, q, given, dynamics):
+        """Active and reactive power of the loads at a bus, those with the same data together.
+
+        Data are a CMLD, or None for an impedance.
+        """
+        bus = self.numbers[k]
+        if isinstance(given, CMLD):
+            return {given: (p, q)}
+        if bus in given:
+            if given[bus] is not None and not p > 0:
+                raise ValueError(f"loads: there is no load at bus {bus} that takes active power")
+            return {given[bus]: (p, q)}
+        if dynamics is None or not dynamics.loads:
+            return {None: (p, q)}
+        single = [load for load in self.case.loads or () if load.bus == bus]
+        if not single:
+            single = [Load(bus, "1", *self.case.bus[k, [BUS_AREA, ZONE]].astype(int), None, p / 1e6, q / 1e6)]
+        total, groups = sum(load.p_mw for load in single) * 1e6, {}
+        rest = p - total, q - sum(load.q_mvar for load in single) * 1e6  # changes in the matrix of the buses
+        for load in single:
+            share = load.p_mw * 1e6 / total if total else 1 / len(single)
+            data = dynamics.load(bus, load.ident, load.area, load.zone, load.owner)
+            before = groups.get(data, (0.0, 0.0))
+            groups[data] = tuple(old + own * 1e6 + share * more
+                                 for old, own, more in zip(before, (load.p_mw, load.q_mvar), rest))
+        return groups
 
     def generators(self, machines, inverters, source_z, dynamics):
         """Voltage sources, synchronous generators and inverters with the powers and voltages of the power flow."""
@@ -616,9 +671,9 @@ def _names(given):
     return {given} if isinstance(given, str) else set(given)
 
 
-def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, inverters=None, groups=None,
-               breakers=(), leave_out=(), base_kv=None, waves_from_s=50e-6, zero_sequence=(3.0, 3.0, 0.6),
-               source_z_pu=None, flow=None) -> Circuit:
+def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, inverters=None, loads=None,
+               groups=None, breakers=(), leave_out=(), base_kv=None, waves_from_s=50e-6,
+               zero_sequence=(3.0, 3.0, 0.6), source_z_pu=None, flow=None) -> Circuit:
     """Build a three-phase circuit from a power flow case.
 
     The nodes of bus 16 are ``"16a"``, ``"16b"`` and ``"16c"``. Elements have names such as
@@ -632,9 +687,10 @@ def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, i
     frequency_hz : float, optional
         Rated frequency. A case from a PSS/E file has it, others need it here.
     dynamics : Dynamics, optional
-        Data of the generators from a DYR file, see :func:`load_psse_dyr`. Every generator in service
-        needs some, unless ``machines`` or ``inverters`` has its bus. If the power flow lies outside
-        a limit of a control, the limit moves there, and a warning tells it.
+        Data of the generators and loads from a DYR file, see :func:`load_psse_dyr`. Every generator in
+        service needs some, unless ``machines`` or ``inverters`` has its bus. If the power flow lies outside
+        a limit of a control, the limit moves there, and a warning tells it. A load without data stays an
+        impedance.
     machines : "typical", or data by bus number, optional
         By default every generator is a voltage source behind an impedance. With ``"typical"`` all
         are synchronous generators with typical data of a steam turbine, an exciter SEXS and a
@@ -646,6 +702,12 @@ def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, i
         Generators that are grid-following inverters instead. They keep the active and reactive
         power of the power flow. A dictionary gives data of
         :meth:`qtransient.Circuit.add_grid_following_inverter`.
+    loads : CMLD, or data by bus number, optional
+        By default loads are impedances. With ``qt.CMLD()`` each load that takes active power becomes a
+        composite load with these data, see :meth:`qtransient.Circuit.add_composite_load`. Only those whose
+        reactive power is larger than the active one stay impedances, and a warning names them. A dictionary
+        such as ``{16: qt.CMLD(), 20: qt.CMLD(fmd=0.4)}`` gives data to some buses, and None stands for an
+        impedance. It comes before ``dynamics``.
     groups : dict, optional
         Vector groups of transformers, such as ``{"transformer 2-30": "YNd1"}``. By default both
         sides are grounded wyes, which also pass the zero sequence.
@@ -691,6 +753,13 @@ def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, i
     inverters = _by_bus("inverters", inverters)
     others = {*case.bus[case.bus[:, BUS_TYPE] == NONE, BUS_I], *inverters}
     machines = _by_bus("machines", machines, set(case.gen[case.gen[:, GEN_STATUS] > 0, GEN_BUS]) - others)
+    if not isinstance(loads, CMLD):
+        if not isinstance(loads, (Mapping, type(None))) or not all(
+                isinstance(data, (CMLD, type(None))) for data in (loads or {}).values()):
+            raise TypeError(f"loads: expected a qtransient.CMLD or a dictionary with one by bus number, not {loads!r}")
+        loads = {int(bus): data for bus, data in (loads or {}).items()}
+        for bus in loads.keys() - set(case.bus[case.bus[:, BUS_TYPE] != NONE, BUS_I]):
+            raise ValueError(f"loads: there is no bus {bus} in service")
     if flow is None:
         flow = newton_power_flow(case)
         if not flow.converged:
@@ -709,7 +778,7 @@ def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, i
             made.transformer(branch)
         else:
             made.line(branch, zero, waves_from_s)
-    made.loads()
+    made.loads(loads, dynamics)
     made.generators(machines, inverters, source_z_pu, dynamics)
     made.check_names()
     made.expect()

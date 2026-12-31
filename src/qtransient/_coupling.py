@@ -531,7 +531,9 @@ class Coupling:
             return out
         places = (np.concatenate([np.broadcast_to(at, block.shape).ravel() for at, block in zip(ats, blocks)])
                   for ats in (rows, columns))
-        return sp.csr_array((np.concatenate([block.ravel() for block in blocks]), tuple(places)), shape)
+        out = sp.csr_array((np.concatenate([block.ravel() for block in blocks]), tuple(places)), shape)
+        out.eliminate_zeros()  # not every state of a composite load acts on all others
+        return out
 
     def correction(self, response, left):
         """Newton's correction for what the equations miss, and by how much it changes the slopes and currents."""

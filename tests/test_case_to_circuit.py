@@ -2,6 +2,7 @@
 
 import importlib
 import re
+import warnings
 from math import pi, sqrt
 from pathlib import Path
 
@@ -291,6 +292,34 @@ def test_loads_and_shunts_take_their_power():
     assert run.signals["load 3.q"][0] / 1e6 == pytest.approx(-4, rel=1e-4)
 
 
+def test_composite_loads_begin_at_the_power_flow():
+    """All loads that take active power, or those of some buses. A capacitor bank stays what it is."""
+    case = small([(1, 2, 0.01, 0.1, 0.02), (2, 3, 0.01, 0.1, 0.02), (3, 4, 0.01, 0.1, 0.0, 1.02)], gens=[(1, 0, 1.03)],
+                 loads=[(2, 40, 10), (3, 5, -20), (4, 30, 12)], shunts=[(2, 0, 5)], kv={4: 34.5})
+    v = solved(case)
+    with pytest.warns(UserWarning, match="small: load 3 stays an impedance, because the reactive power is larger"):
+        net = pf.to_circuit(case, machines="typical", loads=qt.CMLD(fmd=0.3))
+    assert {"load 2", "load 4", "generator 1"} == net._controlled.keys()
+    run = begin(net, steps=400)
+    np.testing.assert_allclose(volts(run, case), v, atol=2e-4)
+    for bus, wanted in ((2, 40 + 10j), (3, 5 - 20j), (4, 30 + 12j)):
+        amps = phasors(run, [f"load {bus}.{phase}" for phase in "abc"], "i", since=1 / 60)
+        power = phasors(run, [f"{bus}{phase}" for phase in "abc"], since=1 / 60) @ amps.conj() / 2e6
+        assert power == pytest.approx(wanted, rel=1e-3)
+    for name in ("load 2.v", "load 4.p", "load 4.A.speed", "generator 1.rpm"):
+        assert np.ptp(run.signals[name]) < 1e-7 * run.signals[name][0], name
+    # The voltages inside of the loads are where the start looked for them
+    for node, wanted in net._expected.items():
+        if node.startswith("load 4"):
+            assert phasors(run, [node], since=1 / 60)[0] == pytest.approx(1j * wanted, rel=1e-3)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        some = pf.to_circuit(case, loads={2: qt.CMLD(), 3: None})
+    assert some._controlled.keys() == {"load 2"} and {"load 3", "load 4"} <= some._names
+    np.testing.assert_allclose(volts(begin(some, steps=400), case), v, atol=2e-4)
+
+
 def shared(**changes):
     """Three generators at bus 1, one of them out of service, and two at bus 2."""
     case = small([(1, 2, 0.01, 0.1, 0.02)], loads=[(2, 200, 60)],
@@ -481,11 +510,20 @@ def test_what_is_out_of_service_is_not_there():
     (dict(waves_from_s=0), "waves_from_s"),
     (dict(source_z_pu=0.2), "positive reactance"),
     (dict(frequency_hz=-60), "rated frequency"),
+    (dict(loads={9: qt.CMLD()}), "loads: there is no bus 9 in service"),
+    (dict(loads={1: qt.CMLD()}), "loads: there is no load at bus 1 that takes active power"),
 ])
 def test_errors_of_the_options(options, message):
     case = small([(1, 2, 0, 0.1, 0.01), (2, 3, 0, 0.1, 0, 1.0)], loads=[(3, 20, 0)])
     with pytest.raises(ValueError, match=message):
         pf.to_circuit(case, **options)
+
+
+@pytest.mark.parametrize("loads", ["typical", {3: dict(fmd=0.3)}, [3]])
+def test_loads_need_data(loads):
+    case = small([(1, 2, 0, 0.1, 0.01), (2, 3, 0, 0.1, 0, 1.0)], loads=[(3, 20, 0)])
+    with pytest.raises(TypeError, match="loads: expected a qtransient.CMLD or a dictionary with one by bus number"):
+        pf.to_circuit(case, loads=loads)
 
 
 def test_errors_of_the_case():

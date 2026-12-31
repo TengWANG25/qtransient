@@ -44,6 +44,8 @@ class Now:
     def __init__(self, stepper, models=(), samples=0):
         self._m = stepper
         self._models = {model.data.name: model for model in models}
+        self._signals = {f"{name}.{signal}": (model, k) for name, model in self._models.items()
+                         for k, signal in enumerate(model.SIGNALS)}
         self._node = {name: i for i, name in enumerate(stepper.net.nodes)}
         self._slot = {}
         for i, node in enumerate(stepper.net.unknown):
@@ -97,9 +99,9 @@ class Now:
 
         The name of a value that :meth:`record` saved gives the last one.
         """
-        model, _, signal = name.rpartition(".")
-        if model in self._models and signal in self._models[model].SIGNALS:
-            return float(self._models[model].samples[self._row, self._models[model].SIGNALS.index(signal)])
+        if name in self._signals:
+            model, k = self._signals[name]
+            return float(model.samples[self._row, k])
         if name in self._records:
             values, last = self._records[name]
             return float(values[last])
@@ -170,9 +172,8 @@ class Now:
 
     def record(self, name: str, value: float) -> None:
         """Save a value. ``run.signals[name]`` keeps it until the next one."""
-        model, _, signal = name.rpartition(".")
-        if model in self._models and signal in self._models[model].SIGNALS:
-            raise ValueError(f"{name!r} is a signal of {model!r} already")
+        if name in self._signals:
+            raise ValueError(f"{name!r} is a signal of {self._signals[name][0].data.name!r} already")
         value, step = float(value), self.step
         if name not in self._records:
             self._records[name] = [np.full(self._samples, np.nan), step]

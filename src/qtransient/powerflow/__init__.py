@@ -7,7 +7,7 @@
 >>> q = pf.ac_power_flow(case, solver=qt.HHLSolver(clock_qubits=12, max_qubits=7))
 """
 
-from .case import Case, from_ppc, load_matpower
+from .case import Case, Load, from_ppc, load_matpower
 from .convert import to_circuit
 from .dynamics import Dynamics, load_psse_dyr
 from .network import bus_types, make_b_xb, make_bdc, make_sbus, make_ybus
@@ -19,6 +19,7 @@ from .synthetic import grid_case
 __all__ = [
     "Case",
     "Dynamics",
+    "Load",
     "PowerFlowResult",
     "ac_power_flow",
     "bus_types",

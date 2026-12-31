@@ -68,6 +68,7 @@ from .case import (
     VG,
     VM,
     Case,
+    Load,
 )
 
 _SECTIONS_AFTER_TRANSFORMERS = [
@@ -376,16 +377,20 @@ def load_psse_raw(path: str | Path, *, leave_out=()) -> Case:
             raise ValueError(f"{record.where}: there is no bus {number}")
         return bus[place[number]]
 
+    loads = []
     for record in sections["load"]:
         if record.whole(2, 1):
             here = row(record)
-            here[PD] += record.number(5) + record.number(7) * here[VM]
-            here[QD] += record.number(6) + record.number(8) * here[VM]
+            p = record.number(5) + record.number(7) * here[VM]
+            q = record.number(6) + record.number(8) * here[VM]
+            if revision >= 34 and record.whole(16):  # generation on the feeder of the load
+                p, q = p - record.number(14), q - record.number(15)
+            here[PD] += p
+            here[QD] += q
             here[GS] += record.number(9)
             here[BS] += record.number(10)
-            if revision >= 34 and record.whole(16):  # generation on the feeder of the load
-                here[PD] -= record.number(14)
-                here[QD] -= record.number(15)
+            loads.append(Load(here[BUS_I], (record.fields[1] if len(record.fields) > 1 else "") or "1",
+                              *(record.whole(k, 1) for k in (3, 4, 11)), p, q))
     for record in sections["fixed shunt"]:
         if record.whole(2, 1):
             here = row(record)
@@ -463,7 +468,7 @@ def load_psse_raw(path: str | Path, *, leave_out=()) -> Case:
                          f"To read the file without them, use leave_out={list(foreign)}")
     return Case(path.stem, base, np.array(bus, dtype=float), np.array(gen, dtype=float).reshape(-1, 10),
                 np.array(branch, dtype=float).reshape(-1, 13), hertz or None, np.array(behind, dtype=complex),
-                tuple(names))
+                tuple(names), tuple(loads))
 
 
 __all__ = ["load_psse_raw", "write_psse_raw"]
