@@ -74,6 +74,7 @@ Read results with `run.t`, `run.v(node)` and `run.i(element)`. Units are volts, 
 | Induction motors with one or two cages, their shaft and load | `add_induction_motor` | [Example](#start-an-induction-motor), [guide](docs/induction_motor.md) |
 | Single-phase motors of air conditioners, one or many at once | `add_single_phase_motor` | [Example](#stall-an-air-conditioner), [guide](docs/single_phase_motor.md) |
 | All loads of a substation: motors, air conditioners, electronics and static load | `add_composite_load` | [Example](#add-a-composite-load), [guide](docs/composite_load.md) |
+| Data centers whose power supplies change to their batteries in a voltage dip | `add_data_center` | [Example](#add-a-data-center), [guide](docs/data_center.md) |
 | Synchronous generators with their exciter, governor, turbine and stabilizer | `add_synchronous_generator` | [Example](#add-a-synchronous-generator), [guide](docs/synchronous_generator.md), [controls](docs/generator_controls.md) |
 | User-defined models, for example of a surge arrester or a constant-power load | `add_model` | [Example](#add-a-user-defined-model), [guide](docs/models.md) |
 | Transmission lines with travelling waves | `add_line` | [Example](#add-a-transmission-line), [guide](docs/line.md) |
@@ -102,7 +103,7 @@ The [roadmap](ROADMAP.md) lists planned work.
 | --- | --- |
 | PSCAD/EMTDC 5.0.2 | Nine runs of a two-section line and an RLC circuit agree to within 1e-12 V at every sample with `start="pscad"` ([study](docs/pscad.md)). Eight runs with a three-phase transformer, in seven vector groups, agree to within 1e-5 V at voltages up to 188 kV ([study](docs/transformer.md#against-pscad)), and six runs with a transmission line to within 2e-6 V at up to 420 kV ([study](docs/line.md#against-pscad)). In 24 runs with diode rectifiers both programs approach the exact solution as the step shrinks. At 20 µs their line currents are at most 0.38 A apart, with peaks of up to 1.54 kA ([study](docs/rectifier.md#against-pscad)). With a grid-following inverter PSCAD approaches the exact solution too, but its control blocks act one step late. During a sag its current is up to 29 A off at 20 µs, with a peak of 1.90 kA. On a weak grid the delay hides an instability at every step from 50 down to 5 µs ([study](docs/grid_following.md#against-pscad)). With a grid-forming inverter the delay matters most at the current limit. During a sag PSCAD's current is up to 194 A off at 20 µs, with a peak of 2.08 kA ([study](docs/grid_forming.md#against-pscad)). With an almost empty battery behind the inverter PSCAD's current is up to 34 A off at 20 µs, with a peak of 1.39 kA ([study](docs/battery.md#against-pscad)). PSCAD's induction motors use the voltage of the step before. During a start its current is up to 2.4 A off at 20 µs, with a peak of 445 A ([study](docs/induction_motor.md#against-pscad)). So do its synchronous generators. When one of them feeds an island, its current is up to 59 A off at 20 µs, with a peak of 3.60 kA ([study](docs/synchronous_generator.md#against-pscad)) |
 | ngspice 47 | On the same line, energized with 1 V, the voltages differ by at most 5.4 mV at a 5 µs step, and the difference halves with the step ([study](docs/spice.md)). The winding currents of the PWM inverter, 3.85 A RMS, differ by at most 27 mA at that step ([study](docs/inverter_spice.md)). A three-phase diode rectifier differs from ngspice 42 by at most 9 mV of 670 V at a 20 µs step ([study](docs/control.md#checks)) |
-| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and within 2.8 A of 1.92 kA if the run starts in steady state ([study](docs/steady_start.md#checks)). A rectifier during a voltage sag comes within 0.13 A of 2.40 kA at that step ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a single-phase motor that rides through a sag within 0.036 A of 220 A ([study](docs/single_phase_motor.md#choose-the-time-step)), a composite load whose air conditioners stall within 0.074 A of 558 A ([study](docs/composite_load.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)). Five generators with saturation, detailed exciters, governors and stabilizers come within 2.1 A of 152 kA at 50 µs ([study](docs/generator_controls.md#checks)) |
+| Exact solutions | Six runs converge to the matrix exponential of their state equations as the step shrinks ([study](docs/validation.md)). Six cases with faults, PWM, a breaker, a diode and a digital controller converge at second order ([study](docs/control.md#checks)), and so do two transformers with a ground fault ([study](docs/transformer.md#checks)). A 230 kV line that trips and recloses comes within 3.2 A of 1.94 kA at a 10 µs step ([study](docs/line.md#choose-the-time-step)), and within 2.8 A of 1.92 kA if the run starts in steady state ([study](docs/steady_start.md#checks)). A rectifier during a voltage sag comes within 0.13 A of 2.40 kA at that step ([study](docs/rectifier.md#choose-the-time-step)). A grid-following inverter that rides through a sag comes within 0.21 A of 1.90 kA at 20 µs, and on a weak grid its oscillation grows as the eigenvalues predict ([study](docs/grid_following.md#choose-the-time-step)). A grid-forming inverter comes within 0.045 A of 2.08 kA at 20 µs when the grid sags, and on a strong grid its oscillation grows as the eigenvalues predict ([study](docs/grid_forming.md#choose-the-time-step)). A battery storage whose DC voltage limits the inverter comes within 0.054 A of 1.39 kA at 20 µs ([study](docs/battery.md#choose-the-time-step)), the start of an induction motor within 0.013 A of 449 A ([study](docs/induction_motor.md#choose-the-time-step)), a single-phase motor that rides through a sag within 0.036 A of 220 A ([study](docs/single_phase_motor.md#choose-the-time-step)), a composite load whose air conditioners stall within 0.074 A of 558 A ([study](docs/composite_load.md#choose-the-time-step)), a data center that changes to its batteries within 0.31 A of 888 A ([study](docs/data_center.md#choose-the-time-step)), a user-defined model of such a motor within 0.020 A of 559 A ([study](docs/models.md#checks)), and a synchronous generator that picks up a load within 0.099 A of 4.30 kA ([study](docs/synchronous_generator.md#choose-the-time-step)). Five generators with saturation, detailed exciters, governors and stabilizers come within 2.1 A of 152 kA at 50 µs ([study](docs/generator_controls.md#checks)) |
 | PYPOWER | Newton power flows with 14, 57, 118 and 300 buses agree to within 1e-9 pu and 1e-7 degrees ([study](docs/power_flow.md)). In 26 runs of the hybrid solver the flows at both ends of every branch agree to within 4e-7 MW ([study](docs/mesh_validation.md)). EMT runs of three IEEE networks with up to 118 buses and 54 generators start within 2e-6 pu and 0.001 degrees of their power flow at a 50 µs step ([study](docs/steady_start.md#against-power-flows)). Seven IEEE cases with up to 300 buses that `to_circuit` turns into circuits, with transformers and travelling waves, start within 2.1e-4 pu at a 50 µs step ([study](docs/case_to_circuit.md#against-the-power-flow)) |
 | Symmetrical components | In the circuit from the IEEE 39-bus case the fault currents at all buses, for three phases and for one, agree to within 3e-5 of their size at a 20 µs step ([study](docs/case_to_circuit.md#against-symmetrical-components)) |
 | PSS/E | The reader for RAW files gives the voltages that PSS/E stored in 75 public files to within 1e-4 pu, among them networks with 179, 500 and 2,007 buses ([study](docs/psse.md#checks)). With the dynamic data of DYR files, rotor angles after a line trip stay within 0.08 degrees of those that PSS/E calculated, while they move by up to 14 degrees. PSS/E calculates with phasors. A phasor simulation with the same data and controls comes within 0.02 degrees ([study](docs/psse.md#dynamic-data-against-psse)) |
@@ -440,17 +441,21 @@ Behind a substation run motors, air conditioners, electronics and simple loads a
 ```python
 import qtransient as qt
 
+def clear(now):
+    if now.t >= 0.1 + 5 / 60:
+        for phase in "abc":
+            now.trip(f"fault {phase}")  # it ends at the next current zero
+
 for share in (0, 0.35):
     net, faults = qt.Circuit("substation"), []
     for k, phase in enumerate("abc"):
         net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(100e3, 60, -120 * k), r_series=1.0)
         net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 80e-3)
         net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
-        faults += [qt.SwitchEvent(0.1, f"fault {phase}", True),
-                   qt.SwitchEvent(0.1 + 5 / 60, f"fault {phase}", False)]
+        faults.append(qt.SwitchEvent(0.1, f"fault {phase}", True))
     net.add_composite_load("LOAD", ["a", "b", "c"], p_w=50e6, q_var=10e6, rated_v=115e3, frequency_hz=60,
                            model=qt.CMLD(fmd=share))
-    run = qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=faults)
+    run = qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=faults, control=clear)
     volts = run.signals["LOAD.v"]
     print(f"{100 * share:.0f} % air conditioners: {100 * volts[-1] / volts[0]:.0f} % of the voltage after one second")
 ```
@@ -465,6 +470,44 @@ The other data are those that NERC recommends as a first choice. In a [power flo
 ![Voltage at bus 16, share of the air conditioners that stall and power of the loads](examples/composite_loads_ieee39.png)
 
 The [guide](docs/composite_load.md) lists the data and the equations and compares the element with a phasor model. Composite loads need version 1.0.0rc12 or later.
+
+## Add a data center
+
+The power supplies of a data center change to their batteries when the voltage falls too low, and return some seconds later. For the grid a large load disappears at once. Here the bus of a data center of 100 MW has a fault of five cycles.
+
+```python
+import qtransient as qt
+
+def clear(now):
+    if now.t >= 0.1 + 5 / 60:
+        for phase in "abc":
+            now.trip(f"fault {phase}")  # it ends at the next current zero
+
+net, faults = qt.Circuit("campus"), []
+for k, phase in enumerate("abc"):
+    net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(188e3, 60, -120 * k), r_series=1.0)
+    net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 40e-3)
+    net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
+    faults.append(qt.SwitchEvent(0.1, f"fault {phase}", True))
+net.add_data_center("DC", ["a", "b", "c"], p_w=100e6, rated_v=230e3, frequency_hz=60)
+run = qt.simulate(net, dt=100e-6, t_end=17, start="steady", events=faults, control=clear)
+for t in (0, 1, 10, 17):
+    grid, batteries = (run.signals[f"DC.{name}"][round(t / 100e-6)] / 1e6 for name in ("p", "it.backup"))
+    print(f"{t:2d} s: {grid:.0f} MW from the grid, {batteries:.0f} MW from batteries")
+```
+
+```text
+ 0 s: 100 MW from the grid, 0 MW from batteries
+ 1 s: 20 MW from the grid, 80 MW from batteries
+10 s: 58 MW from the grid, 42 MW from batteries
+17 s: 100 MW from the grid, 0 MW from batteries
+```
+
+The limits and times are those of [PERC1](https://www.powerworld.com/WebHelp/Content/TransientModels_HTML/Load%20Characteristic%20PERC1.htm), the standard model for such loads. In a [power flow case](#simulate-a-power-flow-case) `loads={16: qt.DataCenter()}` makes the load at bus 16 a data center. An [example](examples/data_centers_ieee39.py) has three of them with 1,509 MW in the IEEE 39-bus system. After a fault the frequency rises, and it falls too far when they return:
+
+![Power of the data centers, frequency and voltage after a fault](examples/data_centers_ieee39.png)
+
+The [guide](docs/data_center.md) has the source of every default value and the equations, and it repeats a real event with several faults in a row. Data centers are newer than version 1.0.0rc12.
 
 ## Add a synchronous generator
 

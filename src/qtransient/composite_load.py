@@ -19,7 +19,6 @@ docs/composite_load.md has the equations, the sources, the checks and the limits
 
 from __future__ import annotations
 
-import cmath
 import math
 from dataclasses import dataclass, field, fields
 from types import SimpleNamespace
@@ -27,18 +26,15 @@ from types import SimpleNamespace
 import numpy as np
 
 from . import transformer
+from ._feeder import Feeder, along_the_feeder, through_the_transformer, var_per_watt
 from ._loads import SIGNALS, WIDTH, Air, Loads, Static
 from ._operating import BACK, TURN, Device
 from .models import Model, Placed, Running
-from .motor import LEAK, Motor, MotorAtWork, windings
+from .motor import Motor, MotorAtWork, windings
 
-#: The feeder becomes shorter if the voltage at its end would be lower than this at the start.
-LEAST = 0.95
 #: Leakage reactance of a three-phase motor whose data have none, as a share of the subtransient reactance, or of the
 #: transient one if the motor has a single cage. PSS/E does the same.
 LEAKAGE, SINGLE = 0.8, 0.6
-#: Magnetizing current of the transformer in per unit. The data have none, but coupled coils need a little.
-MAGNETIZING = 1e-7
 #: Voltage between phases on the feeder, if the bus has at least twice as much.
 FEEDER_V = 12.47e3
 
@@ -323,42 +319,6 @@ def _numbers(data, name, zero, either):
             raise ValueError(f"{name}: {each.name} must be finite{kind}")
 
 
-def _reactive(factor):
-    """Reactive over active power. A negative power factor stands for a load that delivers reactive power."""
-    return math.tan(math.acos(factor))
-
-
-def _through_the_transformer(data, power, volts):
-    """Ratio of the transformer in per unit, and voltage and current behind it. The voltage at the bus has phase 0."""
-    amps = (power / volts).conjugate()
-    if not data.xxf_pu:
-        return 1.0, complex(volts), amps
-    amps *= data.tfixhs
-    behind, tap, beside = volts / data.tfixhs - 1j * data.xxf_pu * amps, 1.0, data.tfixls - 1
-    if data.ltc and data.vmax_pu > data.vmin_pu + 2 * data.step:
-        aim, z = (data.vmin_pu + data.vmax_pu) / 2, complex(data.rcmp_pu, data.xcmp_pu)
-        low, high = math.ceil((data.tmin - 1) / data.step - 1e-6), math.floor((data.tmax - 1) / data.step + 1e-6)
-        tap = min((1 + data.step * k for k in range(low, high + 1)),
-                  key=lambda tap: abs(abs(behind * (tap + beside) - z * amps / (tap + beside)) - aim), default=1.0)
-    tap += beside
-    return tap, behind * tap, amps / tap
-
-
-def _along_the_feeder(data, volts, amps):
-    """The share of the feeder that is left, and the voltage at its end.
-
-    It becomes shorter if the voltage at the end would be too low, as the specification asks for.
-    """
-    fall = complex(data.rfdr_pu, data.xfdr_pu) * amps
-    if not fall or abs(volts) <= LEAST:
-        return 0.0, volts
-    if abs(volts - fall) >= LEAST:
-        return 1.0, volts - fall
-    along = (volts.conjugate() * fall).real
-    part = (along - math.sqrt(max(along ** 2 - abs(fall) ** 2 * (abs(volts) ** 2 - LEAST ** 2), 0.0))) / abs(fall) ** 2
-    return part, volts - part * fall
-
-
 class LoadEnd(Model):
     """All loads at the end of a feeder. :class:`qtransient._loads.Loads` has the equations.
 
@@ -394,7 +354,7 @@ class LoadEnd(Model):
             reactive += p / given.lf * q
         less = 1 + data.lfadj * (data.lfmd - 1)
         self.stall_pu, self.knee_pu, self.air_rating = data.vstall_pu * less, data.vbrk_pu * less, of_air / data.lfmd
-        self.electronic = of_electronic, of_electronic * _reactive(data.pfel)
+        self.electronic = of_electronic, of_electronic * var_per_watt(data.pfel)
         one = np.ones((1, 1))
         p, q = (y.item() * start_pu ** 2 for y in Static(one, one, *(
             np.array([[[getattr(data, name) for name in names.split()]]], dtype=float) for names in (
@@ -402,7 +362,7 @@ class LoadEnd(Model):
         if of_static and not p > 0:
             raise ValueError(f"{name}: the static load takes no active power at the voltage of the start")
         p0 = of_static / p if of_static else 0.0
-        self.static = p0, p0 * _reactive(data.pfs)
+        self.static = p0, p0 * var_per_watt(data.pfs)
         self.compensation_pu = 0.0  # susceptance that belongs to the loads, see add()
         self.states = {**self.states, **{f"_{18 + k}": speed for k, speed in enumerate(speeds)}}
         reactive += self.electronic[1] + self.static[1] * q
@@ -553,7 +513,7 @@ class RunningLoad(Running):
 
 def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, v_pu, group, feeder_v, hold_s) -> None:
     """Add transformer, feeder, compensation and loads. See Circuit.add_composite_load."""
-    from .circuit import Assembly, Element, is_ground
+    from .circuit import Assembly, is_ground
 
     if not isinstance(name, str) or not name:
         raise ValueError("element name must be a non-empty string")
@@ -581,10 +541,10 @@ def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, v_pu,
     va = model.mva * 1e6 if model.mva > 0 else power / (-model.mva or 0.8)
 
     # The operating point from the bus to the loads
-    tap, low, amps = _through_the_transformer(model, complex(power, var) / va, volts)
+    tap, low, amps = through_the_transformer(model, complex(power, var) / va, volts)
     b = model.bss_pu
     for _ in range(100):
-        part, end = _along_the_feeder(model, low, amps - 1j * b * low)
+        part, end = along_the_feeder(model, low, amps - 1j * b * low)
         given = end * (amps - 1j * b * low).conjugate()
         if not given.real > 0:
             raise ValueError(f"{name}: transformer and feeder take more than {power:g} W. Check the reactive power and "
@@ -598,64 +558,16 @@ def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, v_pu,
     loads.compensation_pu = own = missing / abs(end) ** 2
 
     labels = tuple(f"{name}:{phase}" for phase in "abc")
-    currents = {f"{name}.{phase}": [] for phase in "abc"}
-    taken = {each for each in circuit._names if each.startswith(f"{name}:")} | circuit._names & {name, *currents}
-    if taken:
-        raise ValueError(f"duplicate element name {min(taken)!r}")
-    ohm, parts, at, inner = low_v ** 2 / va, set(labels), nodes, {}
-
-    def between(kind, first, second, value):
-        """Three equal elements. Return their names."""
-        out = [f"{name}:{kind} {phase}" for phase in "abc"]
-        for each, one, other in zip(out, first, second):
-            circuit._add(Element(each, kind[0], one, other, value=value))
-        parts.update(out)
-        return out
-
-    def shunt(label, susceptance):
-        if susceptance > 0:
-            return between(f"C{label}", at, "000", susceptance / ohm / w)
-        return between(f"L{label}", at, "000", -ohm / susceptance / w) if susceptance else ()
-
-    def expect(value):
-        inner.update((node, value / volts * turn) for node in at)
-
-    drawn, turn = [], 1.0  # elements that carry the current from the bus, and how the transformer changes voltages
-    if model.xxf_pu:
-        leaks = between("R bus", nodes, "000", LEAK * line_v ** 2 / va)  # a path to ground behind an open breaker
-        at, inside = tuple(f"{name}.low.{phase}" for phase in "abc"), f"{name}:T"
-        transformer.add(circuit, inside, nodes, at, group, rated_va=va, hv_v=line_v * model.tfixhs, lv_v=low_v * tap,
-                        frequency_hz=w / (2 * math.pi), reactance_pu=model.xxf_pu, resistance_pu=0.0,
-                        magnetizing_pu=MAGNETIZING, core_loss_pu=0.0, hv_neutral=None, lv_neutral=None)
-        built = circuit._models.pop(inside)
-        parts |= built.parts
-        currents = {f"{name}.{phase}": [*built.currents[f"{inside}.hv.{phase}"], (leak, 1)]
-                    for phase, leak in zip("abc", leaks)}
-        turn = low_v / line_v * cmath.exp(-1j * math.radians(30 * int(group.lstrip("DYNdyn"))))
-        expect(low)
-    drawn.append(shunt("1", b))
-    if part:
-        begin, at = at, tuple(f"{name}.end.{phase}" for phase in "abc")
-        ohms, henry = part * model.rfdr_pu * ohm, part * model.xfdr_pu * ohm / w
-        middle = tuple(f"{name}:{phase}" for phase in "abc") if ohms and henry else at
-        first = between("R", begin, middle, ohms) if ohms else ()
-        second = between("L", middle if ohms else begin, at, henry) if henry else ()
-        drawn.append(first or second)
-        expect(end)
-        if ohms and henry:
-            inner.update((node, (low - part * model.rfdr_pu * (amps - 1j * b * low)) / volts * turn) for node in middle)
-    leaks = between("R leak", at, "000", LEAK * ohm)
-    beside = shunt("2", own)
-    if not part:
-        drawn += [leaks, beside, labels]
-    if not model.xxf_pu:
-        for each in drawn:
-            for phase, element in zip("abc", each):
-                currents[f"{name}.{phase}"].append((element, 1))
-
-    circuit._names |= {name, *currents, *labels}
+    feeder = Feeder(circuit, name, nodes, va=va, line_v=line_v, low_v=low_v, w=w, volts=volts)
+    feeder.transformer(model, group, tap, low)
+    feeder.drawn.append(feeder.shunt("1", b))
+    feeder.line(model, part, low, end, amps - 1j * b * low)
+    leaks = feeder.leak()
+    feeder.close(model, part, leaks, feeder.shunt("2", own), labels)
+    circuit._names |= {name, *feeder.currents, *labels}
     kinds = ", ".join(f"{100 * share:.3g} % {kind}" for kind, share in zip("ABCDES", loads.shares) if share)
     circuit._models[name] = Assembly(
         f"Z {name:<8} {','.join(nodes)}  composite load, {power / 1e6:g} MW and {var / 1e6:g} Mvar at "
-        f"{volts * line_v / 1e3:g} kV, {kinds}", frozenset(parts - set(labels)), frozenset(parts), currents)
-    circuit._controlled[name] = PlacedLoad(name, loads, at, ("0",) * 3, False, labels, inner)
+        f"{volts * line_v / 1e3:g} kV, {kinds}", frozenset(feeder.parts), frozenset(feeder.parts | {*labels}),
+        feeder.currents)
+    circuit._controlled[name] = PlacedLoad(name, loads, feeder.at, ("0",) * 3, False, labels, feeder.inner)

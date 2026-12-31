@@ -9,6 +9,11 @@ A fault at a 115 kV bus lasts for five cycles. The three runs differ only in the
 ```python
 import qtransient as qt
 
+def clear(now):
+    if now.t >= 0.1 + 5 / 60:
+        for phase in "abc":
+            now.trip(f"fault {phase}")  # it ends at the next current zero
+
 def simulate(model):
     """A load of 50 MW at 115 kV. For five cycles its bus has a fault to ground."""
     net, faults = qt.Circuit("substation"), []
@@ -16,11 +21,10 @@ def simulate(model):
         net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(100e3, 60, -120 * k), r_series=1.0)
         net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 80e-3)
         net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
-        faults += [qt.SwitchEvent(0.1, f"fault {phase}", True),
-                   qt.SwitchEvent(0.1 + 5 / 60, f"fault {phase}", False)]
+        faults.append(qt.SwitchEvent(0.1, f"fault {phase}", True))
     net.add_composite_load("LOAD", ["a", "b", "c"], p_w=50e6, q_var=10e6, rated_v=115e3, frequency_hz=60,
                            model=model)
-    return qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=faults)
+    return qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=faults, control=clear)
 
 for share in (0, 0.15, 0.35):
     run = simulate(qt.CMLD(fmd=share))
@@ -323,5 +327,6 @@ These are medians of seven runs with 2,000 steps, for the two grids of five runs
 - **The capacitor at the end of the feeder** belongs to the loads as a whole. The specification can divide the compensation between both ends with a value that PSS/E always sets to zero.
 - **Unbalanced operation at the start.** With unbalanced voltages the first cycles are not quite steady.
 - **Data of the motors D** come from tests of whole air conditioners. For the physics of such a motor, for example the influence of the instant of a fault, use [`add_single_phase_motor`](single_phase_motor.md).
+- **Large computational loads.** The electronic load comes back with the voltage. A data center on batteries does not, so add a [data center](data_center.md) at the same bus.
 - **No load shedding by relays.** Use a [control](control.md) that opens a switch in front of the load.
 - **No voltage tolerance.** Circuits with a composite load run without `accuracy`.

@@ -93,8 +93,10 @@ points of machines and inverters at the start, and for
 the argument `keep` of `simulate` ([guide](case_to_circuit.md#large-networks)),
 which came with 1.0.0rc11, and for `add_composite_load` with `CMLD` and
 `CMLDMotor`, the option `loads` of `to_circuit`, and `powerflow.Load`
-([guide](composite_load.md)), which are new in 1.0.0rc12. Pin an exact
-version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
+([guide](composite_load.md)), which came with 1.0.0rc12, and for
+`add_data_center` with `DataCenter`, `PERC1` and `PERC2`, and
+`powerflow.Case.with_load` ([guide](data_center.md)), which are newer than
+1.0.0rc12. Pin an exact version for experiments that depend on those interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions
 are outside the contract. Record the package and dependency versions,
 solver configuration, inputs and seeds alongside the results.
