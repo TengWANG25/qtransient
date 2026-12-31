@@ -441,17 +441,21 @@ Behind a substation run motors, air conditioners, electronics and simple loads a
 ```python
 import qtransient as qt
 
+def clear(now):
+    if now.t >= 0.1 + 5 / 60:
+        for phase in "abc":
+            now.trip(f"fault {phase}")  # it ends at the next current zero
+
 for share in (0, 0.35):
     net, faults = qt.Circuit("substation"), []
     for k, phase in enumerate("abc"):
         net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(100e3, 60, -120 * k), r_series=1.0)
         net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 80e-3)
         net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
-        faults += [qt.SwitchEvent(0.1, f"fault {phase}", True),
-                   qt.SwitchEvent(0.1 + 5 / 60, f"fault {phase}", False)]
+        faults.append(qt.SwitchEvent(0.1, f"fault {phase}", True))
     net.add_composite_load("LOAD", ["a", "b", "c"], p_w=50e6, q_var=10e6, rated_v=115e3, frequency_hz=60,
                            model=qt.CMLD(fmd=share))
-    run = qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=faults)
+    run = qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=faults, control=clear)
     volts = run.signals["LOAD.v"]
     print(f"{100 * share:.0f} % air conditioners: {100 * volts[-1] / volts[0]:.0f} % of the voltage after one second")
 ```
@@ -474,14 +478,19 @@ The power supplies of a data center change to their batteries when the voltage f
 ```python
 import qtransient as qt
 
+def clear(now):
+    if now.t >= 0.1 + 5 / 60:
+        for phase in "abc":
+            now.trip(f"fault {phase}")  # it ends at the next current zero
+
 net, faults = qt.Circuit("campus"), []
 for k, phase in enumerate("abc"):
     net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(188e3, 60, -120 * k), r_series=1.0)
     net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 40e-3)
     net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
-    faults += [qt.SwitchEvent(0.1, f"fault {phase}", True), qt.SwitchEvent(0.1 + 5 / 60, f"fault {phase}", False)]
+    faults.append(qt.SwitchEvent(0.1, f"fault {phase}", True))
 net.add_data_center("DC", ["a", "b", "c"], p_w=100e6, rated_v=230e3, frequency_hz=60)
-run = qt.simulate(net, dt=100e-6, t_end=17, start="steady", events=faults)
+run = qt.simulate(net, dt=100e-6, t_end=17, start="steady", events=faults, control=clear)
 for t in (0, 1, 10, 17):
     grid, batteries = (run.signals[f"DC.{name}"][round(t / 100e-6)] / 1e6 for name in ("p", "it.backup"))
     print(f"{t:2d} s: {grid:.0f} MW from the grid, {batteries:.0f} MW from batteries")

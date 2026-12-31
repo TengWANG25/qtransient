@@ -306,6 +306,44 @@ def test_a_breaker_cuts_it_off_and_connects_it_again():
     assert s["DC.it.p"][-1] == pytest.approx(s["DC.it.p"][0], rel=2e-3) and s["DC.cooling.on"][-1] == 0
 
 
+def test_random_data_stay_within_bounds():
+    """Random loads, grids and faults that end at current zeros. No voltage goes far beyond the rated one."""
+    rng = np.random.default_rng(7)
+
+    def one_of(*values):
+        return values[rng.integers(len(values))]
+
+    def load(kind):
+        low = rng.uniform(0.5, 0.85)
+        more = dict(low=[(0.9, 0.1)], high=[(1.2, 0.02)], imax_pu=1.3) if kind is qt.PERC2 else {}
+        return kind(lfm=one_of(0.5, 0.8), qpratio=one_of(0, 0.2, -0.1), vcease_pu=low, vrecon_pu=rng.uniform(low, 0.95),
+                    tcease_s=one_of(0, 0.02), tdelay_s=one_of(0, 0.03), trecon_s=one_of(0, 0.05), fcease=one_of(1, 0.6),
+                    tramp_s=one_of(0, 0.05), frecon=one_of(1, 0.5), np=one_of(0, 1, 2), nq=one_of(0, 1, 2),
+                    kdroop=one_of(0, 5), kvp=one_of(0, 0.3), tap_s=one_of(0, 0.05), tbp_s=one_of(0, 0.1),
+                    tt_s=one_of(0, 0.005, 0.02), tv_s=one_of(0.005, 0.02), **more)
+
+    for _ in range(25):
+        model = qt.DataCenter(it=load(one_of(qt.PERC1, qt.PERC2)), cooling=load(qt.PERC1), fit=rng.uniform(0.2, 0.9),
+                              fcooling=0.1, lockout=one_of(0, 2), watch=one_of("positive", "phases"),
+                              xxf_pu=one_of(0, 0.05, 0.1), capacitor_pu=one_of(0.02, 0.1), damping_pu=one_of(0, 0.5))
+        phases, z = one_of("abc", "a", "bc"), complex(0.1, 1) * rng.uniform(0.03, 0.3)
+        net = grid(model, z=z, fault_ohm=10 ** rng.uniform(-1, 2))
+
+        def clear(now, phases=phases):
+            if now.t >= 0.12:
+                for x in phases:
+                    now.trip(f"fault {x}")
+
+        run = qt.simulate(net, one_of(50e-6, 100e-6), 0.3, start=one_of("steady", "rest"),
+                          events=[qt.SwitchEvent(0.05, f"fault {x}", True) for x in phases], control=clear)
+        rated = sqrt(2 / 3) * (480 if model.xxf_pu else RATED)
+        nodes = [f"DC.low.{x}" if model.xxf_pu else x for x in ABC]
+        assert max(np.abs(run.v(node)).max() for node in nodes) < 1.7 * rated, model
+        assert all(np.isfinite(signal).all() for signal in run.signals.values()), model
+        assert all(0 <= run.signals[f"DC.{name}.on"].min() <= run.signals[f"DC.{name}.on"].max() <= 1 + 1e-12
+                   for name in ("it", "cooling")), model
+
+
 def test_set_points():
     """The IT load follows a function of time, and a control can change both loads."""
     net = grid(qt.DataCenter(fit=0.5, fcooling=0.5), it_load=lambda t: 1.0 if t < 0.1 else 0.4, cooling_load=0.8)

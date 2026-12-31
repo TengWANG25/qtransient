@@ -9,17 +9,21 @@ A fault at a 230 kV bus lasts for five cycles. The first run prints where the po
 ```python
 import qtransient as qt
 
+def clear(now):
+    if now.t >= 0.1 + 5 / 60:
+        for phase in "abc":
+            now.trip(f"fault {phase}")  # it ends at the next current zero
+
 def simulate(model, phases="abc", ohm=5, t_end=17):
     """A data center of 100 MW at 230 kV. For five cycles its bus has a fault to ground."""
-    net, faults = qt.Circuit("campus"), []
+    net = qt.Circuit("campus")
     for k, phase in enumerate("abc"):
         net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(188e3, 60, -120 * k), r_series=1.0)
         net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 40e-3)
         net.add_switch(f"fault {phase}", phase, "0", on_ohm=ohm, closed=False)
-    for phase in phases:
-        faults += [qt.SwitchEvent(0.1, f"fault {phase}", True), qt.SwitchEvent(0.1 + 5 / 60, f"fault {phase}", False)]
+    faults = [qt.SwitchEvent(0.1, f"fault {phase}", True) for phase in phases]
     net.add_data_center("DC", ["a", "b", "c"], p_w=100e6, rated_v=230e3, frequency_hz=60, model=model)
-    return qt.simulate(net, dt=100e-6, t_end=t_end, start="steady", events=faults)
+    return qt.simulate(net, dt=100e-6, t_end=t_end, start="steady", events=faults, control=clear)
 
 run = simulate(qt.DataCenter())
 for t in (0, 1, 10, 17):
@@ -53,17 +57,20 @@ import qtransient as qt
 
 DIPS = [(0.000, 0.042), (0.532, 0.066), (15.860, 0.058), (21.279, 0.050)]  # begin and duration in s
 
+def clear(now):
+    if any(0 <= now.t - 1 - begin - seconds < 0.02 for begin, seconds in DIPS):
+        for phase in "abc":
+            now.trip(f"fault {phase}")
+
 def simulate(model):
     net, faults = qt.Circuit("July 2024"), []
     for k, phase in enumerate("abc"):
         net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(188e3, 60, -120 * k), r_series=1.0)
         net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 40e-3)
         net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
-        for begin, seconds in DIPS:
-            faults += [qt.SwitchEvent(1 + begin, f"fault {phase}", True),
-                       qt.SwitchEvent(1 + begin + seconds, f"fault {phase}", False)]
+        faults += [qt.SwitchEvent(1 + begin, f"fault {phase}", True) for begin, _ in DIPS]
     net.add_data_center("DC", ["a", "b", "c"], p_w=100e6, rated_v=230e3, frequency_hz=60, model=model)
-    return qt.simulate(net, dt=200e-6, t_end=40, start="steady", events=faults, keep=["DC.it.*"])
+    return qt.simulate(net, dt=200e-6, t_end=40, start="steady", events=faults, control=clear, keep=["DC.it.*"])
 
 for lockout in (0, 3):
     on = simulate(qt.DataCenter(lockout=lockout)).signals["DC.it.on"]
@@ -233,7 +240,7 @@ With `start="steady"` the data center takes its power from the first sample on. 
 
 In a run from zero the voltages have to build up first, and until `hold_s` nothing ceases.
 
-Faults can have any number of phases. A breaker can cut the data center off and connect it again. Behind an open breaker the power falls to zero within a few milliseconds, and the voltage dies out within about a second.
+Faults can have any number of phases. Let them end at a zero of their current, as `now.trip` does in the first example. A `SwitchEvent` that opens a switch cuts its current off at once. In the first example the voltage behind the transformer would then jump to 3.1 per unit instead of 1.25. A breaker can cut the data center off and connect it again. Behind an open breaker the power falls to zero within a few milliseconds, and the voltage dies out within about a second.
 
 IT equipment for artificial intelligence computes in pulses. `it_load=lambda t: 0.75 + 0.25 * math.sin(2 * math.pi * 0.5 * t)` lets the power move between 50 % and 100 % every two seconds.
 
