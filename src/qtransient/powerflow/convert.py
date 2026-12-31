@@ -25,6 +25,7 @@ import numpy as np
 from .._operating import SHARE
 from ..circuit import Assembly, Circuit, Element
 from ..composite_load import CMLD
+from ..data_center import DataCenter
 from ..line import LIGHT
 from ..regulators import BESIDE, SEXS, TGOV1
 from ..sources import sine
@@ -72,6 +73,8 @@ UNTOLD = dict(poles=2, neutral="0")
 SOLVED = 0.01
 #: Impedance of a voltage source in per unit of the rating, if neither the case nor the caller gives one.
 SOURCE_Z = 0.002 + 0.2j
+#: Data that a load can have instead of being an impedance.
+LOADS = CMLD, DataCenter
 #: Magnetizing current of a transformer in per unit. A power flow has none, but coupled coils need a little.
 MAGNETIZING = 1e-7
 #: Smallest reactance of a transformer and resistance of a closed breaker, in per unit of the case.
@@ -159,7 +162,7 @@ class _Converter:
         self.given = v * (make_ybus(case) @ v).conj() * self.va  # W and var that every bus gives to the branches
         self.branches = self._branches()
         self.net = Circuit(case.name)
-        self.composite = defaultdict(list)  # names of the composite loads at a bus
+        self.composite = defaultdict(list)  # names of the composite loads and data centers at a bus
 
     def _branches(self):
         """Lines and transformers in service."""
@@ -420,9 +423,10 @@ class _Converter:
 
     # -------------------------------------------------------------------- loads and generators
     def loads(self, given, dynamics):
-        """Loads and shunts as impedances or composite loads. One that feeds power into the network is an inverter.
+        """Loads and shunts as impedances, composite loads or data centers. What feeds power in is an inverter.
 
-        ``given`` is a CMLD for all loads, or data by bus number. ``dynamics`` can have some for the other buses.
+        ``given`` is data for all loads, or data by bus number or by bus number and ID. ``dynamics`` can have some for
+        the others.
         """
         charging, odd = np.zeros(len(self.numbers)), []  # the first one of transformers, in per unit
         for branch in self.branches:
@@ -433,18 +437,19 @@ class _Converter:
             bus, nodes, volts, vm = self.numbers[k], self.nodes(k), self.volts[k], self.vm[k]
             p, q, g, b = self.case.bus[k, [PD, QD, GS, BS]] * 1e6
             p, g, b = p + min(g, 0.0) * vm ** 2, max(g, 0.0), b + charging[k] * self.va
-            groups = self.alike(k, p, q, given, dynamics)
-            names = _numbered([f"load {bus}"] * len(groups))
+            groups, meant = self.alike(k, p, q, given, dynamics)
+            names = _numbered([f"{'data center' if isinstance(data, DataCenter) else 'load'} {bus}"
+                               for data in groups])
             for name, watts, var, at, data in (*((name, *powers, vm, data) for name, (data, powers) in zip(
                     names, groups.items())), (f"shunt {bus}", g, -b, 1.0, None)):
                 if not (watts or var) or self.named("leave_out", name):
                     continue
-                meant = not isinstance(given, CMLD) and bus in given
-                if data is not None and watts > 0 and not meant and abs(var) > watts:
+                if data is not None and watts > 0 and data not in meant and abs(var) > watts:
                     odd.append(name)
                 elif data is not None and watts > 0:
-                    self.net.add_composite_load(name, nodes, p_w=watts, q_var=var, rated_v=volts, v_pu=float(at),
-                                                frequency_hz=self.hertz, model=data)
+                    add = self.net.add_data_center if isinstance(data, DataCenter) else self.net.add_composite_load
+                    add(name, nodes, p_w=watts, q_var=var, rated_v=volts, v_pu=float(at), frequency_hz=self.hertz,
+                        model=data)
                     self.composite[k].append(name)
                     continue
                 if watts < 0:
@@ -464,25 +469,33 @@ class _Converter:
     def alike(self, k, p, q, given, dynamics):
         """Active and reactive power of the loads at a bus, those with the same data together.
 
-        Data are a CMLD, or None for an impedance.
+        Data are a CMLD or a DataCenter, or None for an impedance. The second result has those that the user has
+        given for this bus.
         """
         bus = self.numbers[k]
-        if isinstance(given, CMLD):
-            return {given: (p, q)}
-        if bus in given:
+        if isinstance(given, LOADS):
+            return {given: (p, q)}, ()
+        own = {key[1]: data for key, data in given.items() if key != bus and isinstance(key, tuple) and key[0] == bus}
+        if bus in given and not own:
             if given[bus] is not None and not p > 0:
                 raise ValueError(f"loads: there is no load at bus {bus} that takes active power")
-            return {given[bus]: (p, q)}
-        if dynamics is None or not dynamics.loads:
-            return {None: (p, q)}
-        groups, rest = {}, p - self.case.bus[k, PD] * 1e6  # a negative conductance, which belongs to no load
-        if rest:
+            return {given[bus]: (p, q)}, (given[bus],)
+        if not own and (dynamics is None or not dynamics.loads):
+            return {None: (p, q)}, ()
+        groups, rest, single = {}, p - self.case.bus[k, PD] * 1e6, self.case.loads_at(k)
+        if rest:  # a negative conductance, which belongs to no load
             groups[None] = rest, 0.0
-        for load in self.case.loads_at(k):
-            data = dynamics.load(bus, load.ident, load.area, load.zone, load.owner)
+        for ident, data in own.items():
+            if data is not None and not any(load.ident == ident and load.p_mw > 0 for load in single):
+                raise ValueError(f"loads: there is no load {ident!r} at bus {bus} that takes active power")
+        for load in single:
+            if load.ident in own or bus in given:
+                data = own.get(load.ident, given.get(bus))
+            else:
+                data = dynamics and dynamics.load(bus, load.ident, load.area, load.zone, load.owner)
             watts, var = groups.get(data, (0.0, 0.0))
             groups[data] = watts + load.p_mw * 1e6, var + load.q_mvar * 1e6
-        return groups
+        return groups, (*own.values(), given.get(bus))
 
     def generators(self, machines, inverters, source_z, dynamics):
         """Voltage sources, synchronous generators and inverters with the powers and voltages of the power flow."""
@@ -694,12 +707,14 @@ def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, i
         Generators that are grid-following inverters instead. They keep the active and reactive
         power of the power flow. A dictionary gives data of
         :meth:`qtransient.Circuit.add_grid_following_inverter`.
-    loads : CMLD, or data by bus number, optional
+    loads : CMLD or DataCenter, or data by bus number, optional
         By default loads are impedances. With ``qt.CMLD()`` each load that takes active power becomes a
         composite load with these data, see :meth:`qtransient.Circuit.add_composite_load`. Only those whose
         reactive power is larger than the active one stay impedances, and a warning names them. A dictionary
-        such as ``{16: qt.CMLD(), 20: qt.CMLD(fmd=0.4)}`` gives data to some buses, and None stands for an
-        impedance. It comes before ``dynamics``.
+        such as ``{16: qt.CMLD(), 20: qt.DataCenter()}`` gives data to some buses, and None stands for an
+        impedance. The key ``(16, "DC")`` is the load with this ID, see :meth:`Case.with_load`. A
+        ``qt.DataCenter()`` gets a name such as ``"data center 20"``, see
+        :meth:`qtransient.Circuit.add_data_center`. The dictionary comes before ``dynamics``.
     groups : dict, optional
         Vector groups of transformers, such as ``{"transformer 2-30": "YNd1"}``. By default both
         sides are grounded wyes, which also pass the zero sequence.
@@ -745,12 +760,15 @@ def to_circuit(case: Case, *, frequency_hz=None, dynamics=None, machines=None, i
     inverters = _by_bus("inverters", inverters)
     others = {*case.bus[case.bus[:, BUS_TYPE] == NONE, BUS_I], *inverters}
     machines = _by_bus("machines", machines, set(case.gen[case.gen[:, GEN_STATUS] > 0, GEN_BUS]) - others)
-    if not isinstance(loads, CMLD):
+    if not isinstance(loads, LOADS):
         if not isinstance(loads, (Mapping, type(None))) or not all(
-                isinstance(data, (CMLD, type(None))) for data in (loads or {}).values()):
-            raise TypeError(f"loads: expected a qtransient.CMLD or a dictionary with one by bus number, not {loads!r}")
-        loads = {int(bus): data for bus, data in (loads or {}).items()}
-        for bus in loads.keys() - set(case.bus[case.bus[:, BUS_TYPE] != NONE, BUS_I]):
+                isinstance(data, (*LOADS, type(None))) for data in (loads or {}).values()):
+            raise TypeError("loads: expected a qtransient.CMLD, a qtransient.DataCenter or a dictionary with one by "
+                            f"bus number, not {loads!r}")
+        loads = {(int(key[0]), str(key[1]).strip()) if isinstance(key, tuple) else int(key): data
+                 for key, data in (loads or {}).items()}
+        for bus in {key[0] if isinstance(key, tuple) else key for key in loads} - set(
+                case.bus[case.bus[:, BUS_TYPE] != NONE, BUS_I]):
             raise ValueError(f"loads: there is no bus {bus} in service")
     if flow is None:
         flow = newton_power_flow(case)

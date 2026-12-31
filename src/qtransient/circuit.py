@@ -6,8 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, Union
 
-from . import (battery, composite_load, generator, grid_following, grid_forming, line, models, motor, rectifier,
-               regulators, single_phase_motor, transformer)
+from . import (battery, composite_load, data_center, generator, grid_following, grid_forming, line, models, motor,
+               rectifier, regulators, single_phase_motor, transformer)
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -674,6 +674,55 @@ class Circuit:
         """
         composite_load.add(self, name, nodes, p_w=p_w, q_var=q_var, rated_v=rated_v, frequency_hz=frequency_hz,
                            model=model, v_pu=v_pu, group=group, feeder_v=feeder_v, hold_s=hold_s)
+        return self
+
+    def add_data_center(self, name: str, nodes: Sequence[str], *, p_w: float, q_var: Optional[float] = None,
+                        rated_v: float, frequency_hz: float,
+                        model: data_center.DataCenter = data_center.DataCenter(),
+                        it_load: WaveformLike = 1.0, cooling_load: WaveformLike = 1.0, v_pu: float = 1.0,
+                        group: str = "Dyn1", low_v: Optional[float] = None, hold_s: float = 0.2) -> "Circuit":
+        """Data center: IT equipment behind uninterruptible power supplies, and the drives of its cooling.
+
+        Parameters
+        ----------
+        nodes : three node names
+            Phases a, b and c of the bus.
+        p_w : float
+            Active power that the data center takes at the bus at the start.
+        q_var : float, optional
+            Reactive power at the bus at the start. What the transformer and the power factors in ``model`` do not
+            explain belongs to both loads and leaves with them. By default it is what these take.
+        rated_v, frequency_hz : float
+            Voltage between phases of the bus (RMS) and frequency. The per-unit values refer to them.
+        model : DataCenter
+            Data of the power supplies, the cooling and the transformer, such as ``qt.DataCenter(lockout=3)``.
+        it_load, cooling_load : float or function of time
+            Powers that the IT equipment and the cooling want, over those at the start. A control sets them as
+            ``name.it`` and ``name.cooling``.
+        v_pu : float
+            Voltage of the bus at which the data center takes these powers.
+        group : str
+            Vector group of the transformer, as in :meth:`add_transformer`. By default the side of the bus is a delta
+            and the other side a grounded wye.
+        low_v : float, optional
+            Voltage between phases behind the transformer. It changes only voltages and currents there, but none of
+            the powers. By default 480 V, or half of ``rated_v`` if that is less.
+        hold_s : float
+            In a run that begins from zero, the time in which the voltages build up. Meanwhile nothing ceases. In a
+            run that begins in steady state the protection works at once.
+
+        Results give the currents from the bus as ``name.a``, ``name.b`` and ``name.c``, and the voltages behind the
+        transformer at the nodes ``name.low.a`` and so on. ``run.signals`` has the active and reactive power behind
+        the transformer, ``name.p`` and ``name.q``, the voltage there between phases ``name.v`` and the frequency
+        ``name.hz``. For the IT equipment there are the powers from the grid ``name.it.p`` and ``name.it.q``, the
+        share on the grid ``name.it.on``, the voltage that its protection sees in per unit ``name.it.v`` and the power
+        from the batteries ``name.it.backup``. The cooling has the same signals, but the power that it lacks is
+        ``name.cooling.missing``. ``name.dips`` counts the voltage dips of the last ``window_s`` seconds. A data
+        center works with every linear solver.
+        """
+        data_center.add(self, name, nodes, p_w=p_w, q_var=q_var, rated_v=rated_v, frequency_hz=frequency_hz,
+                        model=model, it_load=it_load, cooling_load=cooling_load, v_pu=v_pu, group=group, low_v=low_v,
+                        hold_s=hold_s)
         return self
 
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,

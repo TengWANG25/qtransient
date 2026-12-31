@@ -1,0 +1,166 @@
+case,reference,quantity,unit,dt_s,max_error,peak
+voltage dip to 77 %,differential equations,current from the bus,A,0.0001,7.11431,545.386
+voltage dip to 77 %,differential equations,voltage at the loads,V,0.0001,2.32795,456.914
+voltage dip to 77 %,differential equations,frequency of the loop,Hz,0.0001,0.0680666,67.8325
+voltage dip to 77 %,differential equations,power of the IT load,W,0.0001,821282,1.33525e+08
+voltage dip to 77 %,differential equations,IT load connected,pu,0.0001,0,1
+voltage dip to 77 %,differential equations,power of the cooling,W,0.0001,197630,3.07887e+07
+voltage dip to 77 %,differential equations,reactive power of the cooling,var,0.0001,81096,1.02149e+07
+voltage dip to 77 %,differential equations,cooling connected,pu,0.0001,0,1
+voltage dip to 77 %,differential equations,current from the bus,A,5e-05,1.06918,545.386
+voltage dip to 77 %,differential equations,voltage at the loads,V,5e-05,0.30742,456.914
+voltage dip to 77 %,differential equations,frequency of the loop,Hz,5e-05,0.0096017,67.8325
+voltage dip to 77 %,differential equations,power of the IT load,W,5e-05,132450,1.33525e+08
+voltage dip to 77 %,differential equations,IT load connected,pu,5e-05,0,1
+voltage dip to 77 %,differential equations,power of the cooling,W,5e-05,32195.4,3.07887e+07
+voltage dip to 77 %,differential equations,reactive power of the cooling,var,5e-05,10833.7,1.02149e+07
+voltage dip to 77 %,differential equations,cooling connected,pu,5e-05,0,1
+voltage dip to 77 %,differential equations,current from the bus,A,2e-05,0.108576,545.386
+voltage dip to 77 %,differential equations,voltage at the loads,V,2e-05,0.0266448,456.914
+voltage dip to 77 %,differential equations,frequency of the loop,Hz,2e-05,0.00118771,67.8325
+voltage dip to 77 %,differential equations,power of the IT load,W,2e-05,13479,1.33525e+08
+voltage dip to 77 %,differential equations,IT load connected,pu,2e-05,0,1
+voltage dip to 77 %,differential equations,power of the cooling,W,2e-05,3303.45,3.07887e+07
+voltage dip to 77 %,differential equations,reactive power of the cooling,var,2e-05,815.738,1.02149e+07
+voltage dip to 77 %,differential equations,cooling connected,pu,2e-05,0,1
+voltage dip to 77 %,differential equations,current from the bus,A,1e-05,0.0218445,545.386
+voltage dip to 77 %,differential equations,voltage at the loads,V,1e-05,0.00612354,456.914
+voltage dip to 77 %,differential equations,frequency of the loop,Hz,1e-05,0.00027432,67.8325
+voltage dip to 77 %,differential equations,power of the IT load,W,1e-05,3054.82,1.33525e+08
+voltage dip to 77 %,differential equations,IT load connected,pu,1e-05,0,1
+voltage dip to 77 %,differential equations,power of the cooling,W,1e-05,747.859,3.07887e+07
+voltage dip to 77 %,differential equations,reactive power of the cooling,var,1e-05,236.573,1.02149e+07
+voltage dip to 77 %,differential equations,cooling connected,pu,1e-05,0,1
+voltage dip to 35 %,differential equations,current from the bus,A,0.0001,27.0382,889.026
+voltage dip to 35 %,differential equations,voltage at the loads,V,0.0001,4.08575,479.203
+voltage dip to 35 %,differential equations,frequency of the loop,Hz,0.0001,0.255412,89.8321
+voltage dip to 35 %,differential equations,power of the IT load,W,0.0001,301018,8e+07
+voltage dip to 35 %,differential equations,IT load connected,pu,0.0001,0.00088907,1
+voltage dip to 35 %,differential equations,power of the cooling,W,0.0001,170062,2e+07
+voltage dip to 35 %,differential equations,reactive power of the cooling,var,0.0001,50463.8,6.25033e+06
+voltage dip to 35 %,differential equations,cooling connected,pu,0.0001,0.00108659,1
+voltage dip to 35 %,differential equations,current from the bus,A,5e-05,3.33181,889.026
+voltage dip to 35 %,differential equations,voltage at the loads,V,5e-05,0.738767,479.203
+voltage dip to 35 %,differential equations,frequency of the loop,Hz,5e-05,0.0297154,89.8321
+voltage dip to 35 %,differential equations,power of the IT load,W,5e-05,82857,8e+07
+voltage dip to 35 %,differential equations,IT load connected,pu,5e-05,0.00038907,1
+voltage dip to 35 %,differential equations,power of the cooling,W,5e-05,26337.6,2e+07
+voltage dip to 35 %,differential equations,reactive power of the cooling,var,5e-05,7082.47,6.25033e+06
+voltage dip to 35 %,differential equations,cooling connected,pu,5e-05,0.000366588,1
+voltage dip to 35 %,differential equations,current from the bus,A,2e-05,0.315553,889.026
+voltage dip to 35 %,differential equations,voltage at the loads,V,2e-05,0.0889676,479.203
+voltage dip to 35 %,differential equations,frequency of the loop,Hz,2e-05,0.00312728,89.8321
+voltage dip to 35 %,differential equations,power of the IT load,W,2e-05,10829.3,8e+07
+voltage dip to 35 %,differential equations,IT load connected,pu,2e-05,8.90698e-05,1
+voltage dip to 35 %,differential equations,power of the cooling,W,2e-05,4065.7,2e+07
+voltage dip to 35 %,differential equations,reactive power of the cooling,var,2e-05,841.484,6.25033e+06
+voltage dip to 35 %,differential equations,cooling connected,pu,2e-05,0.000222588,1
+voltage dip to 35 %,differential equations,current from the bus,A,1e-05,0.0665963,889.026
+voltage dip to 35 %,differential equations,voltage at the loads,V,1e-05,0.0199414,479.203
+voltage dip to 35 %,differential equations,frequency of the loop,Hz,1e-05,0.000766481,89.8321
+voltage dip to 35 %,differential equations,power of the IT load,W,1e-05,7007.94,8e+07
+voltage dip to 35 %,differential equations,IT load connected,pu,1e-05,8.90698e-05,1
+voltage dip to 35 %,differential equations,power of the cooling,W,1e-05,1432.74,2e+07
+voltage dip to 35 %,differential equations,reactive power of the cooling,var,1e-05,303.989,6.25033e+06
+voltage dip to 35 %,differential equations,cooling connected,pu,1e-05,7.85877e-05,1
+one phase to ground,differential equations,current from the bus,A,0.0001,26.6854,961.894
+one phase to ground,differential equations,voltage at the loads,V,0.0001,10.8557,499.295
+one phase to ground,differential equations,frequency of the loop,Hz,0.0001,0.696769,73.5309
+one phase to ground,differential equations,power of the IT load,W,0.0001,1.38005e+06,1.01526e+08
+one phase to ground,differential equations,IT load connected,pu,0.0001,0.00108141,1
+one phase to ground,differential equations,power of the cooling,W,0.0001,269131,2.22849e+07
+one phase to ground,differential equations,reactive power of the cooling,var,0.0001,709009,3.48817e+07
+one phase to ground,differential equations,cooling connected,pu,0.0001,0,1
+one phase to ground,differential equations,current from the bus,A,5e-05,4.08803,961.894
+one phase to ground,differential equations,voltage at the loads,V,5e-05,1.65381,499.295
+one phase to ground,differential equations,frequency of the loop,Hz,5e-05,0.0990334,73.5309
+one phase to ground,differential equations,power of the IT load,W,5e-05,245511,1.01526e+08
+one phase to ground,differential equations,IT load connected,pu,5e-05,8.14124e-05,1
+one phase to ground,differential equations,power of the cooling,W,5e-05,33094,2.22849e+07
+one phase to ground,differential equations,reactive power of the cooling,var,5e-05,102691,3.48817e+07
+one phase to ground,differential equations,cooling connected,pu,5e-05,0,1
+one phase to ground,differential equations,current from the bus,A,2e-05,0.374263,961.894
+one phase to ground,differential equations,voltage at the loads,V,2e-05,0.172147,499.295
+one phase to ground,differential equations,frequency of the loop,Hz,2e-05,0.00779863,73.5309
+one phase to ground,differential equations,power of the IT load,W,2e-05,21731.8,1.01526e+08
+one phase to ground,differential equations,IT load connected,pu,2e-05,8.14124e-05,1
+one phase to ground,differential equations,power of the cooling,W,2e-05,5193.08,2.22849e+07
+one phase to ground,differential equations,reactive power of the cooling,var,2e-05,8583.92,3.48817e+07
+one phase to ground,differential equations,cooling connected,pu,2e-05,0,1
+one phase to ground,differential equations,current from the bus,A,1e-05,0.0625256,961.894
+one phase to ground,differential equations,voltage at the loads,V,1e-05,0.0332412,499.295
+one phase to ground,differential equations,frequency of the loop,Hz,1e-05,0.00141264,73.5309
+one phase to ground,differential equations,power of the IT load,W,1e-05,13638,1.01526e+08
+one phase to ground,differential equations,IT load connected,pu,1e-05,8.14124e-05,1
+one phase to ground,differential equations,power of the cooling,W,1e-05,1059.22,2.22849e+07
+one phase to ground,differential equations,reactive power of the cooling,var,1e-05,1530.47,3.48817e+07
+one phase to ground,differential equations,cooling connected,pu,1e-05,0,1
+"droop, wash-outs, leads",differential equations,current from the bus,A,0.0001,8.09872,513.582
+"droop, wash-outs, leads",differential equations,voltage at the loads,V,0.0001,2.57707,467.182
+"droop, wash-outs, leads",differential equations,frequency of the loop,Hz,0.0001,0.124014,74.5638
+"droop, wash-outs, leads",differential equations,power of the IT load,W,0.0001,699135,7.19794e+07
+"droop, wash-outs, leads",differential equations,IT load connected,pu,0.0001,0,1
+"droop, wash-outs, leads",differential equations,power of the cooling,W,0.0001,1.01852e+06,1.03148e+08
+"droop, wash-outs, leads",differential equations,reactive power of the cooling,var,0.0001,236439,4.06863e+07
+"droop, wash-outs, leads",differential equations,cooling connected,pu,0.0001,0,1
+"droop, wash-outs, leads",differential equations,current from the bus,A,5e-05,1.09951,513.582
+"droop, wash-outs, leads",differential equations,voltage at the loads,V,5e-05,0.449167,467.182
+"droop, wash-outs, leads",differential equations,frequency of the loop,Hz,5e-05,0.0173594,74.5638
+"droop, wash-outs, leads",differential equations,power of the IT load,W,5e-05,128531,7.19794e+07
+"droop, wash-outs, leads",differential equations,IT load connected,pu,5e-05,0,1
+"droop, wash-outs, leads",differential equations,power of the cooling,W,5e-05,190176,1.03148e+08
+"droop, wash-outs, leads",differential equations,reactive power of the cooling,var,5e-05,48093.5,4.06863e+07
+"droop, wash-outs, leads",differential equations,cooling connected,pu,5e-05,0,1
+"droop, wash-outs, leads",differential equations,current from the bus,A,2e-05,0.0893419,513.582
+"droop, wash-outs, leads",differential equations,voltage at the loads,V,2e-05,0.0408495,467.182
+"droop, wash-outs, leads",differential equations,frequency of the loop,Hz,2e-05,0.00211511,74.5638
+"droop, wash-outs, leads",differential equations,power of the IT load,W,2e-05,13235.1,7.19794e+07
+"droop, wash-outs, leads",differential equations,IT load connected,pu,2e-05,0,1
+"droop, wash-outs, leads",differential equations,power of the cooling,W,2e-05,18195.5,1.03148e+08
+"droop, wash-outs, leads",differential equations,reactive power of the cooling,var,2e-05,5615.85,4.06863e+07
+"droop, wash-outs, leads",differential equations,cooling connected,pu,2e-05,0,1
+"droop, wash-outs, leads",differential equations,current from the bus,A,1e-05,0.0150427,513.582
+"droop, wash-outs, leads",differential equations,voltage at the loads,V,1e-05,0.0082501,467.182
+"droop, wash-outs, leads",differential equations,frequency of the loop,Hz,1e-05,0.00035023,74.5638
+"droop, wash-outs, leads",differential equations,power of the IT load,W,1e-05,2005.74,7.19794e+07
+"droop, wash-outs, leads",differential equations,IT load connected,pu,1e-05,0,1
+"droop, wash-outs, leads",differential equations,power of the cooling,W,1e-05,4068.03,1.03148e+08
+"droop, wash-outs, leads",differential equations,reactive power of the cooling,var,1e-05,1135.24,4.06863e+07
+"droop, wash-outs, leads",differential equations,cooling connected,pu,1e-05,0,1
+pulses of the IT load,differential equations,current from the bus,A,0.0001,0.00822285,356.632
+pulses of the IT load,differential equations,voltage at the loads,V,0.0001,0.0106382,394.215
+pulses of the IT load,differential equations,frequency of the loop,Hz,0.0001,0.000454507,60.155
+pulses of the IT load,differential equations,power of the IT load,W,0.0001,1629.51,8e+07
+pulses of the IT load,differential equations,IT load connected,pu,0.0001,0,1
+pulses of the IT load,differential equations,power of the cooling,W,0.0001,519.626,2.01222e+07
+pulses of the IT load,differential equations,reactive power of the cooling,var,0.0001,439.75,4.10601e+06
+pulses of the IT load,differential equations,cooling connected,pu,0.0001,0,1
+pulses of the IT load,differential equations,current from the bus,A,5e-05,0.0017717,356.632
+pulses of the IT load,differential equations,voltage at the loads,V,5e-05,0.00229307,394.215
+pulses of the IT load,differential equations,frequency of the loop,Hz,5e-05,5.35892e-05,60.155
+pulses of the IT load,differential equations,power of the IT load,W,5e-05,172.582,8e+07
+pulses of the IT load,differential equations,IT load connected,pu,5e-05,0,1
+pulses of the IT load,differential equations,power of the cooling,W,5e-05,38.2285,2.01222e+07
+pulses of the IT load,differential equations,reactive power of the cooling,var,5e-05,45.5589,4.10601e+06
+pulses of the IT load,differential equations,cooling connected,pu,5e-05,0,1
+pulses of the IT load,differential equations,current from the bus,A,2e-05,0.000972779,356.632
+pulses of the IT load,differential equations,voltage at the loads,V,2e-05,0.000400108,394.215
+pulses of the IT load,differential equations,frequency of the loop,Hz,2e-05,4.80977e-06,60.155
+pulses of the IT load,differential equations,power of the IT load,W,2e-05,23.393,8e+07
+pulses of the IT load,differential equations,IT load connected,pu,2e-05,0,1
+pulses of the IT load,differential equations,power of the cooling,W,2e-05,5.70518,2.01222e+07
+pulses of the IT load,differential equations,reactive power of the cooling,var,2e-05,4.88898,4.10601e+06
+pulses of the IT load,differential equations,cooling connected,pu,2e-05,0,1
+pulses of the IT load,differential equations,current from the bus,A,1e-05,0.000917166,356.632
+pulses of the IT load,differential equations,voltage at the loads,V,1e-05,0.000165009,394.215
+pulses of the IT load,differential equations,frequency of the loop,Hz,1e-05,1.95535e-06,60.155
+pulses of the IT load,differential equations,power of the IT load,W,1e-05,8.97149,8e+07
+pulses of the IT load,differential equations,IT load connected,pu,1e-05,0,1
+pulses of the IT load,differential equations,power of the cooling,W,1e-05,2.00362,2.01222e+07
+pulses of the IT load,differential equations,reactive power of the cooling,var,1e-05,1.57175,4.10601e+06
+pulses of the IT load,differential equations,cooling connected,pu,1e-05,0,1
+2000 random runs,pseudo-code of PowerWorld,connected share,pu,0.00416667,4.44089e-16,1
+dip of 0.3 s,phasor model,voltage at the loads,V,5e-05,0.931421,485.956
+dip of 0.3 s,phasor model,power of both loads,W,5e-05,1.18478e+06,1e+08
+dip of 0.3 s,phasor model,IT load ceases,s,5e-05,0.0045,0.15475
+dip of 0.3 s,phasor model,IT load begins to return,s,5e-05,0.0015,0.92275

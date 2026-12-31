@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
 
@@ -121,6 +121,26 @@ class Case:
         shares = [load.p_mw / total if total else 1 / len(own) for load in own]
         return [load._replace(p_mw=load.p_mw + share * more[0], q_mvar=load.q_mvar + share * more[1])
                 for load, share in zip(own, shares)]
+
+    def with_load(self, bus: int, p_mw: float, q_mvar: float = 0.0, ident: str = "DC") -> Case:
+        """A copy of this case with one more load at a bus, such as a new data center.
+
+        ``to_circuit(case, loads={(bus, "DC"): qt.DataCenter()})`` tells what kind of load it is. The reference bus
+        gives its power as long as no generator gets another one.
+        """
+        index, ident = self._bus_index(), str(ident).strip()
+        if bus not in index:
+            raise ValueError(f"there is no bus {bus}")
+        if not (np.isfinite(p_mw) and np.isfinite(q_mvar)):
+            raise ValueError("the power of a load must be finite")
+        loads = [load for row in range(len(self.bus)) for load in self.loads_at(row)]
+        if any(load.bus == bus and load.ident == ident for load in loads):
+            raise ValueError(f"bus {bus} has a load {ident!r} already")
+        table = self.bus.copy()
+        row = table[index[bus]]
+        row[[PD, QD]] += p_mw, q_mvar
+        new = Load(int(bus), ident, int(row[BUS_AREA]), int(row[ZONE]), 1, float(p_mw), float(q_mvar))
+        return replace(self, bus=table, loads=(*loads, new))
 
     @property
     def n_bus(self) -> int:

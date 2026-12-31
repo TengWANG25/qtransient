@@ -320,6 +320,45 @@ def test_composite_loads_begin_at_the_power_flow():
     np.testing.assert_allclose(volts(begin(some, steps=400), case), v, atol=2e-4)
 
 
+def test_data_centers_begin_at_the_power_flow():
+    """Instead of a load, or as a new one with an ID of its own next to the others."""
+    case = small([(1, 2, 0.01, 0.1, 0.02), (2, 3, 0.01, 0.1, 0.02)], gens=[(1, 0, 1.03)],
+                 loads=[(2, 40, 10), (3, 30, -5)])
+    new = case.with_load(2, 20.0, 3.0)
+    assert [load[:2] + load[-2:] for load in new.loads] == [(2, "1", 40, 10), (3, "1", 30, -5), (2, "DC", 20, 3)]
+    assert new.bus[1, 2:4].tolist() == [60, 13] and case.bus[1, 2:4].tolist() == [40, 10] and case.loads is None
+    v = solved(new)
+    model = qt.DataCenter(lockout=3)
+    net = pf.to_circuit(new, machines="typical", loads={(2, "DC"): model, (2, "1"): qt.CMLD(), 3: qt.DataCenter()})
+    assert net._controlled.keys() == {"load 2", "data center 2", "data center 3", "generator 1"}
+    run = begin(net, steps=400)
+    np.testing.assert_allclose(volts(run, new), v, atol=2e-4)
+    for name, wanted in (("load 2", 40 + 10j), ("data center 2", 20 + 3j), ("data center 3", 30 - 5j)):
+        amps = phasors(run, [f"{name}.{phase}" for phase in "abc"], "i", since=1 / 60)
+        power = phasors(run, [f"{name[-1]}{phase}" for phase in "abc"], since=1 / 60) @ amps.conj() / 2e6
+        assert power == pytest.approx(wanted, rel=1e-3), name
+    for name in ("data center 2.p", "data center 3.it.p", "load 2.v"):
+        assert np.ptp(run.signals[name]) < 1e-7 * run.signals[name][0], name
+    for node, wanted in net._expected.items():  # the start looks for the voltages where they are
+        if node.startswith("data center 3"):
+            assert phasors(run, [node], since=1 / 60)[0] == pytest.approx(1j * wanted, rel=1e-3), node
+
+    # The other loads of the bus stay what they would be without these data
+    net = pf.to_circuit(new, loads={(2, "DC"): model})
+    assert net._controlled.keys() == {"data center 2"} and {"load 2", "load 3"} <= net._names
+    net = pf.to_circuit(new, loads={(2, "DC"): model, 2: qt.CMLD()})
+    assert net._controlled.keys() == {"data center 2", "load 2"}
+    assert pf.to_circuit(case, loads=qt.DataCenter())._controlled.keys() == {"data center 2", "data center 3"}
+    for loads, message in (({(2, "XY"): model}, "there is no load 'XY' at bus 2 that takes active power"),
+                           ({(7, "DC"): model}, "there is no bus 7 in service")):
+        with pytest.raises(ValueError, match=message):
+            pf.to_circuit(new, loads=loads)
+    for bus, power, message in ((2, 5.0, "bus 2 has a load 'DC' already"), (8, 5.0, "there is no bus 8"),
+                                (3, float("nan"), "must be finite")):
+        with pytest.raises(ValueError, match=message):
+            new.with_load(bus, power)
+
+
 def shared(**changes):
     """Three generators at bus 1, one of them out of service, and two at bus 2."""
     case = small([(1, 2, 0.01, 0.1, 0.02)], loads=[(2, 200, 60)],
@@ -522,7 +561,7 @@ def test_errors_of_the_options(options, message):
 @pytest.mark.parametrize("loads", ["typical", {3: dict(fmd=0.3)}, [3]])
 def test_loads_need_data(loads):
     case = small([(1, 2, 0, 0.1, 0.01), (2, 3, 0, 0.1, 0, 1.0)], loads=[(3, 20, 0)])
-    with pytest.raises(TypeError, match="loads: expected a qtransient.CMLD or a dictionary with one by bus number"):
+    with pytest.raises(TypeError, match="loads: expected a qtransient.CMLD, a qtransient.DataCenter or a dictionary"):
         pf.to_circuit(case, loads=loads)
 
 

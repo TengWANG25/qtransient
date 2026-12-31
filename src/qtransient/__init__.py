@@ -18,12 +18,14 @@ from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
 from .composite_load import CMLD, CMLDMotor
+from .data_center import DataCenter
 from .emt import simulate
 from .linsolve import (
     DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
     SignedHHLSolver, VQLSSolver, get_solver,
 )
 from .models import Model
+from .perc import PERC1, PERC2
 from .regulators import ESAC1A, ESDC1A, ESDC2A, EXST1, GAST, HYGOV, IEEEG1, IEEEST, SEXS, TGOV1
 from .result import SimulationResult
 from .single_phase_motor import compressor_load
@@ -56,6 +58,9 @@ __all__ = [
     "IEEEST",
     "CMLD",
     "CMLDMotor",
+    "DataCenter",
+    "PERC1",
+    "PERC2",
     "compressor_load",
     "simulate",
     "SimulationResult",
