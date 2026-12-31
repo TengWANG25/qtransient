@@ -72,19 +72,20 @@ The circles are results of [ANDES](https://github.com/curent/andes), which calcu
 
 ## Loads
 
-By default a load is an impedance that takes the power of the case at the voltage of the power flow. Its power falls with the square of the voltage. A real load behaves differently after a fault: motors slow down or stall, electronics switch off, and the voltage can stay low for many seconds. With the option `loads` a load becomes the [composite load model of WECC](composite_load.md) with its motors, air conditioners, electronic and static load. This option needs version 1.0.0rc12 or later.
+By default a load is an impedance that takes the power of the case at the voltage of the power flow. Its power falls with the square of the voltage. A real load behaves differently after a fault: motors slow down or stall, electronics switch off, and the voltage can stay low for many seconds. With the option `loads` a load becomes the [composite load model of WECC](composite_load.md) with its motors, air conditioners, electronic and static load, or a [data center](data_center.md) that changes to its batteries in a voltage dip. Composite loads need version 1.0.0rc12 or later, and data centers are newer than that.
 
 | Option | Loads |
 | --- | --- |
 | `loads=qt.CMLD()` | Every load that takes active power has these data. Only a load whose reactive power is larger than the active one stays an impedance, and a warning names it |
-| `loads={16: qt.CMLD(fmd=0.4), 20: qt.CMLD()}` | Those at buses 16 and 20 do |
+| `loads={16: qt.CMLD(fmd=0.4), 20: qt.DataCenter()}` | The load at bus 16 is a composite load, and that at bus 20 a data center |
+| `loads={(16, "DC"): qt.DataCenter()}` | Only the load with the ID `DC` at bus 16. A case from a RAW file has such IDs, and `case.with_load(16, p_mw=500, ident="DC")` adds a load to any case |
 | `dynamics=pf.load_psse_dyr("grid.dyr")` | Those for which the file has a [record of a composite load](psse.md#composite-loads). `loads` can replace the data of some buses, also with `None` for an impedance |
 
-The [example](composite_load.md#loads-of-a-grid) in the guide shows what the same fault does with both models.
+Two examples show what the same fault does with [composite loads](composite_load.md#loads-of-a-grid) and with [data centers](data_center.md#data-centers-in-a-grid).
 
 ## Put your own device into the grid
 
-`leave_out` names elements that the circuit does not get. The power flow still contains them. Here a data center replaces the load at bus 16. It takes the same power through inverters, so the run begins at the same operating point. At 100 ms the data center disconnects.
+`leave_out` names elements that the circuit does not get. The power flow still contains them. Here a factory with rectifiers of its own replaces the load at bus 16. It takes the same power through them, so the run begins at the same operating point. At 100 ms it disconnects.
 
 ```python
 from pypower.api import case39
@@ -94,22 +95,22 @@ from qtransient import powerflow as pf
 
 case = pf.from_ppc(case39(), "IEEE 39-bus")
 net = pf.to_circuit(case, frequency_hz=60, machines="typical", leave_out=["load 16"])
-net.add_grid_following_inverter("data center", ["16a", "16b", "16c"], rated_va=400e6, rated_v=345e3,
+net.add_grid_following_inverter("factory", ["16a", "16b", "16c"], rated_va=400e6, rated_v=345e3,
                                 frequency_hz=60, p_w=-329e6, q_var=-32.3e6)
 
 def protection(now):
     if now.t >= 0.1:
-        now.set("data center.p", 0)
+        now.set("factory.p", 0)
 
 run = qt.simulate(net, dt=50e-6, t_end=0.35, start="steady", control=protection)
 hertz = run.signals["generator 35.rpm"] / 60
-print(f"{-run.signals['data center.p'][0] / 1e6:.0f} MW at {run.signals['data center.v'][0] / 1e3:.1f} kV")
-print(f"generator 35: {hertz[0]:.3f} Hz, and {hertz[-1]:.3f} Hz a quarter of a second after the data center has left")
+print(f"{-run.signals['factory.p'][0] / 1e6:.0f} MW at {run.signals['factory.v'][0] / 1e3:.1f} kV")
+print(f"generator 35: {hertz[0]:.3f} Hz, and {hertz[-1]:.3f} Hz a quarter of a second after the factory has left")
 ```
 
 ```text
 329 MW at 356.2 kV
-generator 35: 60.000 Hz, and 60.058 Hz a quarter of a second after the data center has left
+generator 35: 60.000 Hz, and 60.058 Hz a quarter of a second after the factory has left
 ```
 
 You can do the same with a generator, a line or a transformer. If you leave out the generator at the reference bus, your device has to set the frequency there, for example a [grid-forming inverter](grid_forming.md).
@@ -124,7 +125,7 @@ You can do the same with a generator, a line or a transformer. If you leave out 
 | Transformer | [Transformer](transformer.md) with the vector group YNyn0. `groups={"transformer 2-30": "YNd1"}` sets another one |
 | Transformer that shifts the phase | Grounded wyes whose coupling turns the voltages by this angle |
 | Transformer with three windings | Three transformers that meet at a bus, as in the case. If one of them has a negative impedance, one transformer with three windings. Its name has the number of this bus, for example `transformer 1001` |
-| Load | Resistor with an inductor or a capacitor from each phase to ground. They take the power of the case at the voltage of the power flow. Or a [composite load](#loads) with this power |
+| Load | Resistor with an inductor or a capacitor from each phase to ground. They take the power of the case at the voltage of the power flow. Or a [composite load or a data center](#loads) with this power |
 | Load with a negative active power | [Grid-following inverter](grid_following.md) that delivers this power |
 | Shunt, charging of a transformer | Capacitor or inductor, and a resistor, from each phase to ground |
 | Branch or generator out of service, bus of type 4 | Nothing |
@@ -262,7 +263,7 @@ The table has the median times on one thread of a cloud machine, for a 50 µs st
 
 ## Limits
 
-- **Loads are impedances unless you choose [composite loads](#loads).** For a load of another kind, leave it out and add an [inverter](grid_following.md), a [motor](induction_motor.md) or [your own model](models.md).
+- **Loads are impedances unless you choose [composite loads or data centers](#loads).** For a load of another kind, leave it out and add an [inverter](grid_following.md), a [motor](induction_motor.md) or [your own model](models.md).
 - **DC lines and FACTS devices** have no place in a power flow case. Add your own model for them.
 - **Not every dynamic model exists.** The [reader for DYR files](psse.md#models-that-the-reader-does-not-know) names those that it does not know. MATPOWER files have no dynamic data, so there the data come from you or are typical.
 - **Some branches cannot take part in a run over time.** Reduced networks have branches with a negative resistance, and some data of three windings fit no transformer. The function stops with an error that names them. Correct the case, or name them in `leave_out`.

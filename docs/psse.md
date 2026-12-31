@@ -209,6 +209,7 @@ The [whole table](../benchmarks/psse_dyr_files.csv) names every file. A time ste
 ### Limits of the reader
 
 - **Generators and composite loads.** The reader leaves out nothing silently, but it has no models for other loads, relays, wind turbines, DC lines and FACTS devices. Name them in `replace`.
+- **Data centers.** The reader does not know the records of PERC1 and PERC2. Name them in `replace`, and give the data of the load to the circuit, for example `to_circuit(case, dynamics=data, loads={(16, "1"): qt.DataCenter()})` ([guide](data_center.md)).
 - **One bus.** An exciter holds the voltage of its own terminals. A stabilizer that listens to another bus and a turbine with two generators raise an error.
 - **Loads without a record are impedances,** as in every [circuit from a power flow case](case_to_circuit.md#loads).
 

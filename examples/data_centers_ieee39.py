@@ -83,8 +83,9 @@ def draw(runs, case):
     axes[0].set_ylim(0, None)
     axes[2].set_ylim(0, 1.15)
     axes[2].set_xlabel("Time (s)")
-    for ax, title, label in zip(axes, ("Three data centers that return", "Mean frequency of all generators",
-                                       f"Voltage at bus {NEAR}"), ("Power (GW)", "Frequency (Hz)", "Voltage (per unit)")):
+    for ax, title, label in zip(
+            axes, ("Three data centers that return", "Mean frequency of all generators", f"Voltage at bus {NEAR}"),
+            ("Power (GW)", "Frequency (Hz)", "Voltage (per unit)")):
         ax.set_title(title, loc="left", fontsize=9)
         ax.set_ylabel(label)
         ax.margins(x=0)

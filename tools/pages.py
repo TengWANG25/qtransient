@@ -45,13 +45,14 @@ GUIDES = {
         "transformer": ("Three-phase transformers", "From nameplate data, in every vector group"),
         "mutual": ("Magnetically coupled inductors", "Two or more windings with mutual inductances"),
     },
-    "Machines": {
+    "Machines and loads": {
         "synchronous_generator": ("Synchronous generators", "With exciter, governor and turbine or engine"),
         "generator_controls": ("Exciters, governors and stabilizers",
                                "The models of PSS/E, and saturation of the core"),
         "induction_motor": ("Induction motors", "With one or two cages, their shaft and load"),
         "single_phase_motor": ("Single-phase motors", "Air conditioners that stall and delay the voltage recovery"),
         "composite_load": ("Composite loads", "Motors, air conditioners and electronics behind a substation"),
+        "data_center": ("Data centers", "Power supplies that change to their batteries, and cooling"),
     },
     "Converters and storage": {
         "grid_following": ("Grid-following inverters", "Phase-locked loop, current control, current limit and filter"),
@@ -479,8 +480,9 @@ REFERENCE = {
     "Circuits": ["qt.Circuit", *(f"qt.Circuit.add_{name}" for name in (
         "resistor", "inductor", "capacitor", "voltage_source", "current_source", "switch", "diode",
         "mutual_inductance", "line", "transformer", "rectifier", "grid_following_inverter", "grid_forming_inverter",
-        "battery", "induction_motor", "single_phase_motor", "composite_load", "synchronous_generator", "model")),
-        "qt.CMLD", "qt.CMLDMotor", "qt.Element"],
+        "battery", "induction_motor", "single_phase_motor", "composite_load", "data_center",
+        "synchronous_generator", "model")),
+        "qt.CMLD", "qt.CMLDMotor", "qt.DataCenter", "qt.PERC1", "qt.PERC2", "qt.Element"],
     "Runs and results": ["qt.simulate", "qt.SimulationResult", "qt.SwitchEvent", "qt.ResistanceEvent",
                          "qt.sine", "qt.step", "qt.constant", "qt.compressor_load", "qt.Model"],
     "Controls": ["qt.control.Now", "qt.control.every", "qt.control.PI"],

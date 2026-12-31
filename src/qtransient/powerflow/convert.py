@@ -464,7 +464,7 @@ class _Converter:
         if odd:
             warnings.warn(f"{self.case.name}: {', '.join(odd[:5])}{', ...' if len(odd) > 5 else ''} "
                           f"{'stays an impedance' if len(odd) == 1 else 'stay impedances'}, because the reactive "
-                          "power is larger than the active one. A composite load cannot represent that", stacklevel=3)
+                          "power is larger than the active one, which this model cannot represent", stacklevel=3)
 
     def alike(self, k, p, q, given, dynamics):
         """Active and reactive power of the loads at a bus, those with the same data together.

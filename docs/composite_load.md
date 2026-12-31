@@ -323,5 +323,6 @@ These are medians of seven runs with 2,000 steps, for the two grids of five runs
 - **The capacitor at the end of the feeder** belongs to the loads as a whole. The specification can divide the compensation between both ends with a value that PSS/E always sets to zero.
 - **Unbalanced operation at the start.** With unbalanced voltages the first cycles are not quite steady.
 - **Data of the motors D** come from tests of whole air conditioners. For the physics of such a motor, for example the influence of the instant of a fault, use [`add_single_phase_motor`](single_phase_motor.md).
+- **Large computational loads.** The electronic load comes back with the voltage. A data center on batteries does not, so add a [data center](data_center.md) at the same bus.
 - **No load shedding by relays.** Use a [control](control.md) that opens a switch in front of the load.
 - **No voltage tolerance.** Circuits with a composite load run without `accuracy`.

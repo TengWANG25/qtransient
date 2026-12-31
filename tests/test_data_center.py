@@ -187,8 +187,10 @@ def test_takes_the_given_power_from_the_first_sample_on(model, options):
         np.testing.assert_allclose(q, options["q_var"], atol=1e3)
     for name, signal in run.signals.items():
         size = 1e8 if name.endswith((".p", ".q", ".backup", ".missing")) else max(abs(signal[0]), 1.0)
-        assert np.ptp(signal) < (1e-5 if name[-4:] in ("it.v", "ng.v") and model.watch == "phases" else 1e-7) * size, name
-    own = [run.signals[f"DC.{label}.p"][0] for label, share in (("it", model.fit), ("cooling", model.fcooling)) if share]
+        share = 1e-5 if name[-4:] in ("it.v", "ng.v") and model.watch == "phases" else 1e-7
+        assert np.ptp(signal) < share * size, name
+    own = [run.signals[f"DC.{label}.p"][0]
+           for label, share in (("it", model.fit), ("cooling", model.fcooling)) if share]
     total = run.signals["DC.p"][0]
     losses = 0.002 * 100e6 * sum(share / data.lfm for share, data in (
         (model.fit, model.it), (model.fcooling, model.cooling), (1 - model.fit - model.fcooling, qt.PERC1(lfm=1.0))))
@@ -317,7 +319,8 @@ def test_set_points():
     assert at(run, "it.p", 0.24) == pytest.approx(0.4 * rated, rel=3e-3)
     assert at(run, "cooling.p", 0.24) == pytest.approx(0.8 * rated, rel=1e-4)
     assert at(run, "cooling.p", 0.5) == pytest.approx(0.3 * rated, rel=1e-3)
-    assert at(run, "it.p", 0.12) == pytest.approx((0.4 + 0.6 * math.exp(-0.02 / 0.02)) * rated, rel=0.02)  # the converter
+    # The converter follows with its time constant of 20 ms
+    assert at(run, "it.p", 0.12) == pytest.approx((0.4 + 0.6 * math.exp(-0.02 / 0.02)) * rated, rel=0.02)
     with pytest.raises(KeyError, match="Set-points of this circuit: DC.it, DC.cooling"):
         qt.simulate(net, 50e-6, 0.01, control=lambda now: now.set("DC.ups", 1))
 
@@ -335,8 +338,8 @@ def test_names_of_results():
     run = qt.simulate(grid(), 50e-6, 1e-3, start="steady", keep=["DC"])
     assert sorted(run.currents) == ["DC.a", "DC.b", "DC.c"]
     assert set(run.signals) == {f"DC.{name}" for name in (
-        "p", "q", "v", "hz", "dips", "it.p", "it.q", "it.on", "it.v", "it.backup", "cooling.p", "cooling.q", "cooling.on",
-        "cooling.v", "cooling.missing")}
+        "p", "q", "v", "hz", "dips", "it.p", "it.q", "it.on", "it.v", "it.backup", "cooling.p", "cooling.q",
+        "cooling.on", "cooling.v", "cooling.missing")}
     (line,) = [line for line in grid(qt.DataCenter(fit=0.7)).summary().splitlines() if "data center" in line]
     assert "100 MW and" in line and line.endswith("Mvar at 230 kV, 70 % IT, 20 % cooling, 10 % other")
     assert repr(qt.DataCenter()) == "DataCenter()"
