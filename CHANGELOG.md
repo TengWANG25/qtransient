@@ -1,4 +1,4 @@
-# Unreleased
+# 1.0.0rc13 (31 December 2026)
 
 - Add data centers. `add_data_center` puts IT equipment behind uninterruptible power supplies and the drives of its cooling behind a transformer into one element. In a voltage dip the power supplies change to their batteries within milliseconds, so the grid loses this load, and it returns after a while along a ramp. `DataCenter` holds the data, and `PERC1` and `PERC2` the limits and times, with the names of the standard models in PSS/E, PSLF and PowerWorld. The [guide](docs/data_center.md) has the source of every default value. A counter of voltage dips can keep the load off the grid, as in the event of 10 July 2024 with 1,500 MW. At a 20 µs step the current is within 0.31 A of 888 A of the exact solution, and the logic agrees with the published one of PERC1.
 - Use data centers in whole grids. `to_circuit(case, loads={16: qt.DataCenter()})` turns the load at bus 16 into a data center. `case.with_load(16, p_mw=500)` adds a load to a case, and the key `(16, "DC")` in `loads` stands for this one alone. A run still begins at the operating point of the power flow.
