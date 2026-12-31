@@ -120,8 +120,9 @@ def write_psse_raw(case: Case, path: str | Path, q_limits: bool = True, frequenc
 
     for row in range(len(bus)):
         for load in case.loads_at(row):
-            w(f"{load.bus}, '{load.ident}', 1, {load.area}, {load.zone}, {_f(load.p_mw)}, {_f(load.q_mvar)}, "
-              f"0, 0, 0, 0, {load.owner}, 1")
+            if load.p_mw or load.q_mvar:
+                w(f"{load.bus}, '{load.ident}', 1, {load.area}, {load.zone}, {_f(load.p_mw)}, {_f(load.q_mvar)}, "
+                  f"0, 0, 0, 0, {load.owner}, 1")
     w("0 / END OF LOAD DATA, BEGIN FIXED SHUNT DATA")
 
     for b in bus:

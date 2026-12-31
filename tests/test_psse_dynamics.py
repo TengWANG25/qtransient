@@ -437,6 +437,15 @@ def test_composite_loads_with_unusual_data(tmp_path):
         read(tmp_path, MACHINE, replace=dict(GENROU=qt.CMLD()))
 
 
+def test_user_written_loads_have_a_name_in_common(tmp_path):
+    """In 1.0.0rc11 only USRLOD could leave them out. That still works, but the name of a model comes first."""
+    text = MACHINE + load_record(1) + "3 'USRLOD' 1 'MYLOAD1' 12 1 0 2 0 0 0 1 2 /\n"
+    data = read(tmp_path, text, replace=dict(usrlod=None))
+    assert len(data.machines) == 1 and not data.loads and data.left_out == dict(CMLDARU2=1, MYLOAD1=1)
+    data = read(tmp_path, text, replace=dict(USRLOD=None, CMLDARU2=qt.CMLD(fmd=0.4)))
+    assert data.loads == {("area", 1, "*"): qt.CMLD(fmd=0.4)} and data.left_out == dict(MYLOAD1=1)
+
+
 def test_a_grid_with_composite_loads(tmp_path):
     """Records find the loads by bus, ID and area. Those with the same data at a bus count as one."""
     raw = RAW.replace("3,'1',1,1,1,250,60\n", "3,'1',1,1,1,100,25\n3,'2',1,1,1,50,5\n3,'M',1,2,1,60,20\n"
@@ -458,9 +467,12 @@ def test_a_grid_with_composite_loads(tmp_path):
     assert run.signals["load 3 1.D.p"][0] / run.signals["load 3 1.p"][0] == pytest.approx(0.221, rel=1e-3)
     assert net._controlled["load 3 1"].model.data == EXAMPLE
 
-    # A file keeps the single loads
+    # A file keeps the single loads, but none that takes nothing
     again = pf.load_psse_raw(pf.write_psse_raw(case, tmp_path / "again.raw"))
     assert again.loads == case.loads and case.loads_at(2) == list(case.loads) and not case.loads_at(0)
+    case.loads += case.loads[0]._replace(ident="0", p_mw=0.0, q_mvar=0.0),
+    assert pf.load_psse_raw(pf.write_psse_raw(case, tmp_path / "again.raw")).loads == case.loads[:-1]
+    case.loads = again.loads
 
     # Data by bus number come first, and changes in the matrix of the case go to the loads by their share
     assert "load 3" in pf.to_circuit(case, dynamics=read(tmp_path, text), loads={3: None})._names
