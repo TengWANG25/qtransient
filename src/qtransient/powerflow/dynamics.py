@@ -331,7 +331,8 @@ def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
     - a function that gets the list of constants and gives one of these.
 
     For example, ``replace={"STAB2A": None, "IEESGO": lambda c: qt.TGOV1(t1_s=c[2])}``. This also
-    replaces models that the reader knows.
+    replaces models that the reader knows. ``"USRLOD"`` stands for all user-written loads, among them
+    the composite ones, so ``replace={"USRLOD": None}`` leaves them impedances.
     """
     path = Path(path)
     replace = {str(name).upper(): value for name, value in (replace or {}).items()}
@@ -345,6 +346,8 @@ def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
             model, begin = record.fields[3].upper(), 10
         elif model == "USRLOD" and len(record.fields) > 6:  # as many integers as the seventh field tells come first
             model, begin = record.fields[3].upper(), 11 + record.whole(6)
+            if "USRLOD" in replace:  # stands for all user-written loads that have no entry of their own
+                replace.setdefault(model, replace["USRLOD"])
         counts[model] += 1
         if model not in _MODELS and model not in replace:
             unknown[model] += 1

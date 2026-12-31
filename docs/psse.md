@@ -123,6 +123,8 @@ data = pf.load_psse_dyr("grid.dyr", replace={"STAB2A": None, "IEESGO": lambda c:
 
 In the same way `replace={"IEELBL": qt.CMLD()}` turns another model of a load into a composite load. This also works for models that the reader knows. The [example](#a-grid-with-and-without-stabilizers) leaves out the stabilizers in this way. A stabilizer whose exciter is left out goes too.
 
+`USRLOD` stands for all user-written loads that have no entry of their own. So `replace={"USRLOD": None}` ignores the composite loads of a file, and its loads stay impedances.
+
 ### Limits that exclude the load
 
 Some files have limits that the power flow does not respect, for example a turbine whose largest power is below the power of its generator. Then `to_circuit` moves the limit to the operating point, and a warning tells both values.
