@@ -73,7 +73,7 @@ sag of 100 ms: 1768 rpm and 62 A at the end
 sag of 150 ms: 1 rpm and 203 A at the end
 ```
 
-After 150 ms the motor is too slow to carry its load, so it stalls. It then draws more than three times its normal current until something disconnects it. When a fault makes many motors stall, the voltage of the distribution grid does not recover promptly. This is known as [fault-induced delayed voltage recovery](https://selinc.com/api/download/114667). Mainly motors of air conditioners are behind it. The single-phase ones among them have [their own element](single_phase_motor.md).
+After 150 ms the motor is too slow to carry its load, so it stalls. It then draws more than three times its normal current until something disconnects it. When a fault makes many motors stall, the voltage of the distribution grid does not recover promptly. This is known as [fault-induced delayed voltage recovery](https://selinc.com/api/download/114667). Mainly motors of air conditioners are behind it. The single-phase ones among them have [their own element](single_phase_motor.md), and a [composite load](composite_load.md) stands for all loads behind a substation.
 
 ## Trip the motor or change its load
 

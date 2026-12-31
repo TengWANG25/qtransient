@@ -35,7 +35,6 @@ from .case import (
     BR_R,
     BR_X,
     BS,
-    BUS_AREA,
     BUS_I,
     BUS_TYPE,
     F_BUS,
@@ -53,7 +52,6 @@ from .case import (
     T_BUS,
     TAP,
     Case,
-    Load,
 )
 from .dynamics import Dynamics, _unit
 from .network import _classify_buses, _in_service, make_ybus
@@ -80,8 +78,6 @@ MAGNETIZING = 1e-7
 LEAST_X, CLOSED = 1e-4, 1e-6
 #: Resistance to ground of a line without capacitance behind its open breakers, in per unit of the case.
 LEAK = 1e7
-#: Column of a case with the zone of a bus.
-ZONE = 10
 #: Speed of waves in km/s. It only turns the travel time into a length, which a case does not have.
 SPEED = 0.98 * LIGHT
 #: From this value on, a largest power in MW only says that there is no limit.
@@ -479,17 +475,13 @@ class _Converter:
             return {given[bus]: (p, q)}
         if dynamics is None or not dynamics.loads:
             return {None: (p, q)}
-        single = [load for load in self.case.loads or () if load.bus == bus]
-        if not single:
-            single = [Load(bus, "1", *self.case.bus[k, [BUS_AREA, ZONE]].astype(int), None, p / 1e6, q / 1e6)]
-        total, groups = sum(load.p_mw for load in single) * 1e6, {}
-        rest = p - total, q - sum(load.q_mvar for load in single) * 1e6  # changes in the matrix of the buses
-        for load in single:
-            share = load.p_mw * 1e6 / total if total else 1 / len(single)
+        groups, rest = {}, p - self.case.bus[k, PD] * 1e6  # a negative conductance, which belongs to no load
+        if rest:
+            groups[None] = rest, 0.0
+        for load in self.case.loads_at(k):
             data = dynamics.load(bus, load.ident, load.area, load.zone, load.owner)
-            before = groups.get(data, (0.0, 0.0))
-            groups[data] = tuple(old + own * 1e6 + share * more
-                                 for old, own, more in zip(before, (load.p_mw, load.q_mvar), rest))
+            watts, var = groups.get(data, (0.0, 0.0))
+            groups[data] = watts + load.p_mw * 1e6, var + load.q_mvar * 1e6
         return groups
 
     def generators(self, machines, inverters, source_z, dynamics):

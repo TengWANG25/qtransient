@@ -89,6 +89,7 @@ A PSS/E or MATPOWER file of a grid can [become such a circuit](case_to_circuit.m
 | [Grid-forming inverter](grid_forming.md) | Follows its droops: the rated frequency at `p_w`, and `v_pu` at `q_var` |
 | [Grid-following inverter](grid_following.md) | Delivers `p_w` and `q_var`, as far as its current limit and its DC voltage allow |
 | [Induction motor](induction_motor.md) and [single-phase motor](single_phase_motor.md) with `running=True` | Turns at the speed at which it carries its load at the voltage that it has. If `running` is a number, it keeps this speed until `hold_s` |
+| [Composite load](composite_load.md) | Takes `p_w` and `q_var` if its bus has the voltage `v_pu`. At another voltage its motors keep the torques of their loads, and the other loads follow their characteristics |
 | [Battery](battery.md) | Has the voltage of its state of charge and the current that its inverters need |
 
 An AC source sets the frequency of the network that it feeds. In an island, a generator without `p_w` keeps its rated frequency, and so does a grid-forming inverter whose droop is zero. Otherwise the droops of all governors and inverters set the frequency. For example, an inverter for 1 MVA with a droop of 1 % and `p_w=0` feeds 400 kW at 59.76 Hz. Without any droop the frequency is the rated one, and all generators and inverters share what their set-points leave open.

@@ -38,8 +38,9 @@ def grid(model=qt.CMLD(), p=50e6, q=10e6, *, z=0.01 + 0.1j, volts=115e3, size=No
     for k, x in enumerate(ABC):
         peak, angle = sqrt(2 / 3) * volts * abs(emf), np.angle(emf) - 2 * pi / 3 * k
         steady = qt.sine(peak, hertz, 90 + np.degrees(angle))
-        wave = steady
-        if size is not None:
+        if size is None:
+            wave = steady
+        else:
             def wave(t, steady=steady):
                 return size(t) * steady(t)
             wave.before_start = steady

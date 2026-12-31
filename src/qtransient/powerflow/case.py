@@ -15,7 +15,7 @@ from typing import NamedTuple
 import numpy as np
 
 # bus columns
-BUS_I, BUS_TYPE, PD, QD, GS, BS, BUS_AREA, VM, VA, BASE_KV = range(10)
+BUS_I, BUS_TYPE, PD, QD, GS, BS, BUS_AREA, VM, VA, BASE_KV, ZONE = range(11)
 PQ, PV, REF, NONE = 1, 2, 3, 4
 # gen columns
 GEN_BUS, PG, QG, QMAX, QMIN, VG, MBASE, GEN_STATUS, PMAX, PMIN = range(10)
@@ -104,6 +104,23 @@ class Case:
             seen[bus] += 1
             found.append((int(bus), str(seen[bus]) if self.gen_ids is None else self.gen_ids[k]))
         return found
+
+    def loads_at(self, row: int) -> list[Load]:
+        """The single loads at the bus in this row of ``bus``, which together have the power there.
+
+        If somebody has changed the power since the file was read, they share the difference in proportion to their
+        active power. Without single loads the bus has one with the ID "1".
+        """
+        number, p, q = int(self.bus[row, BUS_I]), float(self.bus[row, PD]), float(self.bus[row, QD])
+        own = [load for load in self.loads or () if load.bus == number]
+        if not own:
+            area, zone = (int(self.bus[row, column]) for column in (BUS_AREA, ZONE))
+            return [Load(number, "1", area, zone, 1, p, q)] if p or q else []
+        total = sum(load.p_mw for load in own)
+        more = p - total, q - sum(load.q_mvar for load in own)
+        shares = [load.p_mw / total if total else 1 / len(own) for load in own]
+        return [load._replace(p_mw=load.p_mw + share * more[0], q_mvar=load.q_mvar + share * more[1])
+                for load, share in zip(own, shares)]
 
     @property
     def n_bus(self) -> int:

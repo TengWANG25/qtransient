@@ -18,7 +18,8 @@ If some are in service, the reader stops, unless the caller leaves them out.
 from the MATPOWER model:
 
 * bus type 1/2/3/4 -> IDE 1/2/3/4, one load and one fixed shunt per bus
-  (MW and Mvar at 1 pu, same sign conventions as MATPOWER Pd/Qd and Gs/Bs)
+  (MW and Mvar at 1 pu, same sign conventions as MATPOWER Pd/Qd and Gs/Bs),
+  or the single loads that a case from a RAW file has
 * a branch with tap ratio 0 or 1 and no phase shift -> non-transformer branch
   (pi model with total charging B), which is electrically the same thing
 * any other branch -> two-winding transformer with CW = CZ = CM = 1: ratio in
@@ -67,6 +68,7 @@ from .case import (
     VA,
     VG,
     VM,
+    ZONE,
     Case,
     Load,
 )
@@ -111,14 +113,15 @@ def write_psse_raw(case: Case, path: str | Path, q_limits: bool = True, frequenc
     for b in bus:
         n = int(b[BUS_I])
         w(
-            f"{n}, 'BUS{n}', {_f(b[BASE_KV])}, {int(b[BUS_TYPE])}, {int(b[BUS_AREA])}, 1, 1, "
+            f"{n}, 'BUS{n}', {_f(b[BASE_KV])}, {int(b[BUS_TYPE])}, {int(b[BUS_AREA])}, {int(b[ZONE])}, 1, "
             f"{_f(b[VM])}, {_f(b[VA])}, 1.1, 0.9, 1.1, 0.9"
         )
     w("0 / END OF BUS DATA, BEGIN LOAD DATA")
 
-    for b in bus:
-        if b[PD] != 0 or b[QD] != 0:
-            w(f"{int(b[BUS_I])}, '1', 1, {int(b[BUS_AREA])}, 1, {_f(b[PD])}, {_f(b[QD])}, 0, 0, 0, 0, 1, 1")
+    for row in range(len(bus)):
+        for load in case.loads_at(row):
+            w(f"{load.bus}, '{load.ident}', 1, {load.area}, {load.zone}, {_f(load.p_mw)}, {_f(load.q_mvar)}, "
+              f"0, 0, 0, 0, {load.owner}, 1")
     w("0 / END OF LOAD DATA, BEGIN FIXED SHUNT DATA")
 
     for b in bus:

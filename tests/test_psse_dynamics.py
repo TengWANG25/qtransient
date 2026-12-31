@@ -287,7 +287,7 @@ def test_a_grid_with_its_dynamic_data(tmp_path):
 
 def test_a_classical_machine_and_a_source(tmp_path):
     case, _ = grid(tmp_path)
-    net = pf.to_circuit(case, dynamics=read(tmp_path, f"1 GENCLS 1 0 0 /\n2 GENCLS 1 5 1 /\n2 GENCLS B 1 0 /"))
+    net = pf.to_circuit(case, dynamics=read(tmp_path, "1 GENCLS 1 0 0 /\n2 GENCLS 1 5 1 /\n2 GENCLS B 1 0 /"))
     machine = net._controlled["generator 2 2"].model
     assert (machine._xd2, machine._xq, machine._ra, machine._twice_h) == (0.24, 0.24, 0.004, 2)
     assert "generator 1" not in net._controlled
@@ -358,11 +358,11 @@ def test_limits_move_to_the_power_flow(tmp_path):
 
 
 #: Data of the example in section 7.2 of the MISO Planning Modeling Manual 4.3. Its motors D never stall.
-COMPOSITE = """-1 0 0.02 0.02 1 0 1 1 1 0.9 1.1 0.00625 1 1.02 999 5 0 0 0.104 0.12 0.074 0.221 0.178 1 0.72 0.52 1 2
-0.5 1 0.5 0 2 1 1 0 -1 3 0.8 0.01 3.1 0.1384 0.121 0.1028 0.0028 0.1 0 0.7 0.05 0.3 1 9999 0.6 0.02 0.7 1 99999 3 0.8 0.005
-4 0.185 0.16 0.8 0.0044 0.5 2 0.7 0.05 0.3 1 9999 0.6 0.02 0.5 0.75 0.25 3 0.8 0.01 3.1 0.185 0.16 0.35 0.0036 0.15 2
-0.7 0.05 0.3 1 9999 0.6 0.02 0.5 0.75 0.25 9999 0.3 0.025 0.05 1 0.98 0.45 0.1 0.1 0 0 1 6 2 12 3.2 11 2.5 0.86 0.2
-0.95 1 -3.3 0.5 0.4 0.6 0.5 15 0.7 1.9 0.1 0.6 0.02 0 9999 0.5"""
+COMPOSITE = """-1 0 0.02 0.02 1 0 1 1 1 0.9 1.1 0.00625 1 1.02 999 5 0 0 0.104 0.12 0.074 0.221 0.178 1 0.72 0.52 1
+2 0.5 1 0.5 0 2 1 1 0 -1 3 0.8 0.01 3.1 0.1384 0.121 0.1028 0.0028 0.1 0 0.7 0.05 0.3 1 9999 0.6 0.02 0.7 1 99999 3
+0.8 0.005 4 0.185 0.16 0.8 0.0044 0.5 2 0.7 0.05 0.3 1 9999 0.6 0.02 0.5 0.75 0.25 3 0.8 0.01 3.1 0.185 0.16 0.35
+0.0036 0.15 2 0.7 0.05 0.3 1 9999 0.6 0.02 0.5 0.75 0.25 9999 0.3 0.025 0.05 1 0.98 0.45 0.1 0.1 0 0 1 6 2 12 3.2 11
+2.5 0.86 0.2 0.95 1 -3.3 0.5 0.4 0.6 0.5 15 0.7 1.9 0.1 0.6 0.02 0 9999 0.5"""
 RELAYS = dict(vtr1_pu=0.7, ttr1_s=0.05, ftr1=0.3, vrc1_pu=1, trc1_s=9999, vtr2_pu=0.6, ttr2_s=0.02)
 EXAMPLE = qt.CMLD(
     rfdr_pu=0.02, xfdr_pu=0.02, xxf_pu=0, vmin_pu=1, vmax_pu=1.02, fma=0.104, fmb=0.12, fmc=0.074, fmd=0.221,
@@ -458,6 +458,10 @@ def test_a_grid_with_composite_loads(tmp_path):
     assert run.signals["load 3 1.D.p"][0] / run.signals["load 3 1.p"][0] == pytest.approx(0.221, rel=1e-3)
     assert net._controlled["load 3 1"].model.data == EXAMPLE
 
+    # A file keeps the single loads
+    again = pf.load_psse_raw(pf.write_psse_raw(case, tmp_path / "again.raw"))
+    assert again.loads == case.loads and case.loads_at(2) == list(case.loads) and not case.loads_at(0)
+
     # Data by bus number come first, and changes in the matrix of the case go to the loads by their share
     assert "load 3" in pf.to_circuit(case, dynamics=read(tmp_path, text), loads={3: None})._names
     case.bus[2, 2] = 500
@@ -465,6 +469,7 @@ def test_a_grid_with_composite_loads(tmp_path):
     assert "300 MW and 30 Mvar" in net.summary() and "load 3 2" not in net._names
     # A case without single loads knows the areas and zones of its buses
     case.loads, case.bus[2, 6] = None, 1
+    assert case.loads_at(2) == [(3, "1", 1, 1, 1, 500, 60)]
     net = pf.to_circuit(case, dynamics=read(tmp_path, text))
     assert net._controlled["load 3"].model.data == EXAMPLE
     with pytest.raises(ValueError, match=r"loads data refers to unknown buses \[7.0\]"):

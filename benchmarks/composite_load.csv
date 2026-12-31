@@ -31,38 +31,38 @@ sag to 80 %,differential equations,motors A to C connected,pu,1e-05,0,1
 sag to 80 %,differential equations,motors D connected,pu,1e-05,0,1
 sag to 80 %,differential equations,motors D stalled,pu,1e-05,0,0
 sag to 80 %,differential equations,electronic load connected,pu,1e-05,0,1
-"sag to 35 %, motors stall",differential equations,current from the bus,A,0.0001,1.63593,546.308
-"sag to 35 %, motors stall",differential equations,voltage at the loads,V,0.0001,70.186,11249.2
-"sag to 35 %, motors stall",differential equations,power,W,0.0001,269304,6.15854e+07
-"sag to 35 %, motors stall",differential equations,speed of motors A to C,pu,0.0001,0.000128532,0.981022
-"sag to 35 %, motors stall",differential equations,motors A to C connected,pu,0.0001,0.0285488,1
-"sag to 35 %, motors stall",differential equations,motors D connected,pu,0.0001,0.000245954,1
-"sag to 35 %, motors stall",differential equations,motors D stalled,pu,0.0001,0.000138014,0.9
-"sag to 35 %, motors stall",differential equations,electronic load connected,pu,0.0001,0.00101964,1
-"sag to 35 %, motors stall",differential equations,current from the bus,A,5e-05,1.59708,546.308
-"sag to 35 %, motors stall",differential equations,voltage at the loads,V,5e-05,39.0203,11249.2
-"sag to 35 %, motors stall",differential equations,power,W,5e-05,188514,6.15854e+07
-"sag to 35 %, motors stall",differential equations,speed of motors A to C,pu,5e-05,3.74052e-05,0.981022
-"sag to 35 %, motors stall",differential equations,motors A to C connected,pu,5e-05,0.0285488,1
-"sag to 35 %, motors stall",differential equations,motors D connected,pu,5e-05,0.000227532,1
-"sag to 35 %, motors stall",differential equations,motors D stalled,pu,5e-05,0.000139115,0.9
-"sag to 35 %, motors stall",differential equations,electronic load connected,pu,5e-05,0.000241654,1
-"sag to 35 %, motors stall",differential equations,current from the bus,A,2e-05,0.0657871,546.308
-"sag to 35 %, motors stall",differential equations,voltage at the loads,V,2e-05,2.83935,11249.2
-"sag to 35 %, motors stall",differential equations,power,W,2e-05,10540.3,6.15854e+07
-"sag to 35 %, motors stall",differential equations,speed of motors A to C,pu,2e-05,5.13133e-06,0.981022
-"sag to 35 %, motors stall",differential equations,motors A to C connected,pu,2e-05,8.24214e-07,1
-"sag to 35 %, motors stall",differential equations,motors D connected,pu,2e-05,1.38354e-05,1
-"sag to 35 %, motors stall",differential equations,motors D stalled,pu,2e-05,1.38354e-05,0.9
-"sag to 35 %, motors stall",differential equations,electronic load connected,pu,2e-05,3.72314e-05,1
-"sag to 35 %, motors stall",differential equations,current from the bus,A,1e-05,0.0165321,546.308
-"sag to 35 %, motors stall",differential equations,voltage at the loads,V,1e-05,0.715719,11249.2
-"sag to 35 %, motors stall",differential equations,power,W,1e-05,2630.25,6.15854e+07
-"sag to 35 %, motors stall",differential equations,speed of motors A to C,pu,1e-05,1.46938e-06,0.981022
-"sag to 35 %, motors stall",differential equations,motors A to C connected,pu,1e-05,8.24214e-07,1
-"sag to 35 %, motors stall",differential equations,motors D connected,pu,1e-05,1.45704e-05,1
-"sag to 35 %, motors stall",differential equations,motors D stalled,pu,1e-05,1.45704e-05,0.9
-"sag to 35 %, motors stall",differential equations,electronic load connected,pu,1e-05,9.03891e-06,1
+"sag to 30 %, motors stall",differential equations,current from the bus,A,0.0001,1.8313,557.62
+"sag to 30 %, motors stall",differential equations,voltage at the loads,V,0.0001,79.0887,11335.2
+"sag to 30 %, motors stall",differential equations,power,W,0.0001,327882,6.27519e+07
+"sag to 30 %, motors stall",differential equations,speed of motors A to C,pu,0.0001,0.000129801,0.980931
+"sag to 30 %, motors stall",differential equations,motors A to C connected,pu,0.0001,8.24214e-07,1
+"sag to 30 %, motors stall",differential equations,motors D connected,pu,0.0001,0.00010186,1
+"sag to 30 %, motors stall",differential equations,motors D stalled,pu,0.0001,6.15654e-05,0.9
+"sag to 30 %, motors stall",differential equations,electronic load connected,pu,0.0001,0.00159108,1
+"sag to 30 %, motors stall",differential equations,current from the bus,A,5e-05,0.460225,557.62
+"sag to 30 %, motors stall",differential equations,voltage at the loads,V,5e-05,19.9641,11335.2
+"sag to 30 %, motors stall",differential equations,power,W,5e-05,81184.9,6.27519e+07
+"sag to 30 %, motors stall",differential equations,speed of motors A to C,pu,5e-05,3.2345e-05,0.980931
+"sag to 30 %, motors stall",differential equations,motors A to C connected,pu,5e-05,8.24214e-07,1
+"sag to 30 %, motors stall",differential equations,motors D connected,pu,5e-05,3.00735e-05,1
+"sag to 30 %, motors stall",differential equations,motors D stalled,pu,5e-05,9.71173e-06,0.9
+"sag to 30 %, motors stall",differential equations,electronic load connected,pu,5e-05,0.000407208,1
+"sag to 30 %, motors stall",differential equations,current from the bus,A,2e-05,0.0735888,557.62
+"sag to 30 %, motors stall",differential equations,voltage at the loads,V,2e-05,3.20656,11335.2
+"sag to 30 %, motors stall",differential equations,power,W,2e-05,12887.1,6.27519e+07
+"sag to 30 %, motors stall",differential equations,speed of motors A to C,pu,2e-05,5.1779e-06,0.980931
+"sag to 30 %, motors stall",differential equations,motors A to C connected,pu,2e-05,8.24214e-07,1
+"sag to 30 %, motors stall",differential equations,motors D connected,pu,2e-05,1.41395e-05,1
+"sag to 30 %, motors stall",differential equations,motors D stalled,pu,2e-05,1.41396e-05,0.9
+"sag to 30 %, motors stall",differential equations,electronic load connected,pu,2e-05,6.71421e-05,1
+"sag to 30 %, motors stall",differential equations,current from the bus,A,1e-05,0.0184691,557.62
+"sag to 30 %, motors stall",differential equations,voltage at the loads,V,1e-05,0.807955,11335.2
+"sag to 30 %, motors stall",differential equations,power,W,1e-05,3218.51,6.27519e+07
+"sag to 30 %, motors stall",differential equations,speed of motors A to C,pu,1e-05,1.48123e-06,0.980931
+"sag to 30 %, motors stall",differential equations,motors A to C connected,pu,1e-05,8.24214e-07,1
+"sag to 30 %, motors stall",differential equations,motors D connected,pu,1e-05,1.48514e-05,1
+"sag to 30 %, motors stall",differential equations,motors D stalled,pu,1e-05,1.48514e-05,0.9
+"sag to 30 %, motors stall",differential equations,electronic load connected,pu,1e-05,1.77828e-05,1
 "sag to 60 %, inverse-time curve",differential equations,current from the bus,A,0.0001,0.882828,561.975
 "sag to 60 %, inverse-time curve",differential equations,voltage at the loads,V,0.0001,37.4792,9729.09
 "sag to 60 %, inverse-time curve",differential equations,power,W,0.0001,166960,5.97947e+07

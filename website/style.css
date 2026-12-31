@@ -102,7 +102,7 @@ text.ta{fill:var(--a)!important}text.tb{fill:var(--b)!important}text.tc{fill:var
  .event{left:53.5%;top:calc(2.4cqw + 59px);width:34%}
  .trafo{left:32.5%;top:calc(34.2cqw - 26px);width:55%;text-align:right}
  .bus{grid-area:2/1/3/3;border-bottom:7px solid;padding-bottom:9px;margin-top:-26px}
- .feeders{grid-area:3/1/4/3;display:grid;grid-template-columns:repeat(7,1fr);column-gap:14px}
+ .feeders{grid-area:3/1/4/3;display:grid;grid-template-columns:repeat(8,1fr);column-gap:12px}
  .feeders li{text-align:center}
  .feeders .col{width:80px;height:166px;margin:0 auto 8px}
 }

@@ -1,3 +1,10 @@
+# Unreleased
+
+- Add the composite load model of WECC, which PSLF calls CMPLDW and PSS/E calls CMLDBLU2. `add_composite_load` puts three-phase motors, air conditioners, electronic and static loads behind a transformer and a feeder into one element. `CMLD` holds the data, and its defaults are those that NERC recommends as a first choice. After a fault the air conditioners can stall and keep the voltage low until their thermal protection trips. At a 20 µs step the current is within 0.074 A of 558 A of the exact solution. During a recovery that takes 16 s the voltage stays within 0.0037 per unit of a phasor model once the first second is over. See the [guide](docs/composite_load.md).
+- Use composite loads in whole grids. `to_circuit(case, loads=qt.CMLD())` turns the loads of a power flow case into composite loads, and a run still begins at the operating point of the power flow. `load_psse_dyr` reads the records CMLDBLU2, CMLDOWU2, CMLDZNU2, CMLDARU2 and CMLDALU2 and the older ones that end in U1, so it now knows 33 models. For that a case from a RAW file has the new optional field `loads` with every single load, and `write_psse_raw` writes them. An [example](examples/composite_loads_ieee39.py) shows what the same fault does with both models of the loads in the IEEE 39-bus system. See the guides on [cases](docs/case_to_circuit.md#loads) and [PSS/E files](docs/psse.md#composite-loads).
+- Find the steady state of many motors faster. With 50 induction motors the search takes 0.04 s instead of 0.2 s. The results agree to within rounding errors.
+- Name the model in the error message if a user-written record of a DYR file has too few constants. It said USRMDL.
+
 # 1.0.0rc11 (30 December 2026)
 
 - Choose the results that a run keeps. With `simulate(..., keep=["16?", "line 16-17.start", "*.rpm"])` it keeps the voltages at bus 16, the currents into a line and the speeds of all generators, and nothing else. So the memory of a long run no longer grows with the size of the network. Controls can still read everything. See the [guide](docs/case_to_circuit.md#large-networks).
