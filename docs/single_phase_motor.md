@@ -32,7 +32,7 @@ sag to 70 %: 3491 rpm and 16 A at the end
 sag to 50 %: 1 rpm and 103 A at the end
 ```
 
-After the deeper sag the motor stands still, and it draws more than six times its normal current. Programs that simulate phasors decide this by a rule. In the [composite load model](https://nerc.com/comm/PC/LoadModelingTaskForceDL/Dynamic%20Load%20Modeling%20Tech%20Ref%202016-11-14%20-%20FINAL.PDF) such motors stall when their voltage stays below a limit of 45 to 60 % for two cycles. Here it follows from the equations of the motor.
+After the deeper sag the motor stands still, and it draws more than six times its normal current. Programs that simulate phasors decide this by a rule. In the [composite load model](https://nerc.com/comm/PC/LoadModelingTaskForceDL/Dynamic%20Load%20Modeling%20Tech%20Ref%202016-11-14%20-%20FINAL.PDF) such motors stall when their voltage stays below a limit of 45 to 60 % for two cycles. Here it follows from the equations of the motor. For the loads of a whole substation the package has that [composite load model](composite_load.md) too.
 
 ## A neighborhood after a fault
 

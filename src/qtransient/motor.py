@@ -10,6 +10,7 @@ docs/induction_motor.md has the equations, the checks and the limits.
 from __future__ import annotations
 
 import math
+import operator
 
 import numpy as np
 
@@ -65,6 +66,25 @@ def speed_under_load(name, torque, load):
     except Overloaded as error:
         raise ValueError(f"{name}: at rated voltage the motor cannot carry this load. Its largest torque is "
                          f"{error.most:.3g} per unit") from None
+
+
+def windings(ohms, x, v, speed, spin):
+    """Flux linkages and currents of the stator and the cages in a field that turns with ``spin``, all in per unit.
+
+    ``ohms`` and ``x`` are lists with the resistances and reactances. A search asks for the currents very often, so
+    this solves the equations r i + j turns X i = v by hand.
+    """
+    own, slip = 1j * spin, 1j * (spin - speed)
+    if len(ohms) == 2:
+        shares = 1.0, -slip * x[1][0] / (ohms[1] + slip * x[1][1])  # currents over that of the stator
+    else:
+        first, second = ohms[1] + slip * x[1][1], ohms[2] + slip * x[2][2]
+        one, other, across, back = slip * x[1][0], slip * x[2][0], slip * x[1][2], slip * x[2][1]
+        under = first * second - across * back
+        shares = 1.0, (across * other - one * second) / under, (one * back - first * other) / under
+    stator = v / (ohms[0] + own * sum(map(operator.mul, shares, x[0])))
+    amps = [share * stator for share in shares]
+    return [sum(map(operator.mul, row, amps)) for row in x], amps
 
 
 class Motor(Model):
@@ -236,19 +256,17 @@ class MotorAtWork(RotatingLoad):
 
     def __init__(self, running):
         super().__init__(running, running.model._amps)
-        self.ohms, self.per_x = np.array(self.model._ohms), np.linalg.inv(self.model._x)
+        self.ohms, self.x = [float(r) for r in self.model._ohms], self.model._x.tolist()
 
     def windings(self, v, speed, spin):
-        """Flux linkages and currents of the windings in a field that turns with ``spin``, all in per unit."""
-        rotor = np.r_[0.0, np.ones(len(self.ohms) - 1)]
-        matrix = self.ohms[:, None] * self.per_x + np.diag(1j * (spin - speed * rotor))
-        flux = np.linalg.solve(matrix, np.r_[v, 0 * rotor[1:]])
-        return flux, self.per_x @ flux
+        return windings(self.ohms, self.x, v, speed, spin)
 
     def both(self, v, speed, field):
         """The same for the positive and the negative sequence."""
         spin = field.rate / self.w0
-        return self.windings(v, speed, spin), self.windings(self.second.conjugate(), speed, -spin)
+        nothing = [0j] * len(self.ohms), [0j] * len(self.ohms)
+        return (self.windings(v, speed, spin),
+                self.windings(self.second.conjugate(), speed, -spin) if self.second else nothing)
 
     def torque(self, v, speed, field):
         return sum((flux[0].conjugate() * amps[0]).imag for flux, amps in self.both(v, speed, field))
@@ -267,7 +285,7 @@ class MotorAtWork(RotatingLoad):
         # The two sequences together make the torque pulsate, and with it the speed
         swing = (other[0].conjugate() * amps[0] - flux[0] * more[0].conjugate()).real
         speed = self.speed - (0.0 if self.held else swing / (self.model._twice_h * field.twice))
-        total = np.r_[flux + other, 0j][:3]
+        total = np.array([*(one + two for one, two in zip(flux, other)), 0j][:3])
         return [*np.column_stack((total.real, total.imag)).ravel().tolist(), speed]
 
 

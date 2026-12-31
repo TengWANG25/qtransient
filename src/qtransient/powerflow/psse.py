@@ -18,7 +18,8 @@ If some are in service, the reader stops, unless the caller leaves them out.
 from the MATPOWER model:
 
 * bus type 1/2/3/4 -> IDE 1/2/3/4, one load and one fixed shunt per bus
-  (MW and Mvar at 1 pu, same sign conventions as MATPOWER Pd/Qd and Gs/Bs)
+  (MW and Mvar at 1 pu, same sign conventions as MATPOWER Pd/Qd and Gs/Bs),
+  or the single loads that a case from a RAW file has
 * a branch with tap ratio 0 or 1 and no phase shift -> non-transformer branch
   (pi model with total charging B), which is electrically the same thing
 * any other branch -> two-winding transformer with CW = CZ = CM = 1: ratio in
@@ -67,7 +68,9 @@ from .case import (
     VA,
     VG,
     VM,
+    ZONE,
     Case,
+    Load,
 )
 
 _SECTIONS_AFTER_TRANSFORMERS = [
@@ -110,14 +113,15 @@ def write_psse_raw(case: Case, path: str | Path, q_limits: bool = True, frequenc
     for b in bus:
         n = int(b[BUS_I])
         w(
-            f"{n}, 'BUS{n}', {_f(b[BASE_KV])}, {int(b[BUS_TYPE])}, {int(b[BUS_AREA])}, 1, 1, "
+            f"{n}, 'BUS{n}', {_f(b[BASE_KV])}, {int(b[BUS_TYPE])}, {int(b[BUS_AREA])}, {int(b[ZONE])}, 1, "
             f"{_f(b[VM])}, {_f(b[VA])}, 1.1, 0.9, 1.1, 0.9"
         )
     w("0 / END OF BUS DATA, BEGIN LOAD DATA")
 
-    for b in bus:
-        if b[PD] != 0 or b[QD] != 0:
-            w(f"{int(b[BUS_I])}, '1', 1, {int(b[BUS_AREA])}, 1, {_f(b[PD])}, {_f(b[QD])}, 0, 0, 0, 0, 1, 1")
+    for row in range(len(bus)):
+        for load in case.loads_at(row):
+            w(f"{load.bus}, '{load.ident}', 1, {load.area}, {load.zone}, {_f(load.p_mw)}, {_f(load.q_mvar)}, "
+              f"0, 0, 0, 0, {load.owner}, 1")
     w("0 / END OF LOAD DATA, BEGIN FIXED SHUNT DATA")
 
     for b in bus:
@@ -376,16 +380,20 @@ def load_psse_raw(path: str | Path, *, leave_out=()) -> Case:
             raise ValueError(f"{record.where}: there is no bus {number}")
         return bus[place[number]]
 
+    loads = []
     for record in sections["load"]:
         if record.whole(2, 1):
             here = row(record)
-            here[PD] += record.number(5) + record.number(7) * here[VM]
-            here[QD] += record.number(6) + record.number(8) * here[VM]
+            p = record.number(5) + record.number(7) * here[VM]
+            q = record.number(6) + record.number(8) * here[VM]
+            if revision >= 34 and record.whole(16):  # generation on the feeder of the load
+                p, q = p - record.number(14), q - record.number(15)
+            here[PD] += p
+            here[QD] += q
             here[GS] += record.number(9)
             here[BS] += record.number(10)
-            if revision >= 34 and record.whole(16):  # generation on the feeder of the load
-                here[PD] -= record.number(14)
-                here[QD] -= record.number(15)
+            loads.append(Load(here[BUS_I], (record.fields[1] if len(record.fields) > 1 else "") or "1",
+                              *(record.whole(k, 1) for k in (3, 4, 11)), p, q))
     for record in sections["fixed shunt"]:
         if record.whole(2, 1):
             here = row(record)
@@ -463,7 +471,7 @@ def load_psse_raw(path: str | Path, *, leave_out=()) -> Case:
                          f"To read the file without them, use leave_out={list(foreign)}")
     return Case(path.stem, base, np.array(bus, dtype=float), np.array(gen, dtype=float).reshape(-1, 10),
                 np.array(branch, dtype=float).reshape(-1, 13), hertz or None, np.array(behind, dtype=complex),
-                tuple(names))
+                tuple(names), tuple(loads))
 
 
 __all__ = ["load_psse_raw", "write_psse_raw"]

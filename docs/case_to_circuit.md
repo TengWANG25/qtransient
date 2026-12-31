@@ -70,6 +70,18 @@ This [example](../examples/ieee39_fault.py) runs the IEEE 39-bus system with ten
 
 The circles are results of [ANDES](https://github.com/curent/andes), which calculates with phasors ([check](#against-andes)).
 
+## Loads
+
+By default a load is an impedance that takes the power of the case at the voltage of the power flow. Its power falls with the square of the voltage. A real load behaves differently after a fault: motors slow down or stall, electronics switch off, and the voltage can stay low for many seconds. With the option `loads` a load becomes the [composite load model of WECC](composite_load.md) with its motors, air conditioners, electronic and static load. This option needs version 1.0.0rc12 or later.
+
+| Option | Loads |
+| --- | --- |
+| `loads=qt.CMLD()` | Every load that takes active power has these data. Only a load whose reactive power is larger than the active one stays an impedance, and a warning names it |
+| `loads={16: qt.CMLD(fmd=0.4), 20: qt.CMLD()}` | Those at buses 16 and 20 do |
+| `dynamics=pf.load_psse_dyr("grid.dyr")` | Those for which the file has a [record of a composite load](psse.md#composite-loads). `loads` can replace the data of some buses, also with `None` for an impedance |
+
+The [example](composite_load.md#loads-of-a-grid) in the guide shows what the same fault does with both models.
+
 ## Put your own device into the grid
 
 `leave_out` names elements that the circuit does not get. The power flow still contains them. Here a data center replaces the load at bus 16. It takes the same power through inverters, so the run begins at the same operating point. At 100 ms the data center disconnects.
@@ -112,7 +124,7 @@ You can do the same with a generator, a line or a transformer. If you leave out 
 | Transformer | [Transformer](transformer.md) with the vector group YNyn0. `groups={"transformer 2-30": "YNd1"}` sets another one |
 | Transformer that shifts the phase | Grounded wyes whose coupling turns the voltages by this angle |
 | Transformer with three windings | Three transformers that meet at a bus, as in the case. If one of them has a negative impedance, one transformer with three windings. Its name has the number of this bus, for example `transformer 1001` |
-| Load | Resistor with an inductor or a capacitor from each phase to ground. They take the power of the case at the voltage of the power flow |
+| Load | Resistor with an inductor or a capacitor from each phase to ground. They take the power of the case at the voltage of the power flow. Or a [composite load](#loads) with this power |
 | Load with a negative active power | [Grid-following inverter](grid_following.md) that delivers this power |
 | Shunt, charging of a transformer | Capacitor or inductor, and a resistor, from each phase to ground |
 | Branch or generator out of service, bus of type 4 | Nothing |
@@ -250,7 +262,7 @@ The table has the median times on one thread of a cloud machine, for a 50 µs st
 
 ## Limits
 
-- **Loads are impedances.** Their power falls with the square of the voltage. For a constant power or for motors, leave a load out and add an [inverter](grid_following.md), a [motor](induction_motor.md) or [your own model](models.md).
+- **Loads are impedances unless you choose [composite loads](#loads).** For a load of another kind, leave it out and add an [inverter](grid_following.md), a [motor](induction_motor.md) or [your own model](models.md).
 - **DC lines and FACTS devices** have no place in a power flow case. Add your own model for them.
 - **Not every dynamic model exists.** The [reader for DYR files](psse.md#models-that-the-reader-does-not-know) names those that it does not know. MATPOWER files have no dynamic data, so there the data come from you or are typical.
 - **Some branches cannot take part in a run over time.** Reduced networks have branches with a negative resistance, and some data of three windings fit no transformer. The function stops with an error that names them. Correct the case, or name them in `leave_out`.

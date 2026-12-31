@@ -51,6 +51,7 @@ GUIDES = {
                                "The models of PSS/E, and saturation of the core"),
         "induction_motor": ("Induction motors", "With one or two cages, their shaft and load"),
         "single_phase_motor": ("Single-phase motors", "Air conditioners that stall and delay the voltage recovery"),
+        "composite_load": ("Composite loads", "Motors, air conditioners and electronics behind a substation"),
     },
     "Converters and storage": {
         "grid_following": ("Grid-following inverters", "Phase-locked loop, current control, current limit and filter"),
@@ -478,7 +479,8 @@ REFERENCE = {
     "Circuits": ["qt.Circuit", *(f"qt.Circuit.add_{name}" for name in (
         "resistor", "inductor", "capacitor", "voltage_source", "current_source", "switch", "diode",
         "mutual_inductance", "line", "transformer", "rectifier", "grid_following_inverter", "grid_forming_inverter",
-        "battery", "induction_motor", "single_phase_motor", "synchronous_generator", "model")), "qt.Element"],
+        "battery", "induction_motor", "single_phase_motor", "composite_load", "synchronous_generator", "model")),
+        "qt.CMLD", "qt.CMLDMotor", "qt.Element"],
     "Runs and results": ["qt.simulate", "qt.SimulationResult", "qt.SwitchEvent", "qt.ResistanceEvent",
                          "qt.sine", "qt.step", "qt.constant", "qt.compressor_load", "qt.Model"],
     "Controls": ["qt.control.Now", "qt.control.every", "qt.control.PI"],
@@ -486,7 +488,7 @@ REFERENCE = {
         "SEXS", "EXST1", "ESDC1A", "ESDC2A", "ESAC1A", "TGOV1", "GAST", "HYGOV", "IEEEG1", "IEEEST")],
     "Power flow and grid files": [f"qt.powerflow.{name}" for name in (
         "Case", "newton_power_flow", "ac_power_flow", "dc_power_flow", "PowerFlowResult", "from_ppc", "load_matpower",
-        "load_psse_raw", "load_psse_dyr", "Dynamics", "to_circuit", "write_psse_raw", "grid_case",
+        "load_psse_raw", "load_psse_dyr", "Dynamics", "Load", "to_circuit", "write_psse_raw", "grid_case",
         "make_ybus", "make_sbus", "make_bdc", "make_b_xb", "bus_types")],
     "Linear solvers": [*(f"qt.{name}" for name in (
         "LinearSolver", "LUSolver", "HHLSolver", "SignedHHLSolver", "DilationSolver", "QSVTSolver", "VQLSSolver",

@@ -1,11 +1,12 @@
-"""Read the dynamic data of generators from PSS/E files (DYR).
+"""Read the dynamic data of generators and loads from PSS/E files (DYR).
 
 A record of such a file holds a bus number, the name of a model, the ID of a unit at this bus
 and the constants of the model. A slash ends it. :func:`load_psse_dyr` collects the records of
 every unit and turns them into the arguments of
 :meth:`qtransient.Circuit.add_synchronous_generator` or
-:meth:`qtransient.Circuit.add_grid_following_inverter`. :func:`to_circuit` puts them into the
-circuit of a power flow case.
+:meth:`qtransient.Circuit.add_grid_following_inverter`. The record of a composite load becomes a
+:class:`qtransient.CMLD`. It can also hold for all loads of an owner, a zone or an area.
+:func:`to_circuit` puts them into the circuit of a power flow case.
 
 docs/psse.md has the models, the checks against PSS/E and the limits.
 """
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 
+from ..composite_load import CMLD, CMLDMotor
 from ..regulators import ESAC1A, ESDC1A, ESDC2A, EXST1, GAST, HYGOV, IEEEG1, IEEEST, KINDS, SEXS, SIGNALS, TGOV1
 from .psse import _TOKEN, _Record
 
@@ -134,6 +136,34 @@ def _current_limit(c):
     return dict(current_limit_pu=c.imax, priority="p" if c.pqflag else "q")
 
 
+def _composite(c):
+    """Data of a composite load. What has no share in it keeps the default data, since files often have zeros there."""
+    own = {name: value for name, value in vars(c).items() if name in CMLD.__dataclass_fields__}
+    for letter in "abc":
+        if getattr(c, f"fm{letter}") > 0:
+            motor = {name[2:]: value for name, value in vars(c).items() if name.startswith(f"{letter}_")}
+            kind = motor.pop("mtyp")
+            if kind != 3:
+                raise _Unknown(f"motors {letter.upper()} of type {kind:g}, which are no three-phase motors")
+            own[f"motor_{letter}"] = CMLDMotor(**motor)
+    if not c.fmd > 0:
+        own = {name: value for name, value in own.items() if name not in _AIR.split()}
+    return CMLD(**{**own, "ltc": int(c.ltc)})
+
+
+#: Constants of a composite load in the order of PSS/E, those of the motors A to C and of the air conditioners last.
+#: Nothing uses fb, which PSS/E sets to 0, nor the times of the tap changer.
+_FEEDER = ("mva bss_pu rfdr_pu xfdr_pu fb xxf_pu tfixhs tfixls ltc tmin tmax step vmin_pu vmax_pu tdel_s ttap_s "
+           "rcmp_pu xcmp_pu fma fmb fmc fmd fel pfel vd1_pu vd2_pu pfs p1e p1c p2e p2c pfrq q1e q1c q2e q2c qfrq")
+_MOTOR = ("mtyp lf rs_pu ls_pu lp_pu lpp_pu tpo_s tppo_s h_s etrq vtr1_pu ttr1_s ftr1 vrc1_pu trc1_s vtr2_pu ttr2_s "
+          "ftr2 vrc2_pu trc2_s")
+_AIR = ("tstall_s trst_s tv_s tf_s lfmd comppf vstall_pu rstall_pu xstall_pu lfadj kp1 np1 kq1 nq1 kp2 np2 kq2 nq2 "
+        "vbrk_pu frst vrst_pu cmpkpf cmpkqf vc1off_pu vc2off_pu vc1on_pu vc2on_pu tth_s th1t th2t fuvr vtr1_pu ttr1_s "
+        "vtr2_pu ttr2_s")
+_CMLD = " ".join([_FEEDER, *(f"{letter}_{name}" for letter in "abc" for name in _MOTOR.split()), _AIR])
+#: For which loads a record holds, by the letters 5 and 6 of its model, in the order in which PSS/E prefers them.
+SCOPES = {"BL": "bus", "OW": "owner", "ZN": "zone", "AR": "area", "AL": "all"}
+
 _ROTOR = "h d xd xq xd1"
 _DC = "tr ka ta tb tc vrmax vrmin ke te kf tf switch e1 se1 e2 se2"
 #: What each model describes, the names of its constants in the order of the file, and how they become ours. The
@@ -165,6 +195,8 @@ _MODELS = {
     "REECB1": ("inverter control", "busr pfflag vflag qflag pqflag vdip vup trv dbd1 dbd2 kqv iqh1 iql1 vref0 tp qmax "
                "qmin vmax vmin kqp kqi kvp kvi tiq dpmax dpmin pmax pmin imax", _current_limit),
     "REPCA1": ("plant control", "", _converter),
+    **{f"CMLD{scope}U1": ("load", _CMLD, _composite) for scope in SCOPES},
+    **{f"CMLD{scope}U2": ("load", _CMLD + " frcel", _composite) for scope in SCOPES},
 }
 #: Constants that are the ID of a unit and not a number.
 _TEXT = {"m"}
@@ -172,12 +204,14 @@ _TEXT = {"m"}
 
 @dataclass
 class Dynamics:
-    """Dynamic data of the generators of a grid, by bus number and ID of the unit.
+    """Dynamic data of the generators and loads of a grid.
 
     ``machines`` has arguments of :meth:`qtransient.Circuit.add_synchronous_generator` and
-    ``inverters`` those of :meth:`qtransient.Circuit.add_grid_following_inverter`. You can change them.
-    A unit in ``sources`` keeps its internal voltage. ``models`` tells how many records of each model the
-    file has, and ``left_out`` those that nothing stands for.
+    ``inverters`` those of :meth:`qtransient.Circuit.add_grid_following_inverter`, by bus number and ID of the
+    unit. You can change them. A unit in ``sources`` keeps its internal voltage. ``loads`` has a
+    :class:`qtransient.CMLD` for the loads of a bus, an owner, a zone, an area or all of them. Its keys are such as
+    ``("bus", 16, "1")`` and ``("area", 4, "*")``, with the ID of a load or a star at the end. ``models`` tells
+    how many records of each model the file has, and ``left_out`` those that nothing stands for.
     """
 
     name: str
@@ -186,19 +220,34 @@ class Dynamics:
     sources: set = field(default_factory=set)
     models: dict = field(default_factory=dict)
     left_out: dict = field(default_factory=dict)
+    loads: dict = field(default_factory=dict)
 
     def __repr__(self) -> str:
         return (f"Dynamics({self.name!r}, machines={len(self.machines)}, inverters={len(self.inverters)}, "
-                f"sources={len(self.sources)})")
+                f"sources={len(self.sources)}" + f", loads={len(self.loads)}" * bool(self.loads) + ")")
+
+    def load(self, bus, ident="1", area=None, zone=None, owner=None):
+        """The data for a load at this bus, or None. The narrowest kind comes first, and an ID before a star."""
+        ident = _unit(bus, ident)[1]
+        for kind, number in ("bus", bus), ("owner", owner), ("zone", zone), ("area", area), ("all", 0):
+            for own in (ident, "*"):
+                if (kind, number, own) in self.loads:
+                    return self.loads[kind, number, own]
+        return None
 
     def __str__(self) -> str:
         def counted(models):
             return ", ".join(f"{count} {model}" for model, count in models.items())
         kinds = ((len(self.machines), "synchronous generator"), (len(self.inverters), "inverter"),
-                 (len(self.sources), "voltage source"))
-        parts = [f"{count} {kind}{'s' * (count != 1)}" for count, kind in kinds if count]
+                 (len(self.sources), "voltage source"), (len(self.loads), "record of composite loads"))
+        parts = [f"{count} {kind if count == 1 else _several(kind)}" for count, kind in kinds if count]
         return (f"{self.name}: {', '.join(parts) or 'no generators'}\nfrom {counted(self.models) or 'no records'}"
                 + (f"\nwithout {counted(self.left_out)}" if self.left_out else ""))
+
+
+def _several(kind):
+    first, *rest = kind.split(" of ")
+    return " of ".join([first + "s", *rest])
 
 
 def _records(path):
@@ -227,7 +276,8 @@ def _made(entry, record, bus, begin):
     _, names, make = entry
     names, given = names.split(), len(record.fields) - begin
     if given < len(names):
-        raise ValueError(f"{record.where}: {record.fields[1]} needs {len(names)} constants, but there are {given}")
+        model = record.fields[3 if record.fields[1].upper() in ("USRMDL", "USRLOD") else 1].upper()
+        raise ValueError(f"{record.where}: {model} needs {len(names)} constants, but there are {given}")
     values = {name: record.fields[begin + k] if name in _TEXT else record.number(begin + k)
               for k, name in enumerate(names)}
     return make(SimpleNamespace(bus=bus, **values))
@@ -246,15 +296,18 @@ def _in_place(value, record, bus, begin):
         return entry[0], _made(entry, record, bus, begin)
     if isinstance(value, dict):
         return "machine", dict(value)
+    if isinstance(value, CMLD):
+        return "load", value
     for part, kinds in KINDS.items():
         if isinstance(value, kinds):
             return part, value
     raise TypeError("replace: expected None, the name of a model, an exciter, governor or stabilizer, a dictionary "
-                    f"with data of a generator, or a function that gives one of them, not {value!r}")
+                    "with data of a generator, a CMLD for a load, or a function that gives one of them, not "
+                    f"{value!r}")
 
 
 def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
-    """Read the dynamic data of generators from a PSS/E file (DYR).
+    """Read the dynamic data of generators and loads from a PSS/E file (DYR).
 
     ``to_circuit(case, dynamics=load_psse_dyr("grid.dyr"))`` builds the circuit with them. The reader
     knows these models:
@@ -265,13 +318,15 @@ def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
     - the stabilizer IEEEST
     - inverters REGCA1 with REECA1 or REECB1 and REPCA1. They become grid-following inverters that
       keep their active and reactive power, with the current limit of the file
+    - composite loads CMLDBLU2, CMLDOWU2, CMLDZNU2, CMLDARU2 and CMLDALU2, and the older ones whose
+      names end with U1
 
     Any other model raises an error that lists what the file needs. ``replace`` says what to take
     instead, by the name of the model. None leaves its records out: without its exciter a generator
     has a constant field voltage, without its governor a constant power of the turbine. A value can
     also be
 
-    - an exciter, governor or stabilizer such as ``qt.TGOV1(r_pu=0.04)``
+    - an exciter, governor or stabilizer such as ``qt.TGOV1(r_pu=0.04)``, or a ``qt.CMLD()`` for a load
     - the name of a model with the same constants, such as ``"GENROU"``
     - a function that gets the list of constants and gives one of these.
 
@@ -280,7 +335,7 @@ def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
     """
     path = Path(path)
     replace = {str(name).upper(): value for name, value in (replace or {}).items()}
-    counts, left_out, unknown, special = Counter(), Counter(), Counter(), []
+    counts, left_out, unknown, special, loads = Counter(), Counter(), Counter(), [], {}
     parts = defaultdict(dict)  # of every unit: what each of its models has become, and where it stands
     for record in _records(path):
         if len(record.fields) < 2:  # a zero or a Q ends some files
@@ -288,6 +343,8 @@ def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
         model, begin = record.fields[1].upper(), 3
         if model == "USRMDL" and len(record.fields) > 3:  # its name comes later, and six numbers follow it
             model, begin = record.fields[3].upper(), 10
+        elif model == "USRLOD" and len(record.fields) > 6:  # as many integers as the seventh field tells come first
+            model, begin = record.fields[3].upper(), 11 + record.whole(6)
         counts[model] += 1
         if model not in _MODELS and model not in replace:
             unknown[model] += 1
@@ -310,6 +367,16 @@ def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
             known = text.startswith((path.name, "replace"))
             raise type(problem)(text if known else f"{record.where}: {text}") from None
         unit = _unit(bus, record.fields[2] if len(record.fields) > 2 else "1")
+        if part == "load":
+            kind = SCOPES.get(model[4:6])
+            if kind is None:
+                raise ValueError(f"{record.where}: {model} is no model of a load, so a CMLD cannot take its place")
+            key = kind, 0 if kind == "all" else unit[0], unit[1]
+            if key in loads:
+                raise ValueError(f"{record.where}: there is a second record for the loads {unit[1]!r} of "
+                                 + (f"{kind} {bus}" if key[1] else "all buses"))
+            loads[key] = made
+            continue
         if part in parts[unit]:
             raise ValueError(f"{record.where}: unit {unit[1]!r} at bus {bus} has two models of its {part}, the other "
                              f"one is in line {parts[unit][part][1].rsplit(' ', 1)[1]}")
@@ -322,7 +389,7 @@ def load_psse_dyr(path: str | Path, *, replace=None) -> Dynamics:
         raise ValueError(f"{path.name}: the reader has no model for {'; '.join(what)}. Say what to take instead, for "
                          f"example nothing: replace={dict.fromkeys(names)}")
 
-    data = Dynamics(path.stem, models=dict(counts), left_out=dict(left_out))
+    data = Dynamics(path.stem, models=dict(counts), left_out=dict(left_out), loads=loads)
     for unit, own in parts.items():
         machine, inverter = own.pop("machine", None), own.pop("inverter", None)
         if machine and inverter or not (machine or inverter):

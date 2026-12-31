@@ -10,16 +10,29 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
 # bus columns
-BUS_I, BUS_TYPE, PD, QD, GS, BS, BUS_AREA, VM, VA, BASE_KV = range(10)
+BUS_I, BUS_TYPE, PD, QD, GS, BS, BUS_AREA, VM, VA, BASE_KV, ZONE = range(11)
 PQ, PV, REF, NONE = 1, 2, 3, 4
 # gen columns
 GEN_BUS, PG, QG, QMAX, QMIN, VG, MBASE, GEN_STATUS, PMAX, PMIN = range(10)
 # branch columns
 F_BUS, T_BUS, BR_R, BR_X, BR_B, RATE_A, RATE_B, RATE_C, TAP, SHIFT, BR_STATUS = range(11)
+
+
+class Load(NamedTuple):
+    """One of the loads at a bus. ``bus`` of a :class:`Case` has the sum of their powers in MW and Mvar."""
+
+    bus: int
+    ident: str
+    area: int
+    zone: int
+    owner: int
+    p_mw: float
+    q_mvar: float
 
 
 @dataclass
@@ -28,7 +41,8 @@ class Case:
 
     A PSS/E file also tells the rated frequency ``frequency_hz``, in ``gen_z_pu`` the impedance
     behind which each generator is a voltage source, on its own base, and in ``gen_ids`` what tells the
-    generators at one bus apart. A MATPOWER case has none of them.
+    generators at one bus apart. ``loads`` has every :class:`Load` in service, since dynamic data can refer to
+    their IDs, areas, zones and owners. A MATPOWER case has none of them.
     """
 
     name: str
@@ -39,6 +53,7 @@ class Case:
     frequency_hz: float | None = None
     gen_z_pu: np.ndarray | None = None
     gen_ids: tuple[str, ...] | None = None
+    loads: tuple[Load, ...] | None = None
 
     def __post_init__(self) -> None:
         self.bus = np.array(self.bus, dtype=float, ndmin=2)
@@ -48,6 +63,8 @@ class Case:
             self.gen_z_pu = np.array(self.gen_z_pu, dtype=complex, ndmin=1)
         if self.gen_ids is not None:
             self.gen_ids = tuple(map(str, self.gen_ids))
+        if self.loads is not None:
+            self.loads = tuple(Load(*each) for each in self.loads)
         self._bus_index()
 
     def _bus_index(self) -> dict[int, int]:
@@ -72,7 +89,9 @@ class Case:
             raise ValueError("duplicate bus numbers")
         # Compare the original values. Casting an endpoint such as 2.9 to
         # an integer first would silently wire the branch to bus 2.
-        for label, ids in (("gen", self.gen[:, GEN_BUS]), ("branch", self.branch[:, [F_BUS, T_BUS]].ravel())):
+        at_loads = np.array([load.bus for load in self.loads or ()], dtype=float)
+        for label, ids in (("gen", self.gen[:, GEN_BUS]), ("branch", self.branch[:, [F_BUS, T_BUS]].ravel()),
+                           ("loads", at_loads)):
             missing = np.setdiff1d(ids, numbers)
             if missing.size:
                 raise ValueError(f"{label} data refers to unknown buses {missing[:5].tolist()}")
@@ -85,6 +104,23 @@ class Case:
             seen[bus] += 1
             found.append((int(bus), str(seen[bus]) if self.gen_ids is None else self.gen_ids[k]))
         return found
+
+    def loads_at(self, row: int) -> list[Load]:
+        """The single loads at the bus in this row of ``bus``, which together have the power there.
+
+        If somebody has changed the power since the file was read, they share the difference in proportion to their
+        active power. Without single loads the bus has one with the ID "1".
+        """
+        number, p, q = int(self.bus[row, BUS_I]), float(self.bus[row, PD]), float(self.bus[row, QD])
+        own = [load for load in self.loads or () if load.bus == number]
+        if not own:
+            area, zone = (int(self.bus[row, column]) for column in (BUS_AREA, ZONE))
+            return [Load(number, "1", area, zone, 1, p, q)] if p or q else []
+        total = sum(load.p_mw for load in own)
+        more = p - total, q - sum(load.q_mvar for load in own)
+        shares = [load.p_mw / total if total else 1 / len(own) for load in own]
+        return [load._replace(p_mw=load.p_mw + share * more[0], q_mvar=load.q_mvar + share * more[1])
+                for load, share in zip(own, shares)]
 
     @property
     def n_bus(self) -> int:

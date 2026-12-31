@@ -17,6 +17,7 @@ from .accuracy import VoltageGain, VoltageReport, VoltageTolerance, voltage_gain
 from .benchmark import BenchmarkReport, benchmark
 from .circuit import Circuit, Element
 from .comparison import HistoryComparison, compare_histories
+from .composite_load import CMLD, CMLDMotor
 from .emt import simulate
 from .linsolve import (
     DiagonalScaling, DilationSolver, HHLSolver, LinearSolver, LUSolver, QSVTSolver, SchurSolver,
@@ -53,6 +54,8 @@ __all__ = [
     "HYGOV",
     "IEEEG1",
     "IEEEST",
+    "CMLD",
+    "CMLDMotor",
     "compressor_load",
     "simulate",
     "SimulationResult",

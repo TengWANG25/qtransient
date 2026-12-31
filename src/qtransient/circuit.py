@@ -6,8 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, Union
 
-from . import (battery, generator, grid_following, grid_forming, line, models, motor, rectifier, regulators,
-               single_phase_motor, transformer)
+from . import (battery, composite_load, generator, grid_following, grid_forming, line, models, motor, rectifier,
+               regulators, single_phase_motor, transformer)
 from .sources import Waveform, WaveformLike, as_waveform
 
 #: Node names that refer to the ground (reference) node.
@@ -627,6 +627,53 @@ class Circuit:
                       inertia_s=inertia_s, damping_pu=damping_pu, s10=s10, s12=s12, saturation=saturation,
                       exciter=exciter, governor=governor, stabilizer=stabilizer, p_w=p_w, v_pu=v_pu,
                       angle_deg=angle_deg, hold_s=hold_s, neutral=neutral, x0_pu=x0_pu)
+        return self
+
+    def add_composite_load(self, name: str, nodes: Sequence[str], *, p_w: float, q_var: float = 0.0,
+                           rated_v: float, frequency_hz: float,
+                           model: composite_load.CMLD = composite_load.CMLD(), v_pu: float = 1.0,
+                           group: str = "Dyn1", feeder_v: Optional[float] = None,
+                           hold_s: float = 0.2) -> "Circuit":
+        """Composite load model of WECC: motors, air conditioners, electronic and static load behind a feeder.
+
+        Parameters
+        ----------
+        nodes : three node names
+            Phases a, b and c of the bus.
+        p_w, q_var : float
+            Active and reactive power that the whole load takes at the bus at the start.
+        rated_v, frequency_hz : float
+            Voltage between phases of the bus (RMS) and frequency. The per-unit values refer to them.
+        model : CMLD
+            Data of the load, such as ``qt.CMLD(fmd=0.4)`` for 40 % air conditioners. By default they are those that
+            NERC recommends as a first choice.
+        v_pu : float
+            Voltage of the bus at which the load takes these powers.
+        group : str
+            Vector group of the transformer at the substation, as in :meth:`add_transformer`. By default the side of
+            the bus is a delta and the side of the feeder a grounded wye.
+        feeder_v : float, optional
+            Voltage between phases of the feeder. It changes only voltages and currents behind the transformer, but
+            none of the powers. By default 12.47 kV, or half of ``rated_v`` if that is less.
+        hold_s : float
+            In a run that begins from zero, the time in which the voltages build up. Meanwhile all motors keep their
+            speed, and nothing trips. In a run that begins in steady state the load is free at once.
+
+        The powers at the start hold for the bus. Behind the transformer and the feeder the shares of
+        ``model`` divide what is left of ``p_w``, and capacitors or reactors there make up for ``q_var``. When a part
+        of the load trips, so does its part of them.
+
+        Results give the currents from the bus as ``name.a``, ``name.b`` and ``name.c``, and the voltages behind the
+        transformer and at the end of the feeder at the nodes ``name.low.a`` and ``name.end.a``. ``run.signals`` has
+        the voltage at the end of the feeder ``name.v`` and the power of all loads there, ``name.p`` and ``name.q``.
+        For the motors A, B and C there are ``name.A.p``, ``name.A.q``, the speed in per unit ``name.A.speed`` and the
+        connected share ``name.A.on``. Air conditioners have ``name.D.p``, ``name.D.q``, ``name.D.on`` and the
+        share that has stalled and is still connected, ``name.D.stalled``. The electronic load has ``name.E.p``,
+        ``name.E.q`` and ``name.E.on``, and the static one ``name.S.p`` and ``name.S.q``. A composite load works with
+        every linear solver.
+        """
+        composite_load.add(self, name, nodes, p_w=p_w, q_var=q_var, rated_v=rated_v, frequency_hz=frequency_hz,
+                           model=model, v_pu=v_pu, group=group, feeder_v=feeder_v, hold_s=hold_s)
         return self
 
     def add_line(self, name: str, start: Union[str, Sequence[str]], end: Union[str, Sequence[str]], *,

@@ -1,6 +1,6 @@
 # Read and write PSS/E files
 
-`powerflow.load_psse_raw` reads a PSS/E RAW file as a power flow case, and `powerflow.load_psse_dyr` reads the dynamic data of its generators from a DYR file. Together they become a [circuit with three phases](case_to_circuit.md) for an EMT run. `powerflow.write_psse_raw` writes a case as a RAW file.
+`powerflow.load_psse_raw` reads a PSS/E RAW file as a power flow case, and `powerflow.load_psse_dyr` reads the dynamic data of its generators and loads from a DYR file. Together they become a [circuit with three phases](case_to_circuit.md) for an EMT run. `powerflow.write_psse_raw` writes a case as a RAW file.
 
 ## Read a PSS/E file
 
@@ -56,7 +56,7 @@ The [tests](../tests/test_psse_raw.py) read a small file in every revision and c
 
 ## Read dynamic data
 
-A DYR file has the data of the machines, exciters, governors and stabilizers. With them the generators in a run are those of your grid, and the run begins at the operating point of its power flow. So a fault can come right away.
+A DYR file has the data of the machines, exciters, governors and stabilizers, and often those of the loads. With them the generators in a run are those of your grid, and the run begins at the operating point of its power flow. So a fault can come right away.
 
 ```python
 import qtransient as qt
@@ -71,7 +71,7 @@ run = qt.simulate(net, dt=50e-6, t_end=2, start="steady")
 print(run.signals["generator 30.efd"])
 ```
 
-This reader needs version 1.0.0rc9 or later.
+This reader needs version 1.0.0rc9 or later, and for loads 1.0.0rc12.
 
 `print(data)` counts the models in the file. The generators find their data by the number of their bus and their ID. If one that is in service has none, `to_circuit` names it. Then give its data with [`machines`, or name its bus in `inverters`](case_to_circuit.md#generators).
 
@@ -83,8 +83,29 @@ This reader needs version 1.0.0rc9 or later.
 | TGOV1, GAST, HYGOV, IEEEG1 | [Governor](generator_controls.md#governors) with its turbine |
 | IEEEST with the input 1, 3, 4 or 5 | [Stabilizer](generator_controls.md#stabilizer) |
 | REGCA1 with REECA1 or REECB1, and REPCA1 | [Grid-following inverter](grid_following.md) that keeps its active and reactive power. From the file it takes the current limit IMAX and the priority PQFLAG, but not the control of voltage and frequency |
+| CMLDBLU2, CMLDOWU2, CMLDZNU2, CMLDARU2, CMLDALU2 | [Composite load](composite_load.md), see [below](#composite-loads) |
+| CMLDBLU1, CMLDOWU1, CMLDZNU1, CMLDARU1, CMLDALU1 | The same with the older record |
 
 `data.machines` and `data.inverters` hold the arguments of `add_synchronous_generator` and `add_grid_following_inverter`, by bus and ID. You can change them before you build the circuit, for example with `data.machines[30, "1"]["inertia_s"] = 4.2`.
+
+### Composite loads
+
+PSS/E has the [composite load model](composite_load.md) as a user-written model. A record holds for the loads of one bus, or for all loads of an owner, a zone, an area or the whole grid. This one, with 133 constants, is for all loads of area 4:
+
+```text
+4 'USRLOD' * 'CMLDARU2' 12 4 2 133 27 146 48 0 0  -1 0 0.04 0.04 1 0.08 1 1 1 ... 0.8 /
+```
+
+The last letters but two of the name tell which loads: BL for a bus, OW for an owner, ZN for a zone, AR for an area and AL for all. If several records fit a load, the narrowest counts, in this order. One with the ID of the load comes before one with a star. PSS/E [has the same order](https://psspy.org/psse-help-forum/question/3415/ufls-and-uvls-models-cannot-work-together/).
+
+`data.loads` holds a `qt.CMLD` for every record, with keys such as `("bus", 16, "1")` and `("area", 4, "*")`. For that a case keeps the single loads of its RAW file in `case.loads`, with their ID, area, zone and owner. `write_psse_raw` writes them too. The loads at a bus that have the same data become one element. Loads without a record stay impedances, and so do those whose reactive power is larger than the active one.
+
+- The older records, whose names end in U1, have no value for FRCEL, the share of electronic load that comes back. It keeps its default of 0.8.
+- Constants of motors and air conditioners do not count if their share is zero. Many files have zeros there.
+- FB and the delays of the tap changer have [no effect](composite_load.md#limits).
+- A motor A, B or C of type 1, which is a single-phase one, raises an error.
+
+The reader finds the constants of the [example in the MISO modeling manual](https://cdn.misoenergy.org/20230809%20PSC%20Item%2003c%20MISO%20Planning%20Modeling%20Manual%20v4.3_CLEAN629772.pdf) (section 7.2) as its table lists them.
 
 ### Models that the reader does not know
 
@@ -100,7 +121,7 @@ Without its exciter a generator has a constant field voltage, and without its go
 data = pf.load_psse_dyr("grid.dyr", replace={"STAB2A": None, "IEESGO": lambda c: qt.TGOV1(t1_s=c[2])})
 ```
 
-This also works for models that the reader knows. The [example](#a-grid-with-and-without-stabilizers) leaves out the stabilizers in this way. A stabilizer whose exciter is left out goes too.
+In the same way `replace={"IEELBL": qt.CMLD()}` turns another model of a load into a composite load. This also works for models that the reader knows. The [example](#a-grid-with-and-without-stabilizers) leaves out the stabilizers in this way. A stabilizer whose exciter is left out goes too.
 
 ### Limits that exclude the load
 
@@ -185,9 +206,9 @@ The [whole table](../benchmarks/psse_dyr_files.csv) names every file. A time ste
 
 ### Limits of the reader
 
-- **Generators only.** The reader leaves out nothing silently, but it has no models for loads, relays, wind turbines, DC lines and FACTS devices. Name them in `replace`.
+- **Generators and composite loads.** The reader leaves out nothing silently, but it has no models for other loads, relays, wind turbines, DC lines and FACTS devices. Name them in `replace`.
 - **One bus.** An exciter holds the voltage of its own terminals. A stabilizer that listens to another bus and a turbine with two generators raise an error.
-- **Loads are impedances,** as in every [circuit from a power flow case](case_to_circuit.md#limits).
+- **Loads without a record are impedances,** as in every [circuit from a power flow case](case_to_circuit.md#loads).
 
 ## Write a PSS/E file
 
