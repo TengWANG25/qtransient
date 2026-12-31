@@ -507,7 +507,7 @@ The limits and times are those of [PERC1](https://www.powerworld.com/WebHelp/Con
 
 ![Power of the data centers, frequency and voltage after a fault](examples/data_centers_ieee39.png)
 
-The [guide](docs/data_center.md) has the source of every default value and the equations, and it repeats a real event with several faults in a row. Data centers are newer than version 1.0.0rc12.
+The [guide](docs/data_center.md) has the source of every default value and the equations, and it repeats a real event with several faults in a row. Data centers need version 1.0.0rc13 or later.
 
 ## Add a synchronous generator
 

@@ -1,6 +1,6 @@
 # Data centers
 
-`add_data_center` adds the load of a data center: IT equipment behind uninterruptible power supplies (UPS), and the drives of its cooling, behind a transformer. When the voltage falls too low, the power supplies change to their batteries within milliseconds. For the grid the load is gone then. It returns some seconds or minutes after the voltage, or only by hand. The logic is that of PERC1 and PERC2, the [standard models](https://www.powerworld.com/WebHelp/Content/TransientModels_HTML/Load%20Characteristic%20PERC1.htm) for such loads in PSS/E, PSLF and PowerWorld, with waveforms instead of phasors. Data centers are newer than version 1.0.0rc12. The interface is experimental and can still change.
+`add_data_center` adds the load of a data center: IT equipment behind uninterruptible power supplies (UPS), and the drives of its cooling, behind a transformer. When the voltage falls too low, the power supplies change to their batteries within milliseconds. For the grid the load is gone then. It returns some seconds or minutes after the voltage, or only by hand. The logic is that of PERC1 and PERC2, the [standard models](https://www.powerworld.com/WebHelp/Content/TransientModels_HTML/Load%20Characteristic%20PERC1.htm) for such loads in PSS/E, PSLF and PowerWorld, with waveforms instead of phasors. Data centers need version 1.0.0rc13 or later. The interface is experimental and can still change.
 
 ## A voltage dip sends it to its batteries
 

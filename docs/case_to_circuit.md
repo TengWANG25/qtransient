@@ -72,7 +72,7 @@ The circles are results of [ANDES](https://github.com/curent/andes), which calcu
 
 ## Loads
 
-By default a load is an impedance that takes the power of the case at the voltage of the power flow. Its power falls with the square of the voltage. A real load behaves differently after a fault: motors slow down or stall, electronics switch off, and the voltage can stay low for many seconds. With the option `loads` a load becomes the [composite load model of WECC](composite_load.md) with its motors, air conditioners, electronic and static load, or a [data center](data_center.md) that changes to its batteries in a voltage dip. Composite loads need version 1.0.0rc12 or later, and data centers are newer than that.
+By default a load is an impedance that takes the power of the case at the voltage of the power flow. Its power falls with the square of the voltage. A real load behaves differently after a fault: motors slow down or stall, electronics switch off, and the voltage can stay low for many seconds. With the option `loads` a load becomes the [composite load model of WECC](composite_load.md) with its motors, air conditioners, electronic and static load, or a [data center](data_center.md) that changes to its batteries in a voltage dip. Composite loads need version 1.0.0rc12 or later, and data centers 1.0.0rc13.
 
 | Option | Loads |
 | --- | --- |
