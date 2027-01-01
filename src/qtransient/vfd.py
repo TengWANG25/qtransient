@@ -159,8 +159,11 @@ class Alone:
         """
         self.orders, self.values = np.array(list(volts)), np.array(list(volts.values()))
         m, damp, lost = self.stepper, True, 0.0
+        if not power:  # the capacitor has the highest voltage between two phases, and nothing flows
+            turns = np.exp(1j * self.w * self.dt * np.outer(np.arange(self.steps), self.orders))
+            self.point.vb[self.capacitor] = np.ptp(((turns @ self.values)[:, None] * PHASES).real, axis=1).max()
         currents, dc = np.empty((self.steps + 1, 3)), np.empty(self.steps + 1)
-        for _ in range(CYCLES):
+        for cycle in range(CYCLES):
             self.first, self.on, self.motors = self.point, m.on.copy(), power - lost if at_bus else power
             for k in range(self.steps + 1):
                 p = self.point
@@ -170,7 +173,7 @@ class Alone:
                     self.point, damp = m.advance(p, damp, k * self.dt, (k + 1) * self.dt)
             before, lost = lost, self.model.resistance_pu * (currents[1:] ** 2).sum(axis=1).mean() / 1.5
             change = max(np.abs(currents[-1] - currents[0]).max(), abs(dc[-1] - dc[0]), abs(lost - before) * at_bus)
-            if change <= still:
+            if change <= still and (power or cycle):  # the first point above has no voltages of the nodes
                 break
         self.parts = np.fft.fft(2 / 3 * currents[:-1] @ PHASES.conj()) / self.steps
         self.dc_volts = dc[:-1] / NOMINAL
@@ -349,6 +352,11 @@ class Bridge:
         """Let the run begin with the currents of these harmonics, and with the protection at work."""
         self.running.free = 0.0
         alone, data, base = self.alone, self.data, math.sqrt(2 / 3) * self.data.low_v
+        least = alone.dc_volts.min()
+        if self.order * data.motors > data.model.ipmax_pu * least:
+            raise ValueError(f"there is no steady state: the drives {data.name!r} need a DC current of "
+                             f"{self.order * data.motors / least:.3g} per unit at {least:.3g} per unit of DC voltage, "
+                             f"but ipmax_pu is {data.model.ipmax_pu:g}")
         now = sum(alone.current(order) + alone.current(-order) for order in (1, *orders))
         m, point, last = alone.stepper, alone.first, alone.dc_volts[0]
         place = {m.net.nodes[node]: k for k, node in enumerate(m.net.unknown)}

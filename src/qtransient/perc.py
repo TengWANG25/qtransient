@@ -370,6 +370,17 @@ class Electronics:
                 lead[1].value = power
         self.sent.value = self.current.value = self.next = self.wanted = self.target(self.wants, v0, 1.0)
 
+    def sway(self, harmonics):
+        """Add harmonics to the voltage of :meth:`settle`: for each one its rate (rad/s), voltage and frequency."""
+        data, more = self.data, lambda rate, part, seconds: part / (1 + 1j * rate * seconds)
+        for rate, part, slip in harmonics:
+            self.v, self.df = self.v + part, self.df + slip.real
+            self.wave.value += more(rate, part, data.tv_s)
+            self.slip.value += more(rate, slip, data.tf_s).real
+            for wash, seconds in zip(self.washes, (data.tvp_s, data.tvq_s)):
+                wash.value += more(rate, part, seconds).real
+        self.level, self.size = self.wave.value.real, abs(self.v)
+
     def draws(self, level, df=0.0, part=1.0):
         """Current in steady state at this voltage, which is that of the start, and deviation of the frequency.
 

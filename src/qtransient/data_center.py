@@ -243,12 +243,13 @@ class Running(grid_following.Running):
         beyond = self.drift - min(max(self.drift, -most), most)
         self.drift, self.omega = self.drift - beyond, self.omega - beyond
 
-    def settle(self, v, omega, phases, harmonics=()):
+    def settle(self, v, omega, waves, harmonics=()):
         """Be in steady state one step before the first sample. v is the space vector at t = 0 in per unit.
 
-        ``harmonics`` are further parts of it at t = 0, see :meth:`AtWork.swing`.
+        ``harmonics`` are further parts of it at t = 0, see :meth:`AtWork.swing`. ``waves`` has the angular frequency
+        and the complex voltages of the phases at t = 0, for the fundamental and then for each harmonic.
         """
-        data, turned = self.data, cmath.phase(v)
+        data, turned, swaying = self.data, cmath.phase(v), []
         self.awake, self.free, self.angle = True, 0.0, turned - omega * self.stepper.dt
         self.omega, self.drift = omega, omega - data.omega
         known = self.known.value = here = complex(abs(v))
@@ -261,12 +262,17 @@ class Running(grid_following.Running):
             quick = 1j * rate * angle * back
             self.angle, self.omega = self.angle + (angle * back).real, self.omega + quick.real
             self.drift += (quick * data.pll_ki / (1j * rate * data.pll_kp + data.pll_ki)).real
+            swaying.append((rate, part * back, quick / data.omega))
         self.v = here * data.volts
         for part in self.parts:
             part.settle(abs(v), omega / data.omega - 1)
+            part.sway(swaying)
         if self.cycle:
             back = math.sqrt(2) * cmath.exp(-1j * omega * self.stepper.dt)  # one step before the first sample
-            self.cycle.fill([x * back for x in phases], omega)
+            self.cycle.fill([x * back for x in waves[0][1]], omega)
+            for k in range(self.cycle.size, 0, -1) if harmonics else ():  # the last cycle again, with its harmonics
+                turns = [(math.sqrt(2) * cmath.exp(-1j * w * k * self.stepper.dt), phases) for w, phases in waves]
+                self.cycle.step([sum((turn * phases[x]).real for turn, phases in turns) for x in range(3)])
         i = self.drawn(known) * cmath.exp(1j * turned) * data.amps
         for source, turn in zip(self.sources, (1, BACK, TURN)):
             self.stepper.preset(source, (i * turn).real)
@@ -391,12 +397,17 @@ class AtWork(Device):
                                  f"{wanted:.3g} per unit at {size:.3g} per unit of voltage, but its limit is {most:g}")
         if self.bridge:
             self.bridge.begin([order for order, *_ in self.harmonics])
-        phases = v * complex(1), v * BACK, v * TURN
-        beside = self.second, self.second * TURN, self.second * BACK
-        harmonics = np.array([(sign * order, part) for order, _, one, two in self.harmonics
-                              for sign, part in ((1, one), (-1, two.conjugate()))]).reshape(-1, 2).T
-        self.running.settle(v, field.w, [one + two + zero for one, two in zip(phases, beside)],
-                            zip(*(each.tolist() for each in self.swing(v, field.w, harmonics[0].real, harmonics[1]))))
+        waves = [(field.w, self.phases(v, self.second, zero))]
+        waves += [(order * field.w, self.phases(one, two)) for order, _, one, two in self.harmonics]
+        parts = np.array([(sign * order, part) for order, _, one, two in self.harmonics
+                          for sign, part in ((1, one), (-1, two.conjugate()))]).reshape(-1, 2).T
+        self.running.settle(v, field.w, waves, list(zip(*(
+            each.tolist() for each in self.swing(v, field.w, parts[0].real, parts[1])))))
+
+    @staticmethod
+    def phases(first, second, zero=0j):
+        """Voltages of the phases for these sequences."""
+        return [first * turn + second * back + zero for turn, back in zip((complex(1), BACK, TURN), (1, TURN, BACK))]
 
 
 def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, it_load, cooling_load, v_pu, group, low_v,
