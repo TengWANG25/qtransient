@@ -1,4 +1,4 @@
-"""Data centers against differential equations, a published pseudo-code, phasors, closed forms and a real event."""
+"""Data centers against differential equations, a published pseudo-code, phasors, PSCAD and a real event."""
 
 import csv
 import importlib
@@ -436,3 +436,36 @@ def test_validation_table_is_current(study):
     keys = {(row["case"], row["quantity"], float(row["dt_s"])) for row in rows}
     wanted = {(case, quantity, dt) for case in study.CASES for quantity, _ in study.QUANTITIES for dt in study.STEPS}
     assert wanted <= keys and len(rows) == len(wanted) + 5
+
+
+# --------------------------------------------------------------------- a detailed model in PSCAD
+@pytest.fixture(scope="module")
+def against_pscad():
+    """The script that compares with the archived results of DC-EMT, a model with 40 power supplies and 40 drives."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(EXAMPLES / "pscad"))
+        yield importlib.import_module("compare_data_center_with_pscad")
+
+
+def test_the_power_is_that_of_a_detailed_model_in_pscad(against_pscad):
+    """The diode bridge of the drives explains what one element for everything does not show."""
+    row, pscad, ours = against_pscad.compare("ride_through", bridge=True)
+    assert float(row["largest_mw"]) < 2.5 and np.abs(ours["mP_pcc"] - pscad["mP_pcc"]).mean() < 0.5
+    assert 79 < float(row["highest_mw"]) < 80 and 79 < float(row["highest_pscad_mw"]) < 80
+    assert not pscad["UPS_mode"].any() and not ours["UPS_mode"].any()
+    alone, *_ = against_pscad.compare("ride_through", bridge=False)
+    assert 20 < float(alone["largest_mw"]) < 30 and float(alone["highest_mw"]) < 58
+
+
+def test_archived_comparison_with_pscad(against_pscad):
+    """In all dips the power supplies leave and return at the same time. The table in the repository is complete."""
+    with (EXAMPLES / "pscad" / "pscad_data_center_summary.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    names = [name for name, _ in against_pscad.CASES if name != "half_step"]
+    assert [(row["case"], row["drives"]) for row in rows] == [
+        (name, drives) for name in names for drives in ("in the element", "diode bridge")]
+    for row in rows:
+        for event in ("leave", "return"):
+            ours, pscad = row[f"{event}_s"], row[f"{event}_pscad_s"]
+            assert ours == pscad == "" if row["case"] == "ride_through" else abs(float(ours) - float(pscad)) < 2e-3
+        assert float(row["largest_mw"]) < (5 if row["drives"] == "diode bridge" else 30)

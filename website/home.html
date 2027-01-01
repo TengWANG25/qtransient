@@ -80,10 +80,10 @@
 <tr><td><a href="repo:docs/induction_motor.md#choose-the-time-step">Induction motor</a></td><td>0.013 A of 449 A</td><td>2.4 A of 445 A</td></tr>
 <tr><td><a href="repo:docs/single_phase_motor.md#choose-the-time-step">Single-phase motor</a></td><td>0.036 A of 220 A</td><td>not compared</td></tr>
 <tr><td><a href="repo:docs/composite_load.md#choose-the-time-step">Composite load</a></td><td>0.074 A of 558 A</td><td>not compared</td></tr>
-<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a></td><td>0.31 A of 888 A</td><td>not compared</td></tr>
+<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a></td><td>0.31 A of 888 A</td><td>5.0 MW of 57 MW at 50 µs</td></tr>
 <tr><td><a href="repo:docs/synchronous_generator.md#choose-the-time-step">Synchronous generator</a></td><td>0.099 A of 4.30 kA</td><td>59 A of 3.60 kA</td></tr>
 </tbody></table></div>
-<p>In PSCAD the control blocks act one step late, and the machines use the voltage of the step before. This causes the larger differences in the last column, which shrink with the step. Networks and generators from grid files are compared with PSS/E, ANDES and PYPOWER. See <a href="validation.html">all comparisons</a>.</p>
+<p>In PSCAD the control blocks act one step late, and the machines use the voltage of the step before. This causes the larger differences in the last column, which shrink with the step. The data center is compared with <a href="repo:docs/data_center.md#against-pscad">a model of 40 power supplies and 40 drives</a>. Networks and generators from grid files are compared with PSS/E, ANDES and PYPOWER. See <a href="validation.html">all comparisons</a>.</p>
 </section>
 <section id="limitations">
 <h2>Limitations</h2>

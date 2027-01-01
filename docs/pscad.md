@@ -16,7 +16,8 @@ storage](battery.md#against-pscad), for [induction
 motors](induction_motor.md#against-pscad), for [synchronous
 generators](synchronous_generator.md#against-pscad) and for a [grid-forming
 inverter](grid_forming.md#against-pscad) both programs are compared with the
-exact solution.
+exact solution. For [data centers](data_center.md#against-pscad) PSCAD ran a
+detailed model of other authors.
 
 ## Reproduce the study
 
@@ -31,7 +32,8 @@ Without `--out` it replaces the archived
 and, with `--quantum`, [pscad_benchmark.png](../examples/pscad/pscad_benchmark.png).
 It takes about 10 s.
 To run PSCAD again, use a Windows PC with PSCAD 5 and its Python automation
-library (`mhi.pscad`) and run `examples\pscad\run_pscad_benchmark.bat`.
+library (`mhi.pscad`) and run `examples\pscad\run_pscad_benchmark.bat`. Close
+all PSCAD windows first, because an open one can hold the license.
 [run_pscad_benchmark.py](../examples/pscad/run_pscad_benchmark.py) builds the
 circuits, runs EMTDC and saves each run as CSV in `examples/pscad/results`.
 The archived files came from PSCAD 5.0.2 with mhi.pscad 2.9.7 and GFortran 8.1.

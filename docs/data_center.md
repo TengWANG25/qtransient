@@ -242,7 +242,7 @@ In a run from zero the voltages have to build up first, and until `hold_s` nothi
 
 Faults can have any number of phases. Let them end at a zero of their current, as `now.trip` does in the first example. A `SwitchEvent` that opens a switch cuts its current off at once. In the first example the voltage behind the transformer would then jump to 3.1 per unit instead of 1.25. A breaker can cut the data center off and connect it again. Behind an open breaker the power falls to zero within a few milliseconds, and the voltage dies out within about a second.
 
-IT equipment for artificial intelligence computes in pulses. `it_load=lambda t: 0.75 + 0.25 * math.sin(2 * math.pi * 0.5 * t)` lets the power move between 50 % and 100 % every two seconds.
+IT equipment for artificial intelligence computes in pulses. `it_load=lambda t: 0.75 + 0.25 * math.sin(2 * math.pi * 0.5 * t)` lets the power move between 50 % and 100 % every two seconds. The power from the grid follows at once. In a [detailed model](#against-pscad) the power supplies follow a step some hundredths of a second later, and `tbp_s` can stand for that.
 
 ## Choose the time step
 
@@ -304,7 +304,41 @@ python -m pip install -e ".[test]"
 python examples/validate_data_center.py --out benchmark-run
 ```
 
-We have not compared the model with PSS/E, PSCAD or measurements of a data center yet.
+We have not compared the model with PSS/E or with measurements of a data center yet.
+
+## Against PSCAD
+
+[DC-EMT](https://arxiv.org/abs/2611.10179) is an open model of a data center for PSCAD, by X. Zhao, Y. Tang and J. Zhao. It is made of its parts: 40 power supplies of 1.5 MVA with their rectifiers, DC links, batteries and inverters, the servers behind them, and 40 drives with diode bridges and motors. PSCAD/EMTDC 5.0.2 ran it through four voltage dips that begin at 5 s. Before them the power supplies take 36.7 MW, the drives 10.2 MW and a static load 10 MW.
+
+qtransient sees the same grid voltage, first with one element for the power supplies and the drives. In a second circuit the drives are a [diode bridge](rectifier.md) with a capacitor. The data follow from the parameters of the PSCAD project. Only the powers before the dip come from PSCAD's results.
+
+For each dip the table has the voltage that is left and how long it stays there. After a dip to 45 % it takes another 2.75 s to rise, and after the others at most 0.04 s. Then come the times at which the power supplies leave the grid and begin to return, first in PSCAD and then in qtransient. The last two columns have the largest difference between the powers from the grid, for both circuits.
+
+| Dip | Leave (s) | Return (s) | One element (MW) | Diode bridge (MW) |
+| --- | --- | --- | ---: | ---: |
+| 45 %, 1 s | 5.260, 5.259 | 9.259, 9.260 | 10.1 | 5.0 |
+| 45 %, 1 s, slow return | 5.260, 5.259 | 9.259, 9.260 | 10.1 | 5.0 |
+| 60 %, 2 s | 5.719, 5.718 | 8.039, 8.040 | 27.9 | 3.2 |
+| 70 %, 0.3 s | never | | 25.2 | 1.9 |
+
+![Power from the grid in PSCAD and in qtransient, in two voltage dips and a pulse of the servers](../examples/pscad/pscad_data_center.png)
+
+So one element tells how much load the grid loses and when it returns. The large differences end within 0.2 s of each change of the voltage, and they come from the drives:
+
+- **Drives in a dip.** When the voltage falls, their diodes block, and the motors live on the DC capacitors for up to 0.15 s. When the voltage jumps back, the capacitors charge, and the data center takes 80 MW instead of 57 MW for a moment. In PERC1 the power of the drives stays constant. If these moments matter, leave the cooling out of the element and add a [drive with a diode bridge](rectifier.md#a-drive-during-a-voltage-sag), as the script does. The peak is 79.5 MW then, and 79.6 MW in PSCAD.
+- **What remains.** At a low DC voltage the motors of DC-EMT take less power, 7.8 MW instead of 10.1 MW, so in the deepest dip their capacitors last 16 ms longer. The power supplies take up to 2.3 MW more for a moment while they charge their DC links again.
+- **Pulses.** From 12 s on the servers compute in pulses. In DC-EMT the power from the grid follows some hundredths of a second later and overshoots by up to 20 %. In qtransient it follows `it_load` at once, so the difference reaches 28 MW for a moment. With `tbp_s=0.03` it falls to 14 MW.
+- **Times of the curve.** DC-EMT counts the time since the voltage left its normal range, and PERC2 the time below each limit. The script converts one into the other. Without this the supplies would leave 19 ms later in the third dip.
+
+Both powers pass a meter with a time constant of 20 ms, as in the PSCAD project. The time step was 10 µs in PSCAD and 50 µs in qtransient. With half the step PSCAD's power changes by at most 0.5 MW. With 20 µs that of qtransient changes by at most 0.08 MW in the last dip.
+
+The [PSCAD output](../examples/pscad/results) is archived with [every difference](../examples/pscad/pscad_data_center_summary.csv), so the comparison runs without PSCAD:
+
+```sh
+python examples/pscad/compare_data_center_with_pscad.py --out benchmark-run
+```
+
+The [script that ran the dips](../examples/pscad/run_data_center_benchmark.py) needs Windows with PSCAD 5 and its Python library `mhi.pscad`. It also needs two files of [DC-EMT](https://github.com/xingyuz-phd/Generic-EMT-Modeling-of-Data-Center-Load), which are not part of qtransient. Its first lines say where to put them. Close all PSCAD windows first, because an open one can hold the license, and double-click `run_data_center_benchmark.bat`.
 
 ## Speed
 
@@ -321,7 +355,7 @@ These are medians of seven runs with 2,000 steps, for the grid of five runs with
 ## Limits
 
 - **All power supplies act alike.** A real data center has many of them, which do not cease at the same instant. Several data centers with different data at one bus come closer.
-- **No DC links and batteries in detail.** The battery gives what the grid does not, for as long as it takes. For one converter with its DC link, use [`add_grid_following_inverter` and `add_battery`](battery.md).
+- **No DC links and batteries in detail.** The battery gives what the grid does not, for as long as it takes. For one converter with its DC link, use [`add_grid_following_inverter` and `add_battery`](battery.md). Drives with diode bridges take nothing from the grid when a dip begins and more than usual when it ends, which the element does not show ([comparison with PSCAD](#against-pscad)).
 - **No backup generators.** They need more than 5 s to start according to NERC's reference (page 10), and they do not feed the grid.
 - **No harmonics.** The rectifiers have no switching ripple.
 - **Motors directly at the grid** are missing. Add an [induction motor](induction_motor.md) or a [composite load](composite_load.md) at the same bus.

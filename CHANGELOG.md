@@ -1,3 +1,8 @@
+# Unreleased
+
+- Compare data centers with PSCAD. [DC-EMT](https://arxiv.org/abs/2611.10179), an open model of other authors with 40 power supplies and 40 drives, ran there through four voltage dips. With the data of this model the power supplies in qtransient leave the grid and return within 2 ms of it. The power from the grid is within 5 MW of 57 MW if the drives are a diode bridge with a capacitor. If they belong to the element, it is up to 28 MW off for 0.2 s, because drives take nothing when a dip begins and a surge of power when it ends. When the servers compute in pulses, the power follows some hundredths of a second earlier than in DC-EMT. The results are archived, so the comparison runs without PSCAD. See the [guide](docs/data_center.md#against-pscad).
+- Say in the log of the PSCAD scripts that an open PSCAD window can hold the license if a new one does not start.
+
 # 1.0.0rc13 (31 December 2026)
 
 - Add data centers. `add_data_center` puts IT equipment behind uninterruptible power supplies and the drives of its cooling behind a transformer into one element. In a voltage dip the power supplies change to their batteries within milliseconds, so the grid loses this load, and it returns after a while along a ramp. `DataCenter` holds the data, and `PERC1` and `PERC2` the limits and times, with the names of the standard models in PSS/E, PSLF and PowerWorld. The [guide](docs/data_center.md) has the source of every default value. A counter of voltage dips can keep the load off the grid, as in the event of 10 July 2024 with 1,500 MW. At a 20 µs step the current is within 0.31 A of 888 A of the exact solution, and the logic agrees with the published one of PERC1.
