@@ -97,7 +97,7 @@ which came with 1.0.0rc11, and for `add_composite_load` with `CMLD` and
 `add_data_center` with `DataCenter`, `PERC1` and `PERC2`, and
 `powerflow.Case.with_load` ([guide](data_center.md)), which came with
 1.0.0rc13, and for `VFD`
-([guide](data_center.md#drives-with-a-diode-bridge)), which is new in
+([guide](data_center.md#drives-with-a-diode-bridge)), which came with
 1.0.0rc14. Pin an exact version for experiments that depend on those
 interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions

@@ -1,7 +1,7 @@
-# Unreleased
+# 1.0.0rc15 (1 January 2027)
 
 - Follow the curve of every wave when a diode or switch turns between two samples. Inductor currents, capacitor voltages and the states of machines at this instant used to lie on a straight line, so each change took a little of every wave. An induction motor beside a diode bridge therefore took 2.3 % too much reactive power at a 50 µs step. Now its error is 0.017 %, as without the bridge. See the [guide](docs/control.md#how-a-change-is-computed).
-- Go from a change to the next sample with second order too. At a 0.5 µs step a converter in closed loop is now within 41 µA of 67 A and 7 µV of 12 V of the exact solution, instead of 1.4 mA and 0.16 mV. Diode rectifiers come closer to it as well, in one case six times. Runs with changes therefore differ a little from those of earlier versions. After a fault in a circuit without diodes the largest error can be up to 30 % larger than before, because two errors used to cancel in part. Converters that switch every few steps take up to 15 % longer, and other runs as long as before.
+- Go from a change to the next sample with second order too. At a 0.5 µs step a converter in closed loop is now within 41 µA of 67 A and 7 µV of 12 V of the exact solution, instead of 1.4 mA and 0.16 mV. Diode rectifiers come closer to it as well, in one case six times. Runs with changes therefore differ a little from those of earlier versions. In 298 random circuits with changes the RMS error of the voltages is 17 % smaller on average, but in 15 of them it is more than 10 % larger. In the recorded checks of faults without diodes the largest error grows by up to 30 %, because two errors used to cancel in part. Converters that switch every few steps take up to 15 % longer, and other runs as long as before.
 
 # 1.0.0rc14 (1 January 2027)
 
