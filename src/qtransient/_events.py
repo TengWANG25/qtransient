@@ -179,6 +179,8 @@ class Stepper:
         names = [el.name for el in circuit.elements if el.kind == "D"]
         self.diodes = np.array([self.branch[name] for name in names], dtype=int)
         self.diode_names = names
+        hidden = set().union(*(model.inside for model in circuit._models.values()))
+        self.silent = np.array([name in hidden for name in names], dtype=bool)  # nobody asks when they turn
         self.forward_v = np.array([elements[name].forward_v for name in names])
         path = np.array([1.0 / elements[name].value for name in names])
         self.g_off = np.array([1.0 / elements[name].off_ohm for name in names])
@@ -327,6 +329,16 @@ class Stepper:
             count, (_, u, first), (*_, y) = self.coupling.count, self.coupling.path[-1], self.coupling.probe
             p.x, p.dx, p.im = u[:count], y[:count], first[count:]
         return p
+
+    def charge(self, models, p):
+        """Put the diode bridges inside of models into the first sample p. Return whether there are any.
+
+        Then the run has to begin like after a change, because diodes can turn at once.
+        """
+        bridges = [bridge for bridge in (getattr(model, "drives", None) for model in models) if bridge]
+        for bridge in bridges:
+            bridge.charge(p)
+        return bool(bridges)
 
     def _nodal(self, y):
         """Nodal matrix of uncoupled branches with conductances y."""
@@ -527,7 +539,7 @@ class Stepper:
             q = self.euler(matrix, p, after)
             wrong, _ = self.wrong(q, share)
             if not wrong.size:
-                for d in np.flatnonzero(self.settled != self.on):
+                for d in np.flatnonzero((self.settled != self.on) & ~self.silent):
                     self.log.append(SwitchEvent(float(t), self.diode_names[d], bool(self.on[d])))
                 self.settled, self.watch = self.on.copy(), max(WATCH, 2 * share)
                 self.volts_seen = max(self.volts_seen, float(np.abs(q.vb).max()))
@@ -906,9 +918,9 @@ def _run(circuit, m, Now, controls, steps, start, started, keep):
     samples = _Samples(circuit, m, models, singles, steps, keep,
                        ". What a control records is kept in any case" if controls else "")
     p = _pscad_sample(m) if start == "pscad" else m.steady_state(models) if m.steady else m.zero()
+    damp = m.charge(models, p)
     m.remember(0, p)
     now = Now(m, models, steps + 1)
-    damp = False
     for k in range(steps + 1):
         here, row = dt * k, samples.take(k, p)
         while m.due(here):

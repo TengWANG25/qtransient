@@ -277,6 +277,9 @@ class MotorAtWork(RotatingLoad):
     def others(self, field):
         return self.windings(1.0, self.speed, -field.rate / self.w0)[1][0].conjugate(), 0j
 
+    def harmonic(self, field, order):
+        return self.windings(1.0, self.speed, field.rate / self.w0)[1][0], *self.others(field)
+
     def drawn(self, v, field):
         return complex(self.windings(v, self.speed, field.rate / self.w0)[1][0])
 
@@ -286,6 +289,9 @@ class MotorAtWork(RotatingLoad):
         swing = (other[0].conjugate() * amps[0] - flux[0] * more[0].conjugate()).real
         speed = self.speed - (0.0 if self.held else swing / (self.model._twice_h * field.twice))
         total = np.array([*(one + two for one, two in zip(flux, other)), 0j][:3])
+        for _, own, one, two in self.harmonics:
+            for volts, spin in ((one, own.rate / self.w0), (two.conjugate(), -own.rate / self.w0)):
+                total[:len(flux)] += self.windings(volts, self.speed, spin)[0]
         return [*np.column_stack((total.real, total.imag)).ravel().tolist(), speed]
 
 

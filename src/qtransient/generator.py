@@ -337,8 +337,7 @@ class GeneratorAtWork(Device):
         return complex(self.wanted(field, more) - power.real, self.level - SHARE * power.imag - abs(v)), 0.0
 
     def begin(self, v, i, u, field, zero):
-        second, single = self.others(field)
-        states, missed = self.model.settle(v, i, -(second * self.second).conjugate(), -(single * zero).real,
+        states, missed = self.model.settle(v, i, self.beside(field), -(self.others(field)[1] * zero).real,
                                            field.w / self.w0, (field.rate - field.w) / self.w0)
         self.running.within_limits(missed, "in steady state")
         self.running.fleet.stale = True

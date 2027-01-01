@@ -201,7 +201,7 @@ class GridFormingAtWork(Device):
         if self.dc and abs(e) > u:
             raise ValueError(f"there is no steady state: {self.name!r} needs a DC voltage of {line_v * abs(e):.4g} V, "
                              f"but it has {line_v * u:.4g} V")
-        return model.settle(v, i, -(self.others(field)[0] * self.second).conjugate(), e)
+        return model.settle(v, i, self.beside(field), e)
 
 
 class RunningGridForming(Running):
