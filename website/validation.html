@@ -12,9 +12,9 @@
 <tr><td><a href="repo:docs/battery.md#against-pscad">Battery storage</a> at the limit of its DC voltage</td><td>20 µs</td><td>34 A of 1.39 kA</td></tr>
 <tr><td><a href="repo:docs/induction_motor.md#against-pscad">Induction motor</a>, start</td><td>20 µs</td><td>2.4 A of 445 A</td></tr>
 <tr><td><a href="repo:docs/synchronous_generator.md#against-pscad">Synchronous generator</a> that feeds an island</td><td>20 µs</td><td>59 A of 3.60 kA</td></tr>
-<tr><td><a href="repo:docs/data_center.md#against-pscad">Data center</a> in four voltage dips</td><td>50 µs</td><td>5.0 MW of 57 MW</td></tr>
+<tr><td><a href="repo:docs/data_center.md#against-pscad">Data center</a> in four voltage dips</td><td>50 µs</td><td>4.7 MW of 57 MW</td></tr>
 </tbody></table></div>
-<p>The first three rows use <code>start="pscad"</code>, which forms the first sample as PSCAD does. The 29 A, 194 A and 34 A come from PSCAD's control blocks, which act one step late, and the 2.4 A and 59 A from its machines, which use the voltage of the step before. These five differences shrink with the step. For the data center PSCAD ran DC-EMT, an open model with 40 power supplies and 40 drives. qtransient has one element for the power supplies and a diode bridge for the drives.</p>
+<p>The first three rows use <code>start="pscad"</code>, which forms the first sample as PSCAD does. The 29 A, 194 A and 34 A come from PSCAD's control blocks, which act one step late, and the 2.4 A and 59 A from its machines, which use the voltage of the step before. These five differences shrink with the step. For the data center PSCAD ran DC-EMT, an open model with 40 power supplies and 40 drives. qtransient has one element for all of them, with a diode bridge for the drives.</p>
 <h2 id="exact-solutions">Exact solutions</h2>
 <p>The state equations of each circuit are solved independently, with matrix exponentials or with the adaptive solver DOP853 of SciPy.</p>
 <div class="table" tabindex="0"><table>
