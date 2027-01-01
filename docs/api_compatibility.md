@@ -99,7 +99,7 @@ which came with 1.0.0rc11, and for `add_composite_load` with `CMLD` and
 1.0.0rc13, and for `VFD`
 ([guide](data_center.md#drives-with-a-diode-bridge)), which came with
 1.0.0rc14, and for the option `at_current_zero` of `SwitchEvent`
-([guide](control.md#plan-a-breaker-operation)), which needs 1.0.0rc16 or later.
+([guide](control.md#plan-a-breaker-operation)), which came with 1.0.0rc16.
 Pin an exact version for experiments that depend on those
 interfaces. Private helpers, internal encodings, exact diagnostic text,
 timings, compiler output and seeded samples across dependency versions

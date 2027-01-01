@@ -1,6 +1,7 @@
-# Unreleased
+# 1.0.0rc16 (1 January 2027)
 
 - Let planned openings wait for a current zero. `qt.SwitchEvent(0.1, "breaker", False, at_current_zero=True)` opens the switch at the next zero of its current after 0.1 s, like an AC breaker. So a fault can begin and end with events alone, without a control function. An opening without the option still cuts the current off at once, which can raise the voltage far too high: in the example of the [guide](docs/control.md#plan-a-breaker-operation) to 366 kV instead of 20 kV. At a 2 µs step the voltage after the opening is within 0.12 kV of the exact solution. If no zero comes before the end of the run, a warning names the switch.
+- Use this option in the examples on the front page and in five guides. None of them needs a control function any more just to open a switch at a known time.
 
 # 1.0.0rc15 (1 January 2027)
 
