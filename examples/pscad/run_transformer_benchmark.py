@@ -214,7 +214,12 @@ def main(cases, run, log_file: Path) -> int:
         log.info("connected to a running PSCAD, which will be left open")
     except Exception as exc:  # noqa: BLE001 - no usable running instance
         log.info("no running PSCAD to connect to (%s: %s); launching one", type(exc).__name__, exc)
-        pscad = mhi.pscad.launch(minimize=True, splash=False, silence=True, timeout=120)
+        try:
+            pscad = mhi.pscad.launch(minimize=True, splash=False, silence=True, timeout=120)
+        except OSError as failed:
+            log.error("PSCAD did not finish starting (%s). Another PSCAD window can hold the license, so close all of "
+                      "them and start again", failed)
+            return 2
         launched = True
     log.info("PSCAD %s; licensed=%s", safe(lambda: pscad.version), safe(pscad.licensed))
     loaded = safe(pscad.projects)

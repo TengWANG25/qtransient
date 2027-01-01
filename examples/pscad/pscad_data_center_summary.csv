@@ -1,0 +1,9 @@
+case,drives,leave_pscad_s,leave_s,return_pscad_s,return_s,largest_mw,at_s,above_2_mw_ms,highest_pscad_mw,highest_mw,largest_in_pulses_mw
+published,in the element,5.260,5.259,9.259,9.260,10.07,5.131,178,57.43,56.89,28.40
+published,diode bridge,5.260,5.259,9.259,9.260,4.95,5.152,43,57.43,57.56,28.04
+slow_return,in the element,5.260,5.259,9.259,9.260,10.07,5.131,174,57.43,56.89,
+slow_return,diode bridge,5.260,5.259,9.259,9.260,4.95,5.152,43,57.43,57.56,
+late_transfer,in the element,5.719,5.718,8.039,8.040,27.90,7.041,230,57.39,56.85,
+late_transfer,diode bridge,5.719,5.718,8.039,8.040,3.15,7.019,23,57.39,57.52,
+ride_through,in the element,,,,,25.17,5.330,192,79.63,56.85,
+ride_through,diode bridge,,,,,1.88,5.316,0,79.63,79.51,
