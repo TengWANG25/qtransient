@@ -8,9 +8,10 @@ bridge draws a slightly different current. So two calculations alternate until t
 * The network finds the voltages for the currents of all bridges. To harmonics it is linear, and motors, generators
   and inverters are admittances.
 
-A bridge alone would take the harmonics of the voltage as given, although they change with its current. So it has an
-impedance in front of it that is close to that of the network, and only what this impedance does not explain is left to
-the search. Anderson's method (1965) makes the search quick, and lets it end when the network is close to resonance.
+A bridge alone would take the harmonics of the voltage as given, although they change with its current. So it has a
+reactance with a resistance beside it in front. The reactance is that of the network for low harmonics, and the
+resistance that for the highest ones. Only what both do not explain, like a resonance, is left to the search. Anderson's
+method (1965) makes it quick.
 
 Parts of a space vector have an order, which is how many times they turn in a cycle of the fundamental. The negative
 sequence of a harmonic has a negative order, because it turns backwards. All values are in per unit of the devices.
@@ -28,12 +29,12 @@ from ._steady import Phasors
 
 #: The highest harmonic, and the largest angle (rad) by which it may turn in a time step.
 HIGHEST, TURNS = 50, 1.0
-#: The impedance in front of a bridge is that of the network for these harmonics, which are the strongest ones.
-STRONGEST = 5, 7
-#: Currents below this value are left out.
-FAINT = 1e-7
+#: Currents below this value are left out, and conductances beside the reactance in front of a bridge.
+FAINT, SMALL = 1e-7, 1e-3
 #: The search ends when nothing misses by more than this, or after the most rounds. It learns from the last ones.
-ENOUGH, ROUNDS, LAST = 2e-5, 40, 8
+ENOUGH, ROUNDS, LAST = 2e-5, 40, 20
+#: More may not be missing after the last round.
+ROUGH = 1e-3
 #: The bridges settle up to this share of what still misses.
 SHARE = 0.01
 
@@ -53,12 +54,14 @@ class _Tied:
         highest = max(min(HIGHEST, int(TURNS / (self.w * search.dt))), 1)
         self.orders = np.r_[2:highest + 1, -np.arange(2, highest + 1)]
         self.nodes, self.volts = {}, None  # voltages of all nodes by harmonic, and those of the bridges by order
-        sample = [order for order in STRONGEST if order <= highest]
+        last = max((order for order in range(2, highest + 1) if order % 6 in (1, 5)), default=0)  # of balanced bridges
         for k, device in enumerate(self.devices):
-            near = [volts[k, k] for order in sample for volts in self.network(order)[2:]]
-            ohm = max(np.mean([z.real for z in near]), 0.0) if near else 0.0
-            x = max(np.mean([z.imag / order for z, order in zip(near, np.repeat(sample, 2))]), 0.0) if near else 0.0
-            device.bridge.prepare(self.w / (2 * math.pi), complex(ohm, x))
+            x, r = 0.0, math.inf
+            if last:
+                low, high = (np.mean([volts[k, k] for volts in self.network(order)[2:]]) for order in (2, last))
+                x, conducts = max(low.imag / 2, 0.0), (1 / high).real
+                r = 1 / conducts if conducts > SMALL else math.inf
+            device.bridge.prepare(self.w / (2 * math.pi), x, r)
         self.first = np.zeros((len(self.devices), 2 + 2 * self.orders.size), dtype=complex)
         self.first[:, 0] = [device.bridge.power for device in self.devices]
         self.behind, self.added = slice(2, 2 + self.orders.size), slice(2 + self.orders.size, None)
@@ -141,4 +144,8 @@ def join(search, x):
         change = misses[:-1] - misses[-1]
         shares = np.linalg.lstsq(change.T, -misses[-1], rcond=1e-10)[0]
         guess = (answers[-1] + shares @ (np.array(answers[:-1]) - answers[-1])).view(complex)
+    if not miss <= ROUGH:
+        names = ", ".join(repr(device.name) for group in groups for device in group.devices)
+        raise ValueError(f"found no steady state for the harmonics of the diode bridges of {names}. Perhaps the "
+                         "network cannot carry their power. A run from rest shows what happens")
     return x, [part for group in groups for part in group.finish()]

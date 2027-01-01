@@ -34,6 +34,8 @@ FAINT = 0.1
 #: The bridge alone: least and largest number of time steps in a cycle, the smallest change from cycle to cycle that
 #: counts, and the most cycles.
 FEWEST, MOST, STILL, CYCLES = 256, 720, 1e-7, 60
+#: DC voltage in per unit from which the capacitor starts, and below which it has been emptied by a wrong guess.
+FULL, EMPTY = 0.97, 0.5
 #: From a space vector to the three phases.
 PHASES = np.array([1, BACK, TURN])
 
@@ -112,25 +114,28 @@ class Alone:
 
     Voltages and currents are in per unit of the peak values of a phase, and powers of the rating. A space vector is a
     sum of parts with an order, which is how many times they turn in a cycle. It is negative if they turn backwards.
-    ``volts`` has these parts at the beginning of a cycle. ``z`` is an impedance between these voltages and the bridge
-    besides its own one.
+    ``volts`` has these parts at the beginning of a cycle. Between these voltages and the bridge there is a reactance
+    ``x`` with a resistance ``r`` beside it.
     """
 
-    def __init__(self, model, hertz, rated, dt, z=0j):
+    def __init__(self, model, hertz, rated, dt, x=0.0, r=math.inf):
         from ._events import Stepper
         from .circuit import Circuit, Element
 
-        self.model, self.w, self.rated, self.z = model, 2 * math.pi * hertz, 2 * math.pi * rated, z
+        self.model, self.w, self.rated, self.x, self.r = model, 2 * math.pi * hertz, 2 * math.pi * rated, x, r
         self.steps = min(max(round(1 / (hertz * dt)), FEWEST), MOST)
-        self.dt, self.dc, self.seen = 1 / hertz / self.steps, 0.0, (None, 0j)
+        self.dt, self.dc, self.seen, self.dc_volts = 1 / hertz / self.steps, 0.0, (None, 0j), np.zeros(1)
         net = Circuit("bridge")
         for k, phase in enumerate("abc"):
             node = f"grid {phase}"
             net.add_voltage_source(f"V{phase}", node, "0", lambda t, k=k: self.voltage(t, k))
-            for kind, ohm, end in (("R", z.real, f"middle {phase}"), ("L", z.imag + model.reactor_pu, phase)):
+            for name, ohm, end in (("X", x, f"middle {phase}"), ("L", model.reactor_pu, phase)):
                 if ohm > 0:
-                    net._add(Element(kind + phase, kind, node, end, value=ohm / (self.rated if kind == "L" else 1)))
+                    net.add_inductor(name + phase, node, end, ohm / self.rated)
+                    if name == "X" and r < math.inf:
+                        net.add_resistor("R" + phase, node, end, r)
                     node = end
+            self.ends = self.ends + (node,) if k else (node,)
             for side, ends in (("+", (node, "plus")), ("-", ("minus", node))):
                 net._add(Element(phase + side, "D", *ends, value=model.resistance_pu, off_ohm=OFF, forward_v=0.0))
         net.add_capacitor("C", "plus", "minus", 3 * model.storage_s / NOMINAL ** 2)
@@ -140,7 +145,6 @@ class Alone:
         self.stepper = m = Stepper(net, self.dt, ())
         self.point, self.capacitor = m.zero(), m.branch["C"]
         self.legs = [[m.branch[phase + side] for phase in "abc"] for side in "+-"]
-        self.point.vb[self.capacitor] = 0.97 * NOMINAL
 
     def voltage(self, t, k):
         """Voltage of a phase before the impedance."""
@@ -149,8 +153,9 @@ class Alone:
         return (self.seen[1] * (1, BACK, TURN)[k]).real
 
     def impedance(self, orders):
-        """What ``z`` is for parts of a space vector with these orders, in the steps of this calculation."""
-        return self.z.real + 1j * self.z.imag * 2 / self.dt * np.tan(orders * self.w * self.dt / 2) / self.rated
+        """What is in front of the bridge for parts of a space vector with these orders, in the steps of this run."""
+        own = 1j * self.x * 2 / self.dt * np.tan(orders * self.w * self.dt / 2) / self.rated
+        return own / (1 + own / self.r)
 
     def repeat(self, volts, power, at_bus=False, still=STILL):
         """Go on until a cycle ends as it began, except for a change of ``still``.
@@ -159,6 +164,8 @@ class Alone:
         """
         self.orders, self.values = np.array(list(volts)), np.array(list(volts.values()))
         m, damp, lost = self.stepper, True, 0.0
+        if self.dc_volts.mean() < EMPTY:
+            self.point.vb[self.capacitor] = FULL * NOMINAL
         if not power:  # the capacitor has the highest voltage between two phases, and nothing flows
             turns = np.exp(1j * self.w * self.dt * np.outer(np.arange(self.steps), self.orders))
             self.point.vb[self.capacitor] = np.ptp(((turns @ self.values)[:, None] * PHASES).real, axis=1).max()
@@ -325,9 +332,10 @@ class Bridge:
         self.second = 0j  # the current of the negative sequence that it draws
         self.alone = None
 
-    def prepare(self, hertz, z):
-        """Put the impedance z in front of the bridge."""
-        self.alone = Alone(self.data.model, hertz, self.data.hertz, self.running.stepper.dt, z * self.share)
+    def prepare(self, hertz, x, r):
+        """Put a reactance with a resistance beside it in front of the bridge."""
+        self.alone = Alone(self.data.model, hertz, self.data.hertz, self.running.stepper.dt, x * self.share,
+                           r * self.share)
 
     def impedance(self, orders):
         """The impedance in front of the bridge for parts of a space vector with these orders."""
@@ -360,7 +368,7 @@ class Bridge:
         now = sum(alone.current(order) + alone.current(-order) for order in (1, *orders))
         m, point, last = alone.stepper, alone.first, alone.dc_volts[0]
         place = {m.net.nodes[node]: k for k, node in enumerate(m.net.unknown)}
-        volts = [base * point.vu[place[node]] if node in place else 0.0 for node in ("a", "b", "c", "plus", "minus")]
+        volts = [base * point.vu[place[node]] if node in place else 0.0 for node in (*alone.ends, "plus", "minus")]
         amps = math.sqrt(2 / 3) * data.va / data.low_v * (now * PHASES).real
         self.running.start = amps, last * data.dc_v, volts, alone.on[[0, 2, 4, 1, 3, 5]]
         self.running.stepper.preset(data.source, self.running.base * data.model._draws(
