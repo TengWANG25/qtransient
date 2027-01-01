@@ -152,7 +152,8 @@ for begin, end in ((0, 20e-3), (30e-3, 60e-3)):
 | Motors at standstill | No current yet. They start at t = 0 |
 | Inverters that have to wait | No current yet. A grid-forming inverter waits if you give it a `start_s` above zero. A grid-following inverter waits if its DC side has not reached the voltage at which it starts |
 | Devices in a part of the network without a voltage, for example behind an open breaker | As in a run from rest |
-| [Diodes](control.md#diodes) and [user-defined models](models.md) | No current yet. They act from the first step on |
+| Drives with a diode bridge in a [data center](data_center.md#drives-with-a-diode-bridge) | In steady state, with the harmonics of their current |
+| Other [diodes](control.md#diodes) and [user-defined models](models.md) | No current yet. They act from the first step on |
 
 ## How it works
 
@@ -169,6 +170,8 @@ Each frequency leads to one sparse system of linear equations with complex numbe
 **Motors, generators and inverters** are not linear. Newton's method solves for the currents of all devices, the DC voltages and the frequencies of the islands, until every device meets its set-points and the network equations hold. In a large grid the search needs a good first guess. A circuit from a [power flow case](case_to_circuit.md) has the voltages of all buses for it. In your own circuit give the angles of the generators as `angle_deg`, if you know them. The equations of the devices also contain $\Omega$. So this is a power flow for the samples of the run. Kocar et al. [initialize induction machines](https://doi.org/10.1109/TPWRS.2017.2721547) for EMT runs from a multiphase load flow in a similar way. For the IEEE 118-bus network with 54 generators the start takes 0.2 s.
 
 **Unbalanced networks.** In the negative and the zero sequence each device is an impedance. The torque of a machine then pulsates at twice the frequency. The start includes the ripple of the speed, and for single-phase motors also the third harmonic of the current. It neglects all other harmonics, so a small transient remains ([check](#without-a-disturbance)).
+
+**Harmonics of diode bridges.** The drives of a data center can have such a bridge. Then the start finds up to 50 harmonics of its current and what they cause in the whole network ([how](data_center.md#diode-bridge-of-the-drives)).
 
 **Constant sources.** Inductors and lines without resistance are short circuits, and capacitors carry no current. Two rules settle what is left open, and both give what a run from rest arrives at. A part of the network that only capacitors connect to the rest has no charge. Inductors in parallel share a current like $1/L$.
 
@@ -250,7 +253,7 @@ python examples/validate_power_flow_start.py --out benchmark-run
 
 ## Limits
 
-- **Diodes and user-defined models are not in steady state.** They join the network at t = 0. Let a fault come after they have settled. So a [rectifier](rectifier.md) cannot feed an inverter at the start.
+- **Diodes and user-defined models are not in steady state**, except for the drives of a [data center](data_center.md#drives-with-a-diode-bridge). They join the network at t = 0. Let a fault come after they have settled. So a [rectifier](rectifier.md) cannot feed an inverter at the start.
 - **Converters that a control switches** have a ripple in steady state. The start does not know it and leaves the switches as you added them.
 - **Harmonics of the sources** do not reach the motors, generators and inverters until t = 0. In an unbalanced network a small transient [remains](#without-a-disturbance).
 - **Not every network has a steady state.** A run stops with an error if the network cannot carry the powers, a motor cannot carry its load, or a device would need more than its limits. It also stops if only inductors lie across a constant voltage, if a constant current finds no way except through capacitors, or if a network without losses is in resonance with a source.

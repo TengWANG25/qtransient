@@ -80,7 +80,7 @@
 <tr><td><a href="repo:docs/induction_motor.md#choose-the-time-step">Induction motor</a></td><td>0.013 A of 449 A</td><td>2.4 A of 445 A</td></tr>
 <tr><td><a href="repo:docs/single_phase_motor.md#choose-the-time-step">Single-phase motor</a></td><td>0.036 A of 220 A</td><td>not compared</td></tr>
 <tr><td><a href="repo:docs/composite_load.md#choose-the-time-step">Composite load</a></td><td>0.074 A of 558 A</td><td>not compared</td></tr>
-<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a></td><td>0.31 A of 888 A</td><td>5.0 MW of 57 MW at 50 µs</td></tr>
+<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a></td><td>0.31 A of 888 A</td><td>4.7 MW of 57 MW at 50 µs</td></tr>
 <tr><td><a href="repo:docs/synchronous_generator.md#choose-the-time-step">Synchronous generator</a></td><td>0.099 A of 4.30 kA</td><td>59 A of 3.60 kA</td></tr>
 </tbody></table></div>
 <p>In PSCAD the control blocks act one step late, and the machines use the voltage of the step before. This causes the larger differences in the last column, which shrink with the step. The data center is compared with <a href="repo:docs/data_center.md#against-pscad">a model of 40 power supplies and 40 drives</a>. Networks and generators from grid files are compared with PSS/E, ANDES and PYPOWER. See <a href="validation.html">all comparisons</a>.</p>
@@ -92,7 +92,7 @@
 <li>The cores of transformers and motors do not saturate, so a run shows no inrush current.</li>
 <li>There is no built-in surge arrester. Write one as a <a href="guides/models.html">user-defined model</a>.</li>
 <li>The resistance and inductance of a line do not depend on the frequency, and parallel circuits do not couple.</li>
-<li>Diodes and user-defined models do not start in steady state.</li>
+<li>Diodes and user-defined models do not start in steady state, except for the drives of a <a href="guides/data_center.html">data center</a>.</li>
 <li>In a circuit from a grid file the loads are impedances, unless you choose <a href="guides/composite_load.html">composite loads</a> or <a href="guides/data_center.html">data centers</a>. DC lines and FACTS devices are missing.</li>
 </ul>
 <p>The <a href="roadmap.html">roadmap</a> lists what comes next.</p>

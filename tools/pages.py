@@ -482,7 +482,7 @@ REFERENCE = {
         "mutual_inductance", "line", "transformer", "rectifier", "grid_following_inverter", "grid_forming_inverter",
         "battery", "induction_motor", "single_phase_motor", "composite_load", "data_center",
         "synchronous_generator", "model")),
-        "qt.CMLD", "qt.CMLDMotor", "qt.DataCenter", "qt.PERC1", "qt.PERC2", "qt.Element"],
+        "qt.CMLD", "qt.CMLDMotor", "qt.DataCenter", "qt.PERC1", "qt.PERC2", "qt.VFD", "qt.Element"],
     "Runs and results": ["qt.simulate", "qt.SimulationResult", "qt.SwitchEvent", "qt.ResistanceEvent",
                          "qt.sine", "qt.step", "qt.constant", "qt.compressor_load", "qt.Model"],
     "Controls": ["qt.control.Now", "qt.control.every", "qt.control.PI"],

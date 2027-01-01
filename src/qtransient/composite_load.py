@@ -432,6 +432,10 @@ class LoadAtWork(Device):
         y = self.admittance(self.level)
         return y + sum(rating * motor.others(field)[0] for rating, motor in self.drawing), y
 
+    def harmonic(self, field, order):
+        y = self.admittance(self.level)
+        return *(y + sum(rating * motor.harmonic(field, order)[k] for rating, motor in self.drawing) for k in (0, 1)), y
+
     def misses(self, v, i, u, field, more):
         seen = v, field.w, self.part, self.second
         if seen != self.seen:
@@ -450,6 +454,7 @@ class LoadAtWork(Device):
             if not rating:  # its signals should not change either
                 motor.second = self.second
                 motor.turn(v, field)
+            motor.harmonics = self.harmonics
             *flux, speed = motor.settled(v, field)
             states[6 * k:6 * k + 6], states[18 + k] = flux, speed
             motor.model._held = False

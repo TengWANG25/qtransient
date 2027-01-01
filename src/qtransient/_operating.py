@@ -80,6 +80,10 @@ class Device:
     states = None
     #: Third harmonic of the current that it gives without such a voltage, and its admittance, from :meth:`begin`.
     third = 0j, 0j
+    #: Diode bridges in this device, whose currents have harmonics, or None. See :mod:`qtransient._harmonics`.
+    bridge = None
+    #: Harmonics of the voltage that bridges cause: order, field, and the parts of positive and negative sequence.
+    harmonics = ()
     #: Why the device cannot work at the point where the search is.
     trouble = None
 
@@ -103,6 +107,19 @@ class Device:
     def others(self, field):
         """Admittances for the negative and the zero sequence."""
         return 0j, 0j
+
+    def harmonic(self, field, order):
+        """Admittances for a harmonic in the positive, the negative and the zero sequence. Its field is ``field``."""
+        second, zero = self.others(field)
+        return second, second, zero
+
+    def beside(self, field):
+        """Currents that the negative sequence and the harmonics drive into the network, as a vector at t = 0."""
+        total = -(self.others(field)[0] * self.second).conjugate()
+        for order, own, one, two in self.harmonics:
+            first, second, _ = self.harmonic(own, order)
+            total -= first * one + (second * two).conjugate()
+        return total
 
     def guess(self, v):
         """A first current for the voltage v."""
@@ -174,7 +191,8 @@ class _Seen:
     voltages stay moderate where nothing else ties them. They are v = ``v0`` + ``z`` k.
     """
 
-    __slots__ = ("w", "field", "network", "first", "gives", "opened", "answers", "v0", "z", "second", "zero")
+    __slots__ = ("w", "field", "network", "first", "gives", "opened", "answers", "v0", "z", "second", "zero", "back",
+                 "down", "bridges")
 
 
 class _Search:
@@ -297,16 +315,24 @@ class _Search:
         seen = _Seen()
         seen.w, seen.field = w, Field(w, self.dt)
         others = np.array([device.others(seen.field) for device in group.devices])
-        seen.first, seen.gives = self._component(group.devices, 0)
-        (seen.second, back), (seen.zero, down) = (self._component(group.devices, which) for which in (1, 2))
-        shunt = (seen.gives @ seen.first + back @ on_diagonal(others[:, 0]) @ seen.second
-                 + down @ on_diagonal(others[:, 1]) @ seen.zero)
+        (seen.first, seen.gives), (seen.second, seen.back), (seen.zero, seen.down) = (
+            self._component(group.devices, which) for which in range(3))
+        shunt = (seen.gives @ seen.first + seen.back @ on_diagonal(others[:, 0]) @ seen.second
+                 + seen.down @ on_diagonal(others[:, 1]) @ seen.zero)
         seen.network = Phasors(self.net, w * self.dt, self.y_r, self.waves, shunt)
         seen.answers = seen.network.volts(0.0, seen.gives.toarray())
         given = self.sources.at(group.hertz or math.nan)
-        seen.opened = seen.network.volts(given[0], self.sources.into_nodes(given))
+        drive, seen.bridges = self.sources.into_nodes(given), self._unbalanced(group)
+        if seen.bridges.any():
+            drive = drive - seen.back @ seen.bridges
+        seen.opened = seen.network.volts(given[0], drive)
         seen.v0, seen.z = seen.first @ seen.opened, seen.first @ seen.answers
         return seen
+
+    @staticmethod
+    def _unbalanced(group):
+        """Currents of the negative sequence that the diode bridges of the devices draw."""
+        return np.array([device.bridge.second if device.bridge else 0j for device in group.devices])
 
     # -------------------------------------------------------------------- the equations
     def _parts(self, x):
@@ -456,12 +482,18 @@ class _Search:
             x, left = x - part * step, after
         return x, left
 
-    def run(self):
-        """Find the point. Return the unknowns."""
+    def run(self, x=None):
+        """Find the point, from the unknowns ``x`` of an earlier one if the bridges have changed. Return them."""
         for device in self.devices:
             device.part = 1.0  # an earlier search, with more devices, can have changed it
         told = bool(self.net.expected) or any(device.forms and device.angle != Device.angle for device in self.devices)
-        x = self.start(told)
+        if x is None:
+            x = self.start(told)
+        else:
+            told = False
+            for group in self.groups:
+                if np.abs(self._unbalanced(group) - group.seen.bridges).max() > ENOUGH:
+                    group.seen = self._see(group, group.seen.w)
         for _ in range(ROUNDS):
             x, left = self.newton(x)
             if told and not np.abs(left).max() <= ROUNDED:
@@ -533,7 +565,11 @@ def find(net, dt, y_r, waves, sources, devices):
             search = _Search(net, dt, y_r, waves, sources, devices)
             if not search.devices:
                 return [], np.zeros(len(net.nodes) + 1)
-            x = search.run()
+            x, harmonics = search.run(), []
+            if any(device.bridge for device in search.devices):
+                from ._harmonics import join
+
+                x, harmonics = join(search, x)
             break
         except _Asleep as found:
             devices = [device for device in devices if device not in found.args]
@@ -554,4 +590,4 @@ def find(net, dt, y_r, waves, sources, devices):
             for device, volt in zip(group.devices, first @ volts):
                 device.answer(complex(volt))
     taken = np.array([search._ask(device, points[search.order[device]])[2] for device in search.sided])
-    return parts, search.feeds @ taken
+    return parts + harmonics, search.feeds @ taken

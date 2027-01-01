@@ -8,9 +8,9 @@ Run from the repository root after run_data_center_benchmark.py has written exam
 
 DC-EMT (X. Zhao, Y. Tang and J. Zhao, https://arxiv.org/abs/2611.10179) is made of its parts: 40 power supplies with
 their rectifiers, DC links, batteries and inverters, the servers behind them, and 40 drives with diode bridges and
-motors. qtransient has one element for all of this, and the script puts it behind the same grid voltage. In a second
-circuit the element stands for the power supplies only, and the drives are a diode bridge with a capacitor. The data
-follow from the parameters of the PSCAD project. Only the powers before the dip come from the PSCAD results.
+motors. qtransient has one element for all of this, and the script puts it behind the same grid voltage. It does so
+twice: with drives that take a constant power, and with a diode bridge for them. The data follow from the parameters of
+the PSCAD project. Only the powers before the dip come from the PSCAD results.
 
 It prints when the supplies leave the grid and return, and the largest differences between the powers from the grid in
 both programs. It writes pscad_data_center_summary.csv and, if Matplotlib is installed, pscad_data_center.png next to
@@ -34,9 +34,9 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
 DT, FINE_DT = 50e-6, 20e-6  # time steps
 PULSES_S = 12.0  # from this time on the servers compute in pulses
-SMOOTH_S, RISE_S = 0.02, 0.2  # time constant of the power meters, and the rise of the voltage in a run from zero
+SMOOTH_S = 0.02  # time constant of the power meters
 FIELDS = ["case", "drives", "leave_pscad_s", "leave_s", "return_pscad_s", "return_s", "largest_mw", "at_s",
-          "above_2_mw_ms", "highest_pscad_mw", "highest_mw", "largest_in_pulses_mw"]
+          "above_2_mw_ms", "highest_pscad_mw", "highest_mw", "largest_in_pulses_mw", "largest_dc_v"]
 
 # From the PSCAD project
 GRID_V, HZ, GRID_OHM = 35e3, 60.0, 1e-6 * 35e3 ** 2 / 100e6  # the grid has this resistance and this reactance
@@ -47,7 +47,8 @@ SUPPLIES_VA, FILTER_PU, CURRENT_HZ, PLL_HZ = 40 * 1.5e6, 0.2, 400, 15
 CURVE = (0.5, 0.0), (0.7, 0.5), (0.9, 1.5)
 DELAY_S, WAIT_S = 0.2, 1.0  # the supplies leave and return this much later
 #: Each drive has 10 per unit of capacitance on the base of 0.32 kV, 0.5 MVA and 40 Hz, and diodes with 1 mohm
-DRIVES, FARAD, DIODE_OHM, LOW_V = 40, 10 * 0.5e6 / 320 ** 2 / (2 * math.pi * 40), 1e-3, 480.0
+DRIVES, DRIVE_VA, DIODE_OHM, LOW_V = 40, 0.5e6, 1e-3, 480.0
+FARAD, DC_V = 10 * DRIVE_VA / 320 ** 2 / (2 * math.pi * 40), 3 * math.sqrt(2) / math.pi * LOW_V
 
 
 def load_pscad(name: str) -> dict:
@@ -76,63 +77,58 @@ def supplies(power: float, data: dict) -> qt.PERC2:
                     tramp_s=power / SUPPLIES_VA / data["ramp_rate_limit"], ipmax_pu=10, tt_s=0, tv_s=0)
 
 
-def build(data: dict, before: dict, begin: float, bridge: bool) -> qt.Circuit:
-    """The circuit for a run that begins at this time. ``before`` has the powers before the dip in W and var."""
+def drives(power: float, bridge: bool):
+    """All drives together: with their diode bridges, or as a constant power."""
+    if not bridge:
+        return qt.PERC1(lfm=1.0, fcease=0, ipmax_pu=10, tt_s=0, tv_s=0)
+    return qt.VFD(lfm=power / DRIVES / DRIVE_VA, reactor_pu=0, resistance_pu=DIODE_OHM * DRIVE_VA / LOW_V ** 2,
+                  storage_s=FARAD * DC_V ** 2 / 2 / DRIVE_VA, ipmax_pu=10, vcease_pu=0)
+
+
+def build(data: dict, before: dict, bridge: bool) -> qt.Circuit:
+    """The circuit from the time FIRST_S on. ``before`` has the powers before the dip in W and var."""
     low, down, up = 1 - data["V_dip"], data["V_dip"] / data["rate_dip"], data["V_dip"] / data["rate_rec"]
     size = [(data["t_dip"], 1), (data["t_dip"] + down, low), (data["t_clear"], low), (data["t_clear"] + up, 1)]
-    if bridge:  # a run with diodes starts from zero, and a slow start leaves no DC currents behind
-        size = [(begin, 0), (begin + RISE_S, 1)] + size
     net, peak = qt.Circuit("DC-EMT"), math.sqrt(2 / 3) * GRID_V
     for k, x in enumerate("abc"):
-        steady = qt.sine(peak, HZ, 90 - 120 * k)
+        steady = qt.sine(peak, HZ, -120 * k)
 
         def wave(t, steady=steady):
-            return steady(t) * float(np.interp(t + begin, *zip(*size)))
+            return steady(t) * float(np.interp(t + FIRST_S, *zip(*size)))
 
         wave.before_start = steady
         net.add_voltage_source("V" + x, "grid " + x, "0", wave, r_series=GRID_OHM)
         net.add_inductor("L" + x, "grid " + x, x, GRID_OHM / W)
         net.add_resistor("static " + x, x, "0", GRID_V ** 2 / before["mP_static"])
         net.add_inductor("reactive " + x, x, "0", GRID_V ** 2 / before["mQ_pcc"] / W)
-    it, cooling = before["mP_ups"], 0.0 if bridge else before["mP_vfd"]
+    it, cooling = before["mP_ups"], before["mP_vfd"]
+    rated = it if bridge else it + cooling  # of the rectifiers that the filters belong to
     model = qt.DataCenter(
-        it=supplies(it, data), cooling=qt.PERC1(lfm=1.0, fcease=0, ipmax_pu=10, tt_s=0, tv_s=0),
-        fit=it / (it + cooling), fcooling=cooling / (it + cooling), watch="phases", xxf_pu=1e-4, ltc=0,
-        current_loop_s=1 / (2 * math.pi * CURRENT_HZ), pll_hz=PLL_HZ,
-        filter_x_pu=FILTER_PU * (it + cooling) / SUPPLIES_VA)
-    net.add_data_center("DC", list("abc"), p_w=it + cooling, rated_v=GRID_V, frequency_hz=HZ, model=model,
-                        it_load=lambda t: servers(t + begin), hold_s=2 * RISE_S * bridge)
-    if bridge:  # all drives together, as seen from the other side of the transformer
-        ratio = (GRID_V / LOW_V) ** 2
-        net.add_rectifier("drives", list("abc"), "plus", "minus", on_ohm=DIODE_OHM / DRIVES * ratio, off_ohm=1e9)
-        net.add_capacitor("DC link", "plus", "minus", FARAD * DRIVES / ratio)
-        net.add_current_source("motors", "plus", "minus", 0.0)
-        for node in ("plus", "minus"):
-            net.add_resistor("leak " + node, node, "0", 1e7)
-    return net
+        it=supplies(it, data), cooling=drives(cooling, bridge), fit=it / (it + cooling),
+        fcooling=cooling / (it + cooling), watch="phases", xxf_pu=1e-4, ltc=0, pll_hz=PLL_HZ,
+        current_loop_s=1 / (2 * math.pi * CURRENT_HZ), filter_x_pu=FILTER_PU * rated / SUPPLIES_VA)
+    return net.add_data_center("DC", list("abc"), p_w=it + cooling, rated_v=GRID_V, frequency_hz=HZ, model=model,
+                               it_load=lambda t: servers(t + FIRST_S), group="YNd1")
 
 
 def metered(values: np.ndarray, dt: float) -> np.ndarray:
     """What PSCAD's power meters show: a first-order lag, here for straight lines between the samples."""
-    lag, y = qt.perc.Lag(dt, SMOOTH_S, values[0]), np.empty_like(values)
-    y[0] = values[0]
+    y = np.empty_like(values)
+    y[0] = values[:round(1 / HZ / dt)].mean()
+    lag = qt.perc.Lag(dt, SMOOTH_S, y[0])
     for k in range(1, len(values)):
         y[k] = lag.step(values[k - 1], values[k])
     return y
 
 
 def simulate(data: dict, before: dict, bridge: bool, dt: float) -> dict:
-    """The power from the grid in MW and the state of the supplies, at the times of the PSCAD files."""
-    begin = FIRST_S - 5 * RISE_S * bridge
-
-    def motors(now):
-        now.source("motors", before["mP_vfd"] / max(now.v("plus") - now.v("minus"), 0.3 * GRID_V))
-
-    run = qt.simulate(build(data, before, begin, bridge), dt, data["end"] - begin, control=motors if bridge else None,
-                      start="rest" if bridge else "steady", keep=["grid ?", "V?", "DC.it.on"])
+    """The same quantities as in the PSCAD files: the power from the grid, the state of the supplies, the DC voltage."""
+    run = qt.simulate(build(data, before, bridge), dt, data["end"] - FIRST_S, start="steady",
+                      keep=["grid ?", "V?", "DC.it.on", "DC.cooling.v"])
     power = sum(run.v("grid " + x) * run.i("V" + x) for x in "abc")
-    every = slice(round((FIRST_S - begin) / dt), None, round(SPACING_US * 1e-6 / dt))
-    return {"mP_pcc": metered(power, dt)[every] / 1e6, "UPS_mode": 1.0 * (run.signals["DC.it.on"][every] == 0)}
+    every = slice(None, None, round(SPACING_US * 1e-6 / dt))
+    return {"mP_pcc": metered(power, dt)[every] / 1e6, "UPS_mode": 1.0 * (run.signals["DC.it.on"][every] == 0),
+            "vdc_vfd": run.signals["DC.cooling.v"][every] * DC_V / 1e3}
 
 
 def compare(name: str, bridge: bool, dt: float = DT) -> tuple:
@@ -141,7 +137,7 @@ def compare(name: str, bridge: bool, dt: float = DT) -> tuple:
     t = pscad["TIME"]
     before = {key: 1e6 * pscad[key][t < data["t_dip"]].mean() for key in ("mP_ups", "mP_vfd", "mP_static", "mQ_pcc")}
     ours = simulate(data, before, bridge, dt)
-    row = {"case": name, "drives": "diode bridge" if bridge else "in the element"}
+    row = {"case": name, "drives": "diode bridge" if bridge else "constant power"}
     for who, curves in (("_pscad", pscad), ("", ours)):
         changes = [f"{at:.3f}" for at in t[1:][np.diff(curves["UPS_mode"]) != 0]]
         row["leave" + who + "_s"], row["return" + who + "_s"] = changes or ("", "")
@@ -150,6 +146,7 @@ def compare(name: str, bridge: bool, dt: float = DT) -> tuple:
     row["largest_mw"], row["at_s"] = f"{apart[~pulses].max():.2f}", f"{t[apart[~pulses].argmax()]:.3f}"
     row["above_2_mw_ms"] = str((apart[~pulses] > 2).sum())
     row["largest_in_pulses_mw"] = f"{apart[pulses].max():.2f}" if pulses[:-1].any() else ""
+    row["largest_dc_v"] = f"{1e3 * np.abs(ours['vdc_vfd'] - pscad['vdc_vfd']).max():.1f}" if bridge else ""
     return row, pscad, ours
 
 
@@ -167,12 +164,13 @@ def plot(curves: dict, path: Path) -> None:
              (axes[1, 0], "ride_through", (4.95, 5.6), "Voltage at 70 % for 0.3 s"),
              (axes[1, 1], "published", (13.6, 14.7), "One pulse of the servers"))
     for ax, name, (first, last), title in looks:
-        pscad, element, bridge = curves[name]
+        pscad, constant, bridge = curves[name]
         t = pscad["TIME"]
         shown = (t >= first) & (t <= last)
         ax.plot(t[shown], pscad["mP_pcc"][shown], color="#1a1a1a", lw=2.2, label="PSCAD, DC-EMT")
-        ax.plot(t[shown], element[shown], color="#c2570c", lw=1.4, ls=(0, (4, 1.5)), label="qtransient, one element")
-        ax.plot(t[shown], bridge[shown], color="#4f9bd9", lw=1.0, label="qtransient, drives as a diode bridge")
+        ax.plot(t[shown], constant[shown], color="#c2570c", lw=1.4, ls=(0, (4, 1.5)),
+                label="qtransient, drives with constant power")
+        ax.plot(t[shown], bridge[shown], color="#4f9bd9", lw=1.0, label="qtransient, drives with a diode bridge")
         ax.set_title(title, loc="left", fontsize=9)
         ax.set_xlim(first, last)
         ax.set_ylim(0, None)
@@ -209,7 +207,8 @@ def main() -> None:
                              for what, key in (("they leave", "leave"), ("return", "return")) if row[key + "_s"])
             print(f"{name}, drives {row['drives']}: {when or 'the supplies stay'}; the power differs by up to "
                   f"{row['largest_mw']} MW at {row['at_s']} s, and by more than 2 MW for {row['above_2_mw_ms']} ms"
-                  + (f"; in the pulses up to {row['largest_in_pulses_mw']} MW" if row["largest_in_pulses_mw"] else ""))
+                  + (f"; in the pulses up to {row['largest_in_pulses_mw']} MW" if row["largest_in_pulses_mw"] else "")
+                  + (f"; the DC voltage of the drives differs by up to {row['largest_dc_v']} V" if bridge else ""))
     if "ride_through" in curves:
         fine = compare("ride_through", True, FINE_DT)[2]["mP_pcc"]
         print(f"qtransient: a step of {FINE_DT * 1e6:.0f} instead of {DT * 1e6:.0f} us changes the power in the last "

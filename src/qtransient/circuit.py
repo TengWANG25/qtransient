@@ -696,6 +696,7 @@ class Circuit:
             Voltage between phases of the bus (RMS) and frequency. The per-unit values refer to them.
         model : DataCenter
             Data of the power supplies, the cooling and the transformer, such as ``qt.DataCenter(lockout=3)``.
+            ``qt.DataCenter(cooling=qt.VFD())`` gives the drives of the cooling a diode bridge.
         it_load, cooling_load : float or function of time
             Powers that the IT equipment and the cooling want, over those at the start. A control sets them as
             ``name.it`` and ``name.cooling``.
@@ -717,7 +718,10 @@ class Circuit:
         ``name.hz``. For the IT equipment there are the powers from the grid ``name.it.p`` and ``name.it.q``, the
         share on the grid ``name.it.on``, the voltage that its protection sees in per unit ``name.it.v`` and the power
         from the batteries ``name.it.backup``. The cooling has the same signals, but the power that it lacks is
-        ``name.cooling.missing``. ``name.dips`` counts the voltage dips of the last ``window_s`` seconds. A data
+        ``name.cooling.missing``. ``name.dips`` counts the voltage dips of the last ``window_s`` seconds.
+
+        With ``DataCenter(cooling=qt.VFD())`` the drives have a diode bridge. Their currents are then ``name.cooling.a``
+        and so on, ``name.cooling.v`` is their DC voltage, and the run needs the default solver. Without it a data
         center works with every linear solver.
         """
         data_center.add(self, name, nodes, p_w=p_w, q_var=q_var, rated_v=rated_v, frequency_hz=frequency_hz,

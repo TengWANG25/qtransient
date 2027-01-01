@@ -1,7 +1,8 @@
 """Data centers: IT equipment behind uninterruptible power supplies, and the drives of its cooling.
 
 :meth:`qtransient.Circuit.add_data_center` puts a transformer, the filter capacitors of the rectifiers and three
-current sources into the circuit. During a run :class:`Running` sets the sources after every sample:
+current sources into the circuit. :mod:`qtransient.vfd` adds the diode bridge and the DC link of the drives if the user
+asks for them. During a run :class:`Running` sets the sources after every sample:
 
 * A phase-locked loop follows the angle of the voltage at the rectifiers.
 * The IT equipment and the cooling each want a power, and :mod:`qtransient.perc` tells the current that they draw
@@ -25,12 +26,15 @@ from collections import namedtuple
 from dataclasses import dataclass, field, fields
 from numbers import Real
 
-from . import grid_following, transformer
+import numpy as np
+
+from . import grid_following, transformer, vfd
 from ._feeder import Feeder, along_the_feeder, through_the_transformer
 from ._operating import BACK, TURN, Device
 from .grid_following import AWAKE
-from .perc import EARLY, HEARS, PERC1, Electronics, Lag
+from .perc import EARLY, HEARS, LOWEST, PERC1, Electronics, Lag
 from .sources import as_waveform
+from .vfd import VFD
 
 #: Voltage between phases at the rectifiers, if the bus has at least twice as much.
 LOW_V = 480.0
@@ -40,6 +44,8 @@ POSITIVE, PHASES = "positive", "phases"
 FAINT = 0.1
 #: Losses at the rated voltage over all ratings together. They let the voltage die out when no grid feeds it.
 LOSSES = 2e-3
+#: The reactive power of a diode bridge has settled when its share of the active power changes by less than this.
+SAME = 1e-7
 
 
 @dataclass(frozen=True, repr=False)
@@ -53,8 +59,9 @@ class DataCenter:
     it : PERC1 or PERC2
         IT equipment behind uninterruptible power supplies. When they cease to take power from the grid, their
         batteries feed the equipment.
-    cooling : PERC1 or PERC2
-        Drives of chillers, pumps and fans. They have no battery.
+    cooling : PERC1, PERC2 or VFD
+        Drives of chillers, pumps and fans. They have no battery. ``qt.VFD()`` gives them a diode bridge and a DC
+        link, so their current has harmonics, and a dip of the voltage ends with a surge of power.
     fit, fcooling : float
         Shares of both in the active power behind the transformer, apart from losses of 0.2 % of the ratings. What is
         left is a resistance.
@@ -63,7 +70,8 @@ class DataCenter:
         generators for the rest of the run. With 0 it always returns.
     watch : "positive" or "phases"
         Voltage that decides when both cease and return: the positive sequence, as in programs that calculate with
-        phasors, or the RMS values of the three phases over one cycle, of which the worst one counts.
+        phasors, or the RMS values of the three phases over one cycle, of which the worst one counts. A VFD looks at
+        the voltage of its DC link instead.
     xxf_pu, rfdr_pu, xfdr_pu : float
         Reactance of the transformer, and resistance and reactance of a feeder behind it, on the base of all ratings
         together. What is zero does not exist.
@@ -80,7 +88,7 @@ class DataCenter:
     """
 
     it: PERC1 = PERC1(vcease_pu=0.7, tcease_s=0.02, vrecon_pu=0.9, trecon_s=5.0, tramp_s=10.0)
-    cooling: PERC1 = PERC1(vcease_pu=0.7, tcease_s=0.1, vrecon_pu=0.9, trecon_s=60.0, tramp_s=30.0)
+    cooling: PERC1 | VFD = PERC1(vcease_pu=0.7, tcease_s=0.1, vrecon_pu=0.9, trecon_s=60.0, tramp_s=30.0)
     fit: float = 0.8
     fcooling: float = 0.2
     lockout: int = 0
@@ -104,9 +112,10 @@ class DataCenter:
     rcmp_pu = xcmp_pu = 0.0
 
     def __post_init__(self):
-        for name in ("it", "cooling"):
-            if not isinstance(getattr(self, name), PERC1):
-                raise TypeError(f"DataCenter: {name} must be a PERC1 or a PERC2, not {getattr(self, name)!r}")
+        for name, kinds, wanted in (("it", PERC1, "a PERC1 or a PERC2"),
+                                    ("cooling", (PERC1, VFD), "a PERC1, a PERC2 or a VFD")):
+            if not isinstance(getattr(self, name), kinds):
+                raise TypeError(f"DataCenter: {name} must be {wanted}, not {getattr(self, name)!r}")
         if self.watch not in (POSITIVE, PHASES):
             raise ValueError(f"DataCenter: watch must be 'positive' or 'phases', not {self.watch!r}")
         for each in fields(self):
@@ -160,6 +169,7 @@ class Placed:
     hold_s: float
     orders: dict  # name of a set-point -> waveform
     inner: dict = field(default_factory=dict)
+    drives: vfd.Placed | None = None  # with a diode bridge
 
     def start(self, stepper):
         return Running(self, stepper)
@@ -214,12 +224,14 @@ class Running(grid_following.Running):
                                           loop_s=model.current_loop_s, most=int(most), window_s=model.window_s))
             self.parts[-1].extra, self.parts[-1].v0 = part.extra, data.start_pu
         self.cycle = Cycle(stepper.dt, self.hertz) if model.watch == PHASES else None
+        self.drives = vfd.Running(data.drives, stepper, data.hold_s) if data.drives else None
         self.known, self.past = Lag(stepper.dt, data.forward_s, 0j), None  # voltage that the controllers know
         self.awake, self.free = False, data.hold_s
         self.angle, self.omega, self.drift = 0.0, data.omega, 0.0  # the loop: angle, frequency, integral
         self.v, self.before = 0j, None
-        self.SIGNALS = ("p", "q", "v", "hz", *(f"{part.name}.{name}" for part in data.parts for name in (
-            "p", "q", "on", "v", "backup" if part.name == "it" else "missing")), "dips")
+        self.SIGNALS = ("p", "q", "v", "hz", *(f"{load}.{name}" for load in [part.name for part in data.parts]
+                                               + ["cooling"] * bool(data.drives) for name in (
+            "p", "q", "on", "v", "backup" if load == "it" else "missing")), "dips")
 
     def at_work(self):
         return AtWork(self)
@@ -231,19 +243,37 @@ class Running(grid_following.Running):
         beyond = self.drift - min(max(self.drift, -most), most)
         self.drift, self.omega = self.drift - beyond, self.omega - beyond
 
-    def settle(self, v, omega, phases):
-        """Be in steady state one step before the first sample. v is the space vector at t = 0 in per unit."""
-        data, turned = self.data, cmath.phase(v)
+    def settle(self, v, omega, waves, harmonics=()):
+        """Be in steady state one step before the first sample. v is the space vector at t = 0 in per unit.
+
+        ``harmonics`` are further parts of it at t = 0, see :meth:`AtWork.swing`. ``waves`` has the angular frequency
+        and the complex voltages of the phases at t = 0, for the fundamental and then for each harmonic.
+        """
+        data, turned, swaying = self.data, cmath.phase(v), []
         self.awake, self.free, self.angle = True, 0.0, turned - omega * self.stepper.dt
         self.omega, self.drift = omega, omega - data.omega
-        self.known.value = complex(abs(v))
-        self.v = self.known.value * data.volts
+        known = self.known.value = here = complex(abs(v))
+        for rate, part, angle in harmonics:
+            back = cmath.exp(-1j * rate * self.stepper.dt)
+            part -= 1j * abs(v) * angle  # seen from the loop
+            heard = part / (1 + 1j * rate * data.forward_s)
+            here, known, turned = here + part * back, known + heard, turned + angle.real
+            self.known.value += heard * back
+            quick = 1j * rate * angle * back
+            self.angle, self.omega = self.angle + (angle * back).real, self.omega + quick.real
+            self.drift += (quick * data.pll_ki / (1j * rate * data.pll_kp + data.pll_ki)).real
+            swaying.append((rate, part * back, quick / data.omega))
+        self.v = here * data.volts
         for part in self.parts:
             part.settle(abs(v), omega / data.omega - 1)
+            part.sway(swaying)
         if self.cycle:
             back = math.sqrt(2) * cmath.exp(-1j * omega * self.stepper.dt)  # one step before the first sample
-            self.cycle.fill([x * back for x in phases], omega)
-        i = self.drawn(self.known.value) * cmath.exp(1j * turned) * data.amps
+            self.cycle.fill([x * back for x in waves[0][1]], omega)
+            for k in range(self.cycle.size, 0, -1) if harmonics else ():  # the last cycle again, with its harmonics
+                turns = [(math.sqrt(2) * cmath.exp(-1j * w * k * self.stepper.dt), phases) for w, phases in waves]
+                self.cycle.step([sum((turn * phases[x]).real for turn, phases in turns) for x in range(3)])
+        i = self.drawn(known) * cmath.exp(1j * turned) * data.amps
         for source, turn in zip(self.sources, (1, BACK, TURN)):
             self.stepper.preset(source, (i * turn).real)
 
@@ -276,11 +306,16 @@ class Running(grid_following.Running):
             power += taken
             row += (taken.real, taken.imag, part.logic.share, rms[0] if rms else part.level,
                     own.rating * base * own.data.lfm * part.order(now.t) - taken.real)
+        if self.drives:
+            taken, more = self.drives.measure(now)
+            power, row = power + taken, [*row, *more]
         self.samples[now._row] = (power.real, power.imag, math.sqrt(1.5) * abs(self.v), self.omega / (2 * math.pi),
-                                  *row, len(self.parts[0].logic.times))
+                                  *row, len((self.parts[0] if self.parts else self.drives).logic.times))
 
     def act(self, now):
         """Set the currents for the next sample."""
+        if self.drives:
+            self.drives.act(now)
         if not self.awake:
             return
         here, omega = self.v / self.data.volts, self.omega
@@ -300,16 +335,50 @@ class AtWork(Device):
     def __init__(self, running):
         data = running.data
         super().__init__(running, data.nodes, ("0",) * 3, data.volts, data.amps, data.omega)
+        if running.drives:
+            self.bridge = vfd.Bridge(running.drives, 1.5 * data.volts * data.amps)
 
-    def drawn(self, size, field=None):
+    def taken(self, size, field=None):
         """What the sources take for a voltage of this size."""
         data, df = self.running.data, field.w / self.w0 - 1 if field and size >= HEARS else 0.0
         return sum(own.rating * part.draws(size, df, self.part)
                    for own, part in zip(data.parts, self.running.parts)) - data.own(size)
 
+    def drawn(self, size, field=None):
+        """What the sources and the drives take for a voltage of this size."""
+        total = self.taken(size, field)
+        return total + self.part * self.bridge.power.conjugate() / max(size, LOWEST) if self.bridge else total
+
     def others(self, field):
         data = self.running.data  # in the frame of the loop the negative sequence turns back twice as fast
         return -data.beside.conjugate() / (1 + 2j * field.w * data.forward_s), 0j
+
+    def harmonic(self, field, order):
+        data, w = self.running.data, field.w / order
+        return (-data.beside / (1 + 1j * (order - 1) * w * data.forward_s),
+                -data.beside.conjugate() / (1 + 1j * (order + 1) * w * data.forward_s), 0j)
+
+    def swing(self, v, w, orders, volts):
+        """What these parts of the voltage do in the frame of the loop: their rates there, the parts, and its angle.
+
+        The loop follows the part of the voltage across its axis a little. Two parts that turn in opposite directions
+        act on it together.
+        """
+        data, size = self.running.data, abs(v)
+        rates, parts = (orders - 1) * w, volts * size / v
+        mirror = dict(zip(orders.tolist(), parts.conj()))
+        across = (parts - [mirror.get(2 - order, 0j) for order in orders.tolist()]) / 2j
+        gain = 1j * rates * data.pll_kp + data.pll_ki
+        return rates, parts, gain / (size * gain - rates ** 2) * across
+
+    def added(self, v, w, orders, volts):
+        """Currents that the sources take besides those of :meth:`harmonic`, because the angle of the loop swings."""
+        data, size = self.running.data, abs(v)
+        if not data.parts:
+            return np.zeros(orders.size)
+        rates, _, angles = self.swing(v, w, orders, volts)
+        heard = data.beside / (1 + 1j * rates * data.forward_s)
+        return 1j * angles * (self.taken(size) + size * heard) * v / size
 
     def guess(self, v):
         return -self.drawn(max(abs(v), 0.5)) * v / abs(v)
@@ -326,9 +395,19 @@ class AtWork(Device):
                 label = "IT equipment" if own.name == "it" else own.name
                 raise ValueError(f"there is no steady state: the {label} of {data.name!r} needs a current of "
                                  f"{wanted:.3g} per unit at {size:.3g} per unit of voltage, but its limit is {most:g}")
-        phases = v * complex(1), v * BACK, v * TURN
-        beside = self.second, self.second * TURN, self.second * BACK
-        self.running.settle(v, field.w, [one + two + zero for one, two in zip(phases, beside)])
+        if self.bridge:
+            self.bridge.begin([order for order, *_ in self.harmonics])
+        waves = [(field.w, self.phases(v, self.second, zero))]
+        waves += [(order * field.w, self.phases(one, two)) for order, _, one, two in self.harmonics]
+        parts = np.array([(sign * order, part) for order, _, one, two in self.harmonics
+                          for sign, part in ((1, one), (-1, two.conjugate()))]).reshape(-1, 2).T
+        self.running.settle(v, field.w, waves, list(zip(*(
+            each.tolist() for each in self.swing(v, field.w, parts[0].real, parts[1])))))
+
+    @staticmethod
+    def phases(first, second, zero=0j):
+        """Voltages of the phases for these sequences."""
+        return [first * turn + second * back + zero for turn, back in zip((complex(1), BACK, TURN), (1, TURN, BACK))]
 
 
 def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, it_load, cooling_load, v_pu, group, low_v,
@@ -368,21 +447,34 @@ def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, it_lo
 
     # The operating point from the bus to the loads, whose reactive power follows from that at the bus or gives it
     var = 0.0 if q_var is None else number("q_var", q_var, "")
-    for _ in range(100):
-        tap, low, amps = through_the_transformer(model, complex(power, var) / va, volts)
-        part, end = along_the_feeder(model, low, amps)
-        given = end * amps.conjugate()
-        if not (given.real > 0 and 0.5 < abs(end) < 1.5):
-            raise ValueError(f"{name}: behind the transformer and the feeder {given.real * va:.3g} W and "
-                             f"{abs(end):.3g} per unit of voltage would be left. Check the reactive power and the "
-                             "impedances")
-        useful = given.real - LOSSES * abs(end) ** 2
-        natural = sum(share * data.qpratio for _, share, data in shares) * useful
-        if q_var is not None or abs(natural - given.imag) < 1e-13:
+    bridged = [each for each in shares if isinstance(each[2], VFD)]
+    factors = {label: 0.0 if isinstance(data, VFD) else data.qpratio for label, _, data in shares}
+    for _ in range(20):
+        for _ in range(100):
+            tap, low, amps = through_the_transformer(model, complex(power, var) / va, volts)
+            part, end = along_the_feeder(model, low, amps)
+            given = end * amps.conjugate()
+            if not (given.real > 0 and 0.5 < abs(end) < 1.5):
+                raise ValueError(f"{name}: behind the transformer and the feeder {given.real * va:.3g} W and "
+                                 f"{abs(end):.3g} per unit of voltage would be left. Check the reactive power and the "
+                                 "impedances")
+            useful = given.real - LOSSES * abs(end) ** 2
+            natural = sum(share * factors[label] for label, share, _ in shares) * useful
+            if q_var is not None or abs(natural - given.imag) < 1e-13:
+                break
+            var += (natural - given.imag) * va
+        before = dict(factors)
+        for label, _, data in bridged:  # the reactive power of a diode bridge depends on its voltage
+            taken = vfd.operating(data, round(abs(end), 9), frequency_hz)[1]
+            factors[label] = taken.imag / taken.real
+        if all(abs(factors[label] - before[label]) < SAME for label in factors):
             break
-        var += (natural - given.imag) * va
-    size, electronic = abs(end), useful * sum(share for _, share, _ in shares)
+    size, shares = abs(end), [each for each in shares if not isinstance(each[2], VFD)]
+    electronic = useful * sum(share for _, share, _ in shares)
     more = 0.0 if q_var is None else given.imag - natural  # reactive power beyond the power factors
+    if q_var is not None and not shares:
+        raise ValueError(f"{name}: q_var needs IT equipment, because the reactive power of a diode bridge follows from "
+                         "its voltage")
     parts = tuple(Part(label, share * useful / data.lfm, data, more / electronic * data.lfm / size)
                   for label, share, data in shares)
     rest = left * useful / size ** 2 + LOSSES
@@ -391,36 +483,44 @@ def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, it_lo
     feeder.transformer(model, group, tap, low)
     feeder.line(model, part, low, end, amps)
     ohm, at = feeder.ohm, feeder.at
-    own = [feeder.between("R rest", at, "000", ohm / rest)]
-    b, damping = (value * sum(each.rating for each in parts) ** sign for value, sign in (
-        (model.capacitor_pu, 1), (model.damping_pu, -1)))
-    inside, star = tuple(f"{name}:c{phase}" for phase in "abc"), (f"{name}:s",) * 3
-    if damping:
-        own.append(feeder.between("R filter", at, inside, damping * ohm))
-    filters = feeder.between("C filter", inside if damping else at, star, b / ohm / w)
-    if not damping:
-        own.append(filters)
-    quick = model.current_loop_s * w / model.filter_x_pu * sum(each.rating for each in parts)  # a conductance
-    own.append(feeder.between("R rectifier", at, star, ohm / quick))
+    own, turned, beside = [feeder.between("R rest", at, "000", ohm / rest)], end / volts * feeder.turn, 0j
+    if parts:
+        b, damping = (value * sum(each.rating for each in parts) ** sign for value, sign in (
+            (model.capacitor_pu, 1), (model.damping_pu, -1)))
+        inside, star = tuple(f"{name}:c{phase}" for phase in "abc"), (f"{name}:s",) * 3
+        if damping:
+            own.append(feeder.between("R filter", at, inside, damping * ohm))
+        filters = feeder.between("C filter", inside if damping else at, star, b / ohm / w)
+        if not damping:
+            own.append(filters)
+        quick = model.current_loop_s * w / model.filter_x_pu * sum(each.rating for each in parts)  # a conductance
+        own.append(feeder.between("R rectifier", at, star, ohm / quick))
+        beside = quick + 1 / (damping + 1 / (1j * b))
+        feeder.inner.update((node, turned * (1 - damping / (damping - 1j / b))) for node in inside if damping)
+    drives = None
+    for label, share, data in bridged:
+        drives = vfd.connect(feeder, label, data, share * useful / data.lfm * va, size, frequency_hz)
+        if not part and not model.xxf_pu:
+            for phase in "abc":
+                feeder.currents[f"{name}.{phase}"] += feeder.currents[f"{name}.{label}.{phase}"]
     sources = tuple(f"{name}:i{phase}" for phase in "abc")
     for source, node in zip(sources, at):
         circuit.add_current_source(source, node, "0", 0.0)
     feeder.parts |= {*sources}
     feeder.close(model, part, *own, sources)
-    turned = end / volts * feeder.turn
-    feeder.inner.update((node, turned * (1 - damping / (damping - 1j / b))) for node in inside if damping)
 
     base_v, base_i = math.sqrt(2 / 3) * low_v, math.sqrt(2 / 3) * va / low_v
     orders = {"it": as_waveform(it_load), "cooling": as_waveform(cooling_load)}
     bandwidth = 2 * math.pi * model.pll_hz
     circuit._names |= {name, *feeder.currents}
     kinds = ", ".join(f"{100 * share:.3g} % {label}" for label, share in (
-        *((label.replace("it", "IT"), share) for label, share, _ in shares), ("other", left)) if share)
+        *((label.replace("it", "IT") + " with a diode bridge" * isinstance(data, VFD), share)
+          for label, share, data in model._parts()), ("other", left)) if share)
     circuit._models[name] = Assembly(
         f"Z {name:<8} {','.join(nodes)}  data center, {power / 1e6:g} MW and {var / 1e6:.4g} Mvar at "
         f"{volts * line_v / 1e3:g} kV, {kinds}", frozenset(feeder.parts), frozenset(feeder.parts), feeder.currents)
     circuit._controlled[name] = Placed(
         name=name, nodes=at, model=model, parts=parts, volts=base_v, amps=base_i, omega=w,
-        pll_kp=math.sqrt(2) * bandwidth, pll_ki=bandwidth ** 2, beside=quick + 1 / (damping + 1 / (1j * b)),
-        forward_s=model.current_loop_s / 2, rest=rest, start_pu=size, hold_s=hold_s,
-        orders={f"{name}.{label}": orders[label] for label, *_ in shares}, inner=feeder.inner)
+        pll_kp=math.sqrt(2) * bandwidth, pll_ki=bandwidth ** 2, beside=beside, forward_s=model.current_loop_s / 2,
+        rest=rest, start_pu=size, hold_s=hold_s,
+        orders={f"{name}.{label}": orders[label] for label, *_ in model._parts()}, inner=feeder.inner, drives=drives)

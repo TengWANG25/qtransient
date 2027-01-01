@@ -159,6 +159,114 @@ pulses of the IT load,differential equations,IT load connected,pu,1e-05,0,1
 pulses of the IT load,differential equations,power of the cooling,W,1e-05,1.92081,2.00714e+07
 pulses of the IT load,differential equations,reactive power of the cooling,var,1e-05,1.51643,4.09545e+06
 pulses of the IT load,differential equations,cooling connected,pu,1e-05,0,1
+"diode bridge, dip to 35 %",differential equations,current from the bus,A,0.0001,20.1474,874.408
+"diode bridge, dip to 35 %",differential equations,voltage at the loads,V,0.0001,7.3348,450.778
+"diode bridge, dip to 35 %",differential equations,frequency of the loop,Hz,0.0001,0.205388,83.4088
+"diode bridge, dip to 35 %",differential equations,power of the IT load,W,0.0001,563920,8.40025e+07
+"diode bridge, dip to 35 %",differential equations,IT load connected,pu,0.0001,0.00115883,1
+"diode bridge, dip to 35 %",differential equations,power of the cooling,W,0.0001,2.98364e+06,5.10877e+08
+"diode bridge, dip to 35 %",differential equations,reactive power of the cooling,var,0.0001,6.09063e+06,3.135e+08
+"diode bridge, dip to 35 %",differential equations,cooling connected,pu,0.0001,0.00165672,1
+"diode bridge, dip to 35 %",differential equations,DC voltage of the cooling,pu,0.0001,0.00760739,1.21991
+"diode bridge, dip to 35 %",differential equations,current from the bus,A,5e-05,3.09604,874.408
+"diode bridge, dip to 35 %",differential equations,voltage at the loads,V,5e-05,1.36388,450.778
+"diode bridge, dip to 35 %",differential equations,frequency of the loop,Hz,5e-05,0.0294248,83.4088
+"diode bridge, dip to 35 %",differential equations,power of the IT load,W,5e-05,92780.6,8.40025e+07
+"diode bridge, dip to 35 %",differential equations,IT load connected,pu,5e-05,0.000658835,1
+"diode bridge, dip to 35 %",differential equations,power of the cooling,W,5e-05,517781,5.10877e+08
+"diode bridge, dip to 35 %",differential equations,reactive power of the cooling,var,5e-05,1.14048e+06,3.135e+08
+"diode bridge, dip to 35 %",differential equations,cooling connected,pu,5e-05,0.000406718,1
+"diode bridge, dip to 35 %",differential equations,DC voltage of the cooling,pu,5e-05,0.00159125,1.21991
+"diode bridge, dip to 35 %",differential equations,current from the bus,A,2e-05,0.375977,874.408
+"diode bridge, dip to 35 %",differential equations,voltage at the loads,V,2e-05,0.167233,450.778
+"diode bridge, dip to 35 %",differential equations,frequency of the loop,Hz,2e-05,0.0111196,83.4088
+"diode bridge, dip to 35 %",differential equations,power of the IT load,W,2e-05,21093.6,8.40025e+07
+"diode bridge, dip to 35 %",differential equations,IT load connected,pu,2e-05,0.000158835,1
+"diode bridge, dip to 35 %",differential equations,power of the cooling,W,2e-05,126516,5.10877e+08
+"diode bridge, dip to 35 %",differential equations,reactive power of the cooling,var,2e-05,163354,3.135e+08
+"diode bridge, dip to 35 %",differential equations,cooling connected,pu,2e-05,0.000156718,1
+"diode bridge, dip to 35 %",differential equations,DC voltage of the cooling,pu,2e-05,0.000554558,1.21991
+"diode bridge, dip to 35 %",differential equations,current from the bus,A,1e-05,0.153917,874.408
+"diode bridge, dip to 35 %",differential equations,voltage at the loads,V,1e-05,0.0598608,450.778
+"diode bridge, dip to 35 %",differential equations,frequency of the loop,Hz,1e-05,0.00575944,83.4088
+"diode bridge, dip to 35 %",differential equations,power of the IT load,W,1e-05,6200.26,8.40025e+07
+"diode bridge, dip to 35 %",differential equations,IT load connected,pu,1e-05,5.8835e-05,1
+"diode bridge, dip to 35 %",differential equations,power of the cooling,W,1e-05,49295.5,5.10877e+08
+"diode bridge, dip to 35 %",differential equations,reactive power of the cooling,var,1e-05,61239.2,3.135e+08
+"diode bridge, dip to 35 %",differential equations,cooling connected,pu,1e-05,3.17181e-05,1
+"diode bridge, dip to 35 %",differential equations,DC voltage of the cooling,pu,1e-05,0.000213145,1.21991
+"diode bridge, one phase to ground",differential equations,current from the bus,A,0.0001,23.3239,764.397
+"diode bridge, one phase to ground",differential equations,voltage at the loads,V,0.0001,17.7961,426.532
+"diode bridge, one phase to ground",differential equations,frequency of the loop,Hz,0.0001,0.851024,68.0951
+"diode bridge, one phase to ground",differential equations,power of the IT load,W,0.0001,1.85252e+06,9.15181e+07
+"diode bridge, one phase to ground",differential equations,IT load connected,pu,0.0001,0.000754819,1
+"diode bridge, one phase to ground",differential equations,power of the cooling,W,0.0001,2.28397e+06,2.58e+08
+"diode bridge, one phase to ground",differential equations,reactive power of the cooling,var,0.0001,1.01471e+07,9.62342e+07
+"diode bridge, one phase to ground",differential equations,cooling connected,pu,0.0001,0,1
+"diode bridge, one phase to ground",differential equations,DC voltage of the cooling,pu,0.0001,0.00324745,1.0556
+"diode bridge, one phase to ground",differential equations,current from the bus,A,5e-05,3.08422,764.397
+"diode bridge, one phase to ground",differential equations,voltage at the loads,V,5e-05,1.93682,426.532
+"diode bridge, one phase to ground",differential equations,frequency of the loop,Hz,5e-05,0.108543,68.0951
+"diode bridge, one phase to ground",differential equations,power of the IT load,W,5e-05,199760,9.15181e+07
+"diode bridge, one phase to ground",differential equations,IT load connected,pu,5e-05,0.000254819,1
+"diode bridge, one phase to ground",differential equations,power of the cooling,W,5e-05,292903,2.58e+08
+"diode bridge, one phase to ground",differential equations,reactive power of the cooling,var,5e-05,1.32885e+06,9.62342e+07
+"diode bridge, one phase to ground",differential equations,cooling connected,pu,5e-05,0,1
+"diode bridge, one phase to ground",differential equations,DC voltage of the cooling,pu,5e-05,0.000508345,1.0556
+"diode bridge, one phase to ground",differential equations,current from the bus,A,2e-05,0.408611,764.397
+"diode bridge, one phase to ground",differential equations,voltage at the loads,V,2e-05,0.220832,426.532
+"diode bridge, one phase to ground",differential equations,frequency of the loop,Hz,2e-05,0.014401,68.0951
+"diode bridge, one phase to ground",differential equations,power of the IT load,W,2e-05,17534.1,9.15181e+07
+"diode bridge, one phase to ground",differential equations,IT load connected,pu,2e-05,0.000154819,1
+"diode bridge, one phase to ground",differential equations,power of the cooling,W,2e-05,54666.3,2.58e+08
+"diode bridge, one phase to ground",differential equations,reactive power of the cooling,var,2e-05,175965,9.62342e+07
+"diode bridge, one phase to ground",differential equations,cooling connected,pu,2e-05,0,1
+"diode bridge, one phase to ground",differential equations,DC voltage of the cooling,pu,2e-05,6.8574e-05,1.0556
+"diode bridge, one phase to ground",differential equations,current from the bus,A,1e-05,0.0821349,764.397
+"diode bridge, one phase to ground",differential equations,voltage at the loads,V,1e-05,0.0477392,426.532
+"diode bridge, one phase to ground",differential equations,frequency of the loop,Hz,1e-05,0.00575944,68.0951
+"diode bridge, one phase to ground",differential equations,power of the IT load,W,1e-05,6396.76,9.15181e+07
+"diode bridge, one phase to ground",differential equations,IT load connected,pu,1e-05,5.48191e-05,1
+"diode bridge, one phase to ground",differential equations,power of the cooling,W,1e-05,13993.6,2.58e+08
+"diode bridge, one phase to ground",differential equations,reactive power of the cooling,var,1e-05,44101.7,9.62342e+07
+"diode bridge, one phase to ground",differential equations,cooling connected,pu,1e-05,0,1
+"diode bridge, one phase to ground",differential equations,DC voltage of the cooling,pu,1e-05,1.84918e-05,1.0556
+"diode bridge, small capacitors",differential equations,current from the bus,A,0.0001,5.15012,533.24
+"diode bridge, small capacitors",differential equations,voltage at the loads,V,0.0001,5.36502,485.853
+"diode bridge, small capacitors",differential equations,frequency of the loop,Hz,0.0001,0.149955,73.3199
+"diode bridge, small capacitors",differential equations,power of the IT load,W,0.0001,1.43104e+06,6.32941e+07
+"diode bridge, small capacitors",differential equations,IT load connected,pu,0.0001,0,1
+"diode bridge, small capacitors",differential equations,power of the cooling,W,0.0001,5.57597e+06,3.47262e+08
+"diode bridge, small capacitors",differential equations,reactive power of the cooling,var,0.0001,1.62567e+06,1.22424e+08
+"diode bridge, small capacitors",differential equations,cooling connected,pu,0.0001,0.000695176,1
+"diode bridge, small capacitors",differential equations,DC voltage of the cooling,pu,0.0001,0.00332563,1.30414
+"diode bridge, small capacitors",differential equations,current from the bus,A,5e-05,1.10982,533.24
+"diode bridge, small capacitors",differential equations,voltage at the loads,V,5e-05,0.95857,485.853
+"diode bridge, small capacitors",differential equations,frequency of the loop,Hz,5e-05,0.039672,73.3199
+"diode bridge, small capacitors",differential equations,power of the IT load,W,5e-05,292634,6.32941e+07
+"diode bridge, small capacitors",differential equations,IT load connected,pu,5e-05,0,1
+"diode bridge, small capacitors",differential equations,power of the cooling,W,5e-05,1.20576e+06,3.47262e+08
+"diode bridge, small capacitors",differential equations,reactive power of the cooling,var,5e-05,333802,1.22424e+08
+"diode bridge, small capacitors",differential equations,cooling connected,pu,5e-05,0.000345176,1
+"diode bridge, small capacitors",differential equations,DC voltage of the cooling,pu,5e-05,0.00104324,1.30414
+"diode bridge, small capacitors",differential equations,current from the bus,A,2e-05,0.306117,533.24
+"diode bridge, small capacitors",differential equations,voltage at the loads,V,2e-05,0.19814,485.853
+"diode bridge, small capacitors",differential equations,frequency of the loop,Hz,2e-05,0.018052,73.3199
+"diode bridge, small capacitors",differential equations,power of the IT load,W,2e-05,7466.97,6.32941e+07
+"diode bridge, small capacitors",differential equations,IT load connected,pu,2e-05,0,1
+"diode bridge, small capacitors",differential equations,power of the cooling,W,2e-05,126922,3.47262e+08
+"diode bridge, small capacitors",differential equations,reactive power of the cooling,var,2e-05,70427,1.22424e+08
+"diode bridge, small capacitors",differential equations,cooling connected,pu,2e-05,0.000135176,1
+"diode bridge, small capacitors",differential equations,DC voltage of the cooling,pu,2e-05,0.000470458,1.30414
+"diode bridge, small capacitors",differential equations,current from the bus,A,1e-05,0.186588,533.24
+"diode bridge, small capacitors",differential equations,voltage at the loads,V,1e-05,0.118716,485.853
+"diode bridge, small capacitors",differential equations,frequency of the loop,Hz,1e-05,0.0108442,73.3199
+"diode bridge, small capacitors",differential equations,power of the IT load,W,1e-05,4400.13,6.32941e+07
+"diode bridge, small capacitors",differential equations,IT load connected,pu,1e-05,0,1
+"diode bridge, small capacitors",differential equations,power of the cooling,W,1e-05,77167.7,3.47262e+08
+"diode bridge, small capacitors",differential equations,reactive power of the cooling,var,1e-05,42733,1.22424e+08
+"diode bridge, small capacitors",differential equations,cooling connected,pu,1e-05,6.51762e-05,1
+"diode bridge, small capacitors",differential equations,DC voltage of the cooling,pu,1e-05,0.000281887,1.30414
 2000 random runs,pseudo-code of PowerWorld,connected share,pu,0.00416667,4.44089e-16,1
 dip of 0.3 s,phasor model,voltage at the loads,V,5e-05,0.928565,485.951
 dip of 0.3 s,phasor model,power of both loads,W,5e-05,1.18133e+06,1e+08
