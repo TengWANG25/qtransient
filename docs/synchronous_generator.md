@@ -47,7 +47,7 @@ The load pulls the voltage from 480 V to 462 V and the frequency to 58.68 Hz. Th
 
 ## Critical clearing time
 
-With `p_w` a generator starts with a load. Here a turbine generator of 555 MVA delivers 500 MW through a transformer and a line to a stiff grid. A fault behind the transformer short-circuits all three phases.
+With `p_w` a generator starts with a load. Here a turbine generator of 555 MVA delivers 500 MW through a transformer and a line to a stiff grid. A fault behind the transformer short-circuits all three phases. The option [`at_current_zero`](control.md#plan-a-breaker-operation) needs version 1.0.0rc16 or later.
 
 ```python
 import qtransient as qt
@@ -66,13 +66,9 @@ def simulate(clear_s):
                                   xl_pu=0.15, ra_pu=0.003, td10_s=8, td20_s=0.03, tq10_s=1, tq20_s=0.07,
                                   inertia_s=3.5, exciter=qt.SEXS(k=200), governor=qt.TGOV1(), p_w=500e6)
 
-    def clear(now):
-        if abs(now.t - 0.6 - clear_s) < now.dt / 2:
-            for phase in "abc":
-                now.trip(f"fault {phase}")
-
-    faults = [qt.SwitchEvent(0.6, f"fault {phase}", True) for phase in "abc"]
-    return qt.simulate(net, dt=200e-6, t_end=1.6, control=clear, events=faults)
+    events = [qt.SwitchEvent(0.6, f"fault {phase}", True) for phase in "abc"]
+    events += [qt.SwitchEvent(0.6 + clear_s, f"fault {phase}", False, at_current_zero=True) for phase in "abc"]
+    return qt.simulate(net, dt=200e-6, t_end=1.6, events=events)
 
 for clear_s in (0.15, 0.2):
     run = simulate(clear_s)
