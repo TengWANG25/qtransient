@@ -509,7 +509,7 @@ The limits and times are those of [PERC1](https://www.powerworld.com/WebHelp/Con
 
 With `model=qt.DataCenter(cooling=qt.VFD())` the drives of the cooling have a diode bridge. Then a run also shows [their harmonics and the surge of power](docs/data_center.md#drives-with-a-diode-bridge) when the voltage returns.
 
-The [guide](docs/data_center.md) has the source of every default value and the equations, and it repeats a real event with several faults in a row. Data centers need version 1.0.0rc13 or later, and the diode bridge is newer than that.
+The [guide](docs/data_center.md) has the source of every default value and the equations, and it repeats a real event with several faults in a row. Data centers need version 1.0.0rc13 or later, and the diode bridge 1.0.0rc14.
 
 ## Add a synchronous generator
 
