@@ -473,7 +473,8 @@ def add(circuit, name, nodes, *, p_w, q_var, rated_v, frequency_hz, model, it_lo
     electronic = useful * sum(share for _, share, _ in shares)
     more = 0.0 if q_var is None else given.imag - natural  # reactive power beyond the power factors
     if q_var is not None and not shares:
-        raise ValueError(f"{name}: q_var needs IT equipment, because a diode bridge alone decides on its reactive power")
+        raise ValueError(f"{name}: q_var needs IT equipment, because the reactive power of a diode bridge follows from "
+                         "its voltage")
     parts = tuple(Part(label, share * useful / data.lfm, data, more / electronic * data.lfm / size)
                   for label, share, data in shares)
     rest = left * useful / size ** 2 + LOSSES

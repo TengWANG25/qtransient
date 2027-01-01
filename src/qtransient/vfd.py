@@ -125,7 +125,7 @@ class Alone:
         self.model, self.w, self.rated, self.x, self.r = model, 2 * math.pi * hertz, 2 * math.pi * rated, x, r
         self.steps = min(max(round(1 / (hertz * dt)), FEWEST), MOST)
         self.dt, self.dc, self.seen, self.dc_volts = 1 / hertz / self.steps, 0.0, (None, 0j), np.zeros(1)
-        net = Circuit("bridge")
+        net, self.ends = Circuit("bridge"), []  # nodes of the phases at the diodes
         for k, phase in enumerate("abc"):
             node = f"grid {phase}"
             net.add_voltage_source(f"V{phase}", node, "0", lambda t, k=k: self.voltage(t, k))
@@ -135,7 +135,7 @@ class Alone:
                     if name == "X" and r < math.inf:
                         net.add_resistor("R" + phase, node, end, r)
                     node = end
-            self.ends = self.ends + (node,) if k else (node,)
+            self.ends.append(node)
             for side, ends in (("+", (node, "plus")), ("-", ("minus", node))):
                 net._add(Element(phase + side, "D", *ends, value=model.resistance_pu, off_ohm=OFF, forward_v=0.0))
         net.add_capacitor("C", "plus", "minus", 3 * model.storage_s / NOMINAL ** 2)
@@ -192,7 +192,10 @@ class Alone:
 
 @functools.lru_cache(maxsize=256)
 def operating(model, volts, hertz):
-    """Power of the motors, and the complex power at the terminals, for the load factor at a voltage without harmonics."""
+    """Power of the motors, and that at the terminals, with which the drives take their load factor.
+
+    The voltage at the terminals has no harmonics.
+    """
     alone = Alone(model, hertz, hertz, 1 / (360 * hertz))
     alone.repeat({1: complex(volts)}, model.lfm, at_bus=True)
     return alone.motors, volts * alone.current(1).conjugate()
@@ -304,7 +307,7 @@ class Running:
 
     def measure(self, now):
         """Read the sample. Return the complex power from the network and the signals."""
-        data, m = self.data, self.stepper
+        data = self.data
         self.before, self.volts = self.volts, now.vdiff(*data.sides) / data.dc_v
         v, i = ([ask(name) for name in names] for ask, names in ((now.v, data.nodes), (now.i, data.currents)))
         taken = complex(v[0] * i[0] + v[1] * i[1] + v[2] * i[2],
@@ -366,8 +369,8 @@ class Bridge:
                              f"{self.order * data.motors / least:.3g} per unit at {least:.3g} per unit of DC voltage, "
                              f"but ipmax_pu is {data.model.ipmax_pu:g}")
         now = sum(alone.current(order) + alone.current(-order) for order in (1, *orders))
-        m, point, last = alone.stepper, alone.first, alone.dc_volts[0]
-        place = {m.net.nodes[node]: k for k, node in enumerate(m.net.unknown)}
+        net, point, last = alone.stepper.net, alone.first, alone.dc_volts[0]
+        place = {net.nodes[node]: k for k, node in enumerate(net.unknown)}
         volts = [base * point.vu[place[node]] if node in place else 0.0 for node in (*alone.ends, "plus", "minus")]
         amps = math.sqrt(2 / 3) * data.va / data.low_v * (now * PHASES).real
         self.running.start = amps, last * data.dc_v, volts, alone.on[[0, 2, 4, 1, 3, 5]]

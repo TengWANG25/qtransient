@@ -1,4 +1,4 @@
-"""Data centers against differential equations, a published pseudo-code, phasors, PSCAD and a real event."""
+"""Data centers against differential equations, ideal diodes, a published pseudo-code, phasors, PSCAD and an event."""
 
 import csv
 import importlib
@@ -65,15 +65,30 @@ def test_second_order_against_differential_equations(study, name, share, monkeyp
     """The errors fall by a factor of about four with half the time step."""
     monkeypatch.setattr(study, "CASES", {name: study.CASES[name]})
     rows = study.rows(steps=(50e-6, 25e-6), end=0.3)
-    size = {quantity: (coarse, fine) for quantity, coarse, fine in (
-        (row["quantity"], row["max_error"] / row["peak"], other["max_error"] / other["peak"])
-        for row, other in zip(rows[:len(rows) // 2], rows[len(rows) // 2:]))}
-    assert len(size) == 8
-    for quantity, (coarse, fine) in size.items():
+    assert len(rows) == 2 * 8
+    for quantity, (coarse, fine) in errors(rows).items():
         if "connected" in quantity:
             assert fine < 2e-3, quantity
         else:
             assert coarse < share and fine < max(coarse / 2.4, 5e-6), (quantity, coarse, fine)
+
+
+def errors(rows):
+    """Largest errors of both time steps over the largest value, by quantity."""
+    return {row["quantity"]: (row["max_error"] / row["peak"], other["max_error"] / other["peak"])
+            for row, other in zip(rows[:len(rows) // 2], rows[len(rows) // 2:])}
+
+
+@pytest.mark.parametrize("name, share", [("diode bridge, dip to 35 %", 5e-3),
+                                         ("diode bridge, one phase to ground", 2e-2)])
+def test_drives_against_ideal_diodes(study, name, share, monkeypatch):
+    """SciPy finds the instant at which each diode changes. The errors include those of the start with harmonics."""
+    monkeypatch.setattr(study, "CASES", {name: study.CASES[name]})
+    monkeypatch.setattr(study, "CYCLES", 9)
+    rows = study.rows(steps=(50e-6, 25e-6), end=0.2)
+    assert len(rows) == 2 * 9
+    for quantity, (coarse, fine) in errors(rows).items():
+        assert coarse < share and fine < max(coarse / 2, 5e-4), (quantity, coarse, fine)
 
 
 def test_the_logic_of_perc1_is_the_published_one(study):
@@ -434,7 +449,8 @@ def test_validation_table_is_current(study):
     with (EXAMPLES.parent / "benchmarks" / "data_center.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     keys = {(row["case"], row["quantity"], float(row["dt_s"])) for row in rows}
-    wanted = {(case, quantity, dt) for case in study.CASES for quantity, _ in study.QUANTITIES for dt in study.STEPS}
+    wanted = {(case, quantity, dt) for case, (_, model, _) in study.CASES.items()
+              for quantity, _ in study.quantities(model) for dt in study.STEPS}
     assert wanted <= keys and len(rows) == len(wanted) + 5
 
 
@@ -448,10 +464,11 @@ def against_pscad():
 
 
 def test_the_power_is_that_of_a_detailed_model_in_pscad(against_pscad):
-    """The diode bridge of the drives explains what one element for everything does not show."""
+    """The diode bridge of the drives explains what a constant power does not show."""
     row, pscad, ours = against_pscad.compare("ride_through", bridge=True)
     assert float(row["largest_mw"]) < 2.5 and np.abs(ours["mP_pcc"] - pscad["mP_pcc"]).mean() < 0.5
     assert 79 < float(row["highest_mw"]) < 80 and 79 < float(row["highest_pscad_mw"]) < 80
+    assert float(row["largest_dc_v"]) < 5  # of 674 V
     assert not pscad["UPS_mode"].any() and not ours["UPS_mode"].any()
     alone, *_ = against_pscad.compare("ride_through", bridge=False)
     assert 20 < float(alone["largest_mw"]) < 30 and float(alone["highest_mw"]) < 58
@@ -463,7 +480,7 @@ def test_archived_comparison_with_pscad(against_pscad):
         rows = list(csv.DictReader(stream))
     names = [name for name, _ in against_pscad.CASES if name != "half_step"]
     assert [(row["case"], row["drives"]) for row in rows] == [
-        (name, drives) for name in names for drives in ("in the element", "diode bridge")]
+        (name, drives) for name in names for drives in ("constant power", "diode bridge")]
     for row in rows:
         for event in ("leave", "return"):
             ours, pscad = row[f"{event}_s"], row[f"{event}_pscad_s"]
