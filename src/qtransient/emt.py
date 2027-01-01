@@ -401,7 +401,8 @@ def simulate(
         and attributes of models from then on.
     events : iterable of SwitchEvent and ResistanceEvent, optional
         Changes at times before ``t_end`` that are known before the run. They
-        need not be on the grid.
+        need not be on the grid. A switch that opens with ``at_current_zero=True``
+        waits for the next zero of its current from this time on, like an AC breaker.
     keep : str or iterable of str, optional
         Names of the nodes, elements and signals whose results the run keeps, for
         example ``["16a", "line 16-17.start.a", "G1.rpm"]``. A name also stands

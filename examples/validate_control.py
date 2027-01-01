@@ -2,7 +2,7 @@
 
 Run python examples/validate_control.py --out benchmark-run from the checkout.
 Pass --ngspice PATH if the console executable is outside PATH. Without ngspice
-the rectifier is left out. docs/control.md explains the seven cases.
+the rectifier is left out. docs/control.md explains the eight cases.
 """
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ from qtransient.switching import simulate_switched
 
 STEPS = (40e-6, 20e-6, 10e-6, 5e-6)
 CONVERTER_STEPS = (1e-6, 0.5e-6, 0.25e-6)
+RECOVERY_STEPS = (4e-6, 2e-6, 1e-6)
 CONSOLE = "ngspice_con" if sys.platform == "win32" else "ngspice"
 
 
@@ -161,6 +162,72 @@ def breaker_case(dt):
     return [row("breaker", "closed form", "breaker current", "A", run,
                 np.abs(amps - exact).max(), np.abs(exact).max()),
             row("breaker", "closed form", "opening time", "s", run, abs(opened[0] - opens), opens)]
+
+
+# ----------------------------- a planned opening, matrix exponentials between changes
+BUS_V, BUS_HZ = 11.3e3, 60.0
+BUS_OHM, BUS_H, BUS_F, BUS_LOAD, BUS_FAULT = 0.05, 1.7e-3, 0.1e-6, 1000.0, 0.01
+SHORT_AT, OPEN_AT = 20e-3, 70.0007e-3
+
+
+def bus_circuit():
+    """The 13.8 kV bus of docs/control.md, whose breaker interrupts a fault."""
+    net = qt.Circuit("13.8 kV bus")
+    net.add_voltage_source("V", "source", "0", qt.sine(BUS_V, BUS_HZ), r_series=BUS_OHM)
+    net.add_inductor("L", "source", "bus", BUS_H)
+    net.add_capacitor("C", "bus", "0", BUS_F)
+    net.add_resistor("load", "bus", "0", BUS_LOAD)
+    net.add_switch("breaker", "bus", "feeder", on_ohm=BREAKER_OHM)
+    net.add_switch("fault", "feeder", "0", on_ohm=BUS_FAULT, closed=False)
+    return net
+
+
+def bus_events(at_current_zero=True):
+    return [qt.SwitchEvent(SHORT_AT, "fault", True),
+            qt.SwitchEvent(OPEN_AT, "breaker", False, at_current_zero=at_current_zero)]
+
+
+def bus_voltage(t, at_current_zero=True):
+    """Voltage of the bus, and the instant at which the breaker opens.
+
+    The state is [inductor current, voltage of the bus, source, source a quarter of a cycle later].
+    """
+    w = 2 * pi * BUS_HZ
+
+    def system(siemens):
+        """Eigenvalues and eigenvectors with this conductance at the bus."""
+        return np.linalg.eig([[-BUS_OHM / BUS_H, -1 / BUS_H, 1 / BUS_H, 0],
+                              [1 / BUS_F, -siemens / BUS_F, 0, 0], [0, 0, 0, w], [0, 0, -w, 0]])
+
+    def go(modes, state, seconds):
+        """State after these times, one per row."""
+        values, vectors = modes
+        return (np.exp(np.multiply.outer(seconds, values)) * np.linalg.solve(vectors, state) @ vectors.T).real
+
+    healthy = system(1 / BUS_LOAD)
+    short = system(1 / BUS_LOAD + 1 / (BREAKER_OHM + BUS_FAULT))
+    admittance = 1 / BUS_LOAD + 1j * w * BUS_F
+    volts = BUS_V / (1 + (BUS_OHM + 1j * w * BUS_H) * admittance)  # phasor in the steady state before the fault
+    start = np.array([(volts * admittance).imag, volts.imag, 0.0, BUS_V])
+    fault = go(healthy, start, SHORT_AT)
+    opens = OPEN_AT
+    if at_current_zero:  # the current of the breaker is zero when the voltage of the bus is
+        during = lambda s: go(short, fault, s - SHORT_AT)[..., 1]
+        grid = np.linspace(OPEN_AT, OPEN_AT + 1 / BUS_HZ, 200)
+        k = int(np.flatnonzero(np.diff(np.sign(during(grid))))[0])
+        opens = brentq(during, grid[k], grid[k + 1], xtol=1e-16)
+    after = go(short, fault, opens - SHORT_AT)
+    return np.where(t <= SHORT_AT, go(healthy, start, t)[:, 1], np.where(
+        t <= opens, go(short, fault, np.maximum(t - SHORT_AT, 0))[:, 1],
+        go(healthy, after, np.maximum(t - opens, 0))[:, 1])), opens
+
+
+def recovery_case(dt):
+    """The voltage that comes back when an event opens the breaker at a current zero."""
+    run = qt.simulate(bus_circuit(), dt, 75e-3, start="steady", events=bus_events())
+    exact, _ = bus_voltage(run.t)
+    return [row("planned opening", "matrix exponential", "recovery voltage", "V", run,
+                np.abs(run.v("bus") - exact).max(), np.abs(exact).max())]
 
 
 # ------------------------- a digital controller, matrix exponentials between changes
@@ -344,6 +411,7 @@ def study(executable=None, out=Path("benchmark-run")):
     """Return one row per case, quantity and time step."""
     rows = [r for case in (fault_case, inverter_case, half_wave_case, breaker_case)
             for dt in STEPS for r in case(dt)]
+    rows += [r for dt in RECOVERY_STEPS for r in recovery_case(dt)]
     rows += converter_cases(converter.LOAD, "converter")
     rows += converter_cases(24.0, "converter, light load")
     if executable:

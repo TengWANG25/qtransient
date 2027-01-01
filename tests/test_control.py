@@ -9,6 +9,7 @@ import itertools
 import shutil
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -120,6 +121,84 @@ def test_breaker_waits_for_the_current_zero():
     assert trip < opens < trip + 1 / 120
     assert opening.time_s == pytest.approx(opens, abs=1e-8)
     assert not amps[run.t > opens].any() and np.abs(amps).max() > 6000
+
+
+@pytest.mark.parametrize("command", [80e-3, 80.0071e-3, 86.1e-3])  # at a sample, between two, and right after a zero
+def test_a_planned_opening_waits_for_the_current_zero(command):
+    run = qt.simulate(study.breaker_circuit(), 2e-5, 0.12, events=[
+        qt.SwitchEvent(study.FAULT_AT, "fault", True), qt.SwitchEvent(command, "breaker", False, at_current_zero=True)])
+    exact, opens = study.breaker_current(run.t, command)
+    assert command < opens < command + 1 / 110
+    assert [(e.resistor, e.closed) for e in run.events] == [("fault", True), ("breaker", False)]
+    assert run.events[1].time_s == pytest.approx(opens, abs=1e-8)
+    np.testing.assert_allclose(run.i("breaker"), exact, atol=0.031)
+    assert not run.i("breaker")[run.t > opens].any()
+
+
+def test_recovery_voltage_after_a_planned_opening():
+    study.check([r for dt in (4e-6, 2e-6) for r in study.recovery_case(dt)])
+    for zero, highest in ((True, 20.34e3), (False, 365.9e3)):  # without the option the current is cut off at once
+        run = qt.simulate(study.bus_circuit(), 2e-6, 75e-3, start="steady", events=study.bus_events(zero))
+        exact, opens = study.bus_voltage(run.t, zero)
+        assert run.events[1].time_s == pytest.approx(opens, abs=1e-10)
+        assert np.abs(run.v("bus")).max() == pytest.approx(np.abs(exact).max(), rel=1e-3)
+        assert np.abs(exact).max() == pytest.approx(highest, rel=1e-3)
+
+
+@pytest.mark.parametrize("neighbour", ["motor", "rectifier"])
+def test_a_planned_opening_is_the_same_as_a_trip(neighbour):
+    """Each of the three poles of a fault opens at its own current zero."""
+    net, abc = qt.Circuit("fault beside a " + neighbour), ("a", "b", "c")
+    for k, x in enumerate(abc):
+        net.add_voltage_source(f"V{x}", f"grid {x}", "0", qt.sine(390, 60, -120 * k), r_series=5e-3)
+        net.add_inductor(f"L{x}", f"grid {x}", x, 50e-6)
+        net.add_switch(f"F{x}", x, "0", on_ohm=5e-3, closed=False)
+    if neighbour == "motor":
+        net.add_induction_motor("M", abc, rated_va=50 * 746, rated_v=460, frequency_hz=60, poles=4, stator_r_pu=0.01,
+                                stator_x_pu=0.1, magnetizing_x_pu=3, rotor_r_pu=0.01, rotor_x_pu=0.1, inertia_s=1,
+                                running=True)
+    else:
+        net.add_rectifier("D", abc, "plus", "minus")
+        net.add_capacitor("C", "plus", "minus", 2e-3).add_resistor("load", "plus", "minus", 5)
+        net.add_resistor("ground", "minus", "0", 1e6)
+    begin, dt, command = [qt.SwitchEvent(20.01e-3, f"F{x}", True) for x in abc], 5e-5, 600 * 5e-5
+
+    def clear(now):
+        if now.step == 600:
+            for x in abc:
+                now.trip(f"F{x}")
+
+    trip = qt.simulate(net, dt, 0.05, control=clear, events=begin)
+    plan = qt.simulate(net, dt, 0.05, events=begin + [qt.SwitchEvent(command, f"F{x}", False, at_current_zero=True)
+                                                      for x in abc])
+    opened = [e.time_s for e in plan.events if e.resistor in ("Fa", "Fb", "Fc") and not e.closed]
+    assert len(set(opened)) == 3 and min(opened) > command and plan.events == trip.events
+    np.testing.assert_array_equal(plan.voltages, trip.voltages)
+    for ours, theirs in ((plan.currents, trip.currents), (plan.signals, trip.signals)):
+        assert ours.keys() == theirs.keys()
+        for name in ours:
+            np.testing.assert_array_equal(ours[name], theirs[name])
+
+
+def test_what_ends_the_wait_for_a_current_zero():
+    net = qt.Circuit("DC")
+    net.add_voltage_source("V", "a", "0", 10)
+    net.add_switch("S", "a", "b")
+    net.add_resistor("R", "b", "0", 1)
+    planned = qt.SwitchEvent(2e-3, "S", False, at_current_zero=True)
+    with pytest.warns(RuntimeWarning, match=r"did not cross zero: 'S' \(event at 0.002 s\)"):
+        assert qt.simulate(net, 1e-3, 8e-3, events=[planned]).events == []
+    at_once = qt.SwitchEvent(4.5e-3, "S", False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert qt.simulate(net, 1e-3, 8e-3, events=[planned, at_once]).events == [at_once]
+        assert qt.simulate(net, 1e-3, 8e-3, events=[planned, qt.SwitchEvent(4e-3, "S", True)]).events == []
+        for act in (lambda now: now.cancel("S"), lambda now: now.switch("S", True)):
+            control = lambda now, act=act: act(now) if now.step == 3 else None
+            assert qt.simulate(net, 1e-3, 8e-3, control=control, events=[planned]).events == []
+        # Without a current there is nothing to wait for.
+        start = qt.simulate(net, 1e-3, 8e-3, events=[qt.SwitchEvent(0, "S", False, at_current_zero=True)])
+        assert start.events == [qt.SwitchEvent(0.0, "S", False)] and not start.i("R").any()
 
 
 @pytest.mark.parametrize("load", [converter.LOAD, 24.0])
@@ -592,11 +671,12 @@ def test_exact_matrix_of_a_switched_circuit():
 def test_recorded_results_match_the_script():
     with (ROOT / "benchmarks/control.csv").open(encoding="utf-8") as stream:
         recorded = list(csv.DictReader(stream))
-    assert len(recorded) == 4 * 5 + 3 * 4 + 4 * 2
-    chosen = {"fault": study.fault_case, "half wave": study.half_wave_case, "breaker": study.breaker_case}
-    for name, case in chosen.items():
-        ours = case(10e-6)
-        theirs = [r for r in recorded if r["case"] == name and float(r["dt_s"]) == pytest.approx(10e-6)]
+    assert len(recorded) == 4 * 5 + 3 + 3 * 4 + 4 * 2
+    chosen = {"fault": (study.fault_case, 10e-6), "half wave": (study.half_wave_case, 10e-6),
+              "breaker": (study.breaker_case, 10e-6), "planned opening": (study.recovery_case, 4e-6)}
+    for name, (case, dt) in chosen.items():
+        ours = case(dt)
+        theirs = [r for r in recorded if r["case"] == name and float(r["dt_s"]) == pytest.approx(dt)]
         assert len(ours) == len(theirs)
         for a, b in zip(ours, theirs):
             assert a["quantity"] == b["quantity"] and a["changes"] == int(b["changes"])

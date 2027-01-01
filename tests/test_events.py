@@ -81,6 +81,9 @@ def test_grid_roundoff_and_first_partial_step():
     lambda: SwitchEvent(0, "", True),
     lambda: SwitchEvent(0, "feed", "False"),
     lambda: SwitchEvent(0, "feed", 1),
+    lambda: SwitchEvent(0, "feed", False, at_current_zero=1),
+    lambda: SwitchEvent(0, "feed", True, at_current_zero=True),
+    lambda: SwitchEvent(0, "feed", False, True),
 ])
 def test_invalid_switch_arguments(event):
     with pytest.raises((TypeError, ValueError)):
@@ -96,6 +99,8 @@ def test_invalid_schedules_and_limits():
         simulate_switched(c, .1, .3, [opening], align_events=True)
     with pytest.raises(TypeError, match="SwitchEvent"):
         simulate_switched(c, .1, .3, [None])
+    with pytest.raises(ValueError, match="needs qtransient.simulate"):
+        simulate_switched(c, .1, .4, [SwitchEvent(.3, "feed", False, at_current_zero=True)])
     with pytest.raises(TypeError, match="align_events"):
         simulate_switched(c, .1, .3, [], align_events="yes")
     with pytest.raises(ValueError, match="unknown node"):
