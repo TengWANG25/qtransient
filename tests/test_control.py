@@ -18,7 +18,7 @@ from scipy.linalg import expm
 import qtransient as qt
 from conftest import line_ladder, series_rlc
 from qtransient import _events
-from qtransient._events import SHORT, STAGE, Stepper
+from qtransient._events import Stepper
 from qtransient.control import PI, every
 from qtransient.switching import simulate_switched, switched_voltage_gain
 
@@ -177,6 +177,19 @@ def test_no_oscillation_after_a_diode_that_turns_off_late_in_a_step():
         places.append(off / 2e-5 % 1)
         assert np.abs(run.vdiff("s", "x")[run.t > off + 4e-5]).max() < 1e-3
     assert max(places) > 0.99
+
+
+@pytest.mark.parametrize("diodes", [1, 5])
+def test_diodes_elsewhere_do_not_damp_an_oscillation(diodes):
+    """Each change of a diode cuts a step. That must not take anything of a wave in another part of the network."""
+    net = qt.Circuit("L-C circuit that rings with an amplitude of 1 A").add_voltage_source("V", "s", "0", 1.0)
+    net.add_inductor("L", "s", "a", 1e-3).add_capacitor("C", "a", "0", 1e-3)
+    for k in range(diodes):
+        net.add_voltage_source(f"V{k}", f"s{k}", "0", qt.sine(10, 190 + 17 * k), r_series=0.1)
+        net.add_diode(f"D{k}", f"s{k}", f"b{k}").add_resistor(f"R{k}", f"b{k}", "0", 10)
+    run = qt.simulate(net, 1e-4, 0.5)
+    assert len(run.events) >= 190 * diodes
+    assert np.abs(run.i("L")[run.t > 0.48]).max() == pytest.approx(1, abs=2e-3)
 
 
 # ---------------------------------------------------------------------------- diodes
@@ -518,12 +531,10 @@ def decay(z):
 
 
 def test_the_step_after_a_change_is_accurate_and_strongly_damped():
-    for z in (0.3, 40.0):
-        rest = (1 - 2 * SHORT) * z
-        expected = (1 - (1 - 2 * STAGE) * rest) / (1 + STAGE * rest) ** 2 / (1 + SHORT * z) ** 2
-        assert decay(z) == pytest.approx(expected, rel=1e-12)
-    for z in (0.02, 0.05):  # two half steps of backward Euler would leave 0.25 z^2
-        assert abs(decay(z) - np.exp(-z)) < 0.011 * z ** 2
+    for z in (0.3, 40.0):  # the formula in docs/control.md
+        assert decay(z) == pytest.approx((1 - 3 * z / 8 + z ** 2 / 32) / (1 + z / 8) ** 5, rel=1e-12)
+    for z in (0.02, 0.05, 0.3):  # a trapezoidal step leaves z^3 / 12, and two half steps of backward Euler 0.25 z^2
+        assert abs(decay(z) - np.exp(-z)) < 0.0092 * z ** 3
     assert abs(decay(100.0)) < 1e-3 and abs(decay(1e6)) < 1e-12
 
 
@@ -532,11 +543,11 @@ def test_matrices_are_reused():
     gates = [e for e in gates if e.time_s < 2e-3]
     on_grid = [qt.SwitchEvent(round(e.time_s, 6), e.resistor, e.closed) for e in gates]
     run = qt.simulate(net, 1e-6, 2e-3, events=on_grid)
-    # Eight switch states with three matrices each: a full step and the two parts after a change.
-    assert run.solver["factorizations"] <= 24
+    # Eight switch states with two matrices each: for a full step, and for one that begins with a change.
+    assert run.solver["factorizations"] <= 16
     assert run.solver["solves"] < 1.1 * len(run.t)
     between = qt.simulate(net, 1e-6, 2e-3, events=gates)
-    assert between.solver["factorizations"] <= 24 + 3 * len({e.time_s for e in gates})
+    assert between.solver["factorizations"] <= 16 + 2 * len({e.time_s for e in gates})
 
 
 @pytest.mark.parametrize("name, value", [("DENSE_LIMIT", 0), ("CACHE_SIZE", 3), ("CACHE_ENTRIES", 10)])

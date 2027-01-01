@@ -360,10 +360,7 @@ def check(rows):
     for (case, quantity), trace in traces.items():
         first, last = trace[0], trace[-1]
         halvings = np.log2(first["dt_s"] / last["dt_s"])
-        # At the smallest step ngspice's own error shows. At light load a current
-        # pulse spans only about six of the longest steps. Ask less in these cases.
-        order = 1.5 if case in ("rectifier", "converter, light load") else 1.75
-        if not last["max_error"] <= first["max_error"] / 2 ** (order * halvings):
+        if not last["max_error"] <= first["max_error"] / 2 ** (1.75 * halvings):
             raise ArithmeticError(f"{case}, {quantity}: error {first['max_error']:.3g} at "
                                   f"{first['dt_s']:g} s, {last['max_error']:.3g} at {last['dt_s']:g} s")
 

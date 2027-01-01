@@ -9,19 +9,21 @@ in :mod:`qtransient.emt`. At a change it
    beforehand. A diode turns at the zero crossing of its own voltage or current
    and a tripped breaker opens at its next current zero. Linear interpolation
    between the two ends of the step locates these crossings (Kuffel et al., 1997).
-2. keeps inductor currents and capacitor voltages and settles the diodes. The
-   states of all diodes have to agree with their voltages and currents. This is
-   a linear complementarity problem, solved by principal pivoting (Judice and
-   Pires, 1994).
+   The inductor currents, the capacitor voltages and the states of the models at
+   this instant lie on the parabola that belongs to the trapezoidal rule. On the
+   straight line every change would take a little of each wave.
+2. keeps these values and settles the diodes. The states of all diodes have to
+   agree with their voltages and currents. This is a linear complementarity
+   problem, solved by principal pivoting (Judice and Pires, 1994).
 3. damps what the jump would excite. The trapezoidal rule alone would let some
    voltages alternate in sign from sample to sample. Two backward Euler steps
    prevent this, as in the critical damping adjustment (Marti and Lin, 1989).
-   Here each covers a tenth of the time step instead of half of it, so their
-   first-order error is 25 times smaller. The rest of the step uses the
-   two-stage diagonally implicit Runge-Kutta method, which is second order and
-   damps strongly too (Alexander, 1977; Noda et al., 2009). After a change late
-   in its step too little time is left for all this. Then the next step does the
-   same once more.
+   Here each covers an eighth of the time that is left in the step. Three more
+   solutions follow. Their weights cancel the error of the first two, so that
+   the way to the next sample is second order. All five have the same matrix and
+   form a diagonally implicit Runge-Kutta method, which damps strongly (Alexander,
+   1977; Noda et al., 2009). After a change late in its step too little time is
+   left for all this. Then the next step does the same once more.
 
 A linear solver that the caller chooses keeps one nodal matrix for the whole run. So
 no switch can turn and no resistor change. After a change of a model two half steps
@@ -62,12 +64,11 @@ DENSE_LIMIT = 100
 CACHE_SIZE, CACHE_ENTRIES = 256, 5_000_000
 #: A change closer to a grid point than this share of a step is moved to it.
 SNAP = 1e-6
-#: Width of each of the two backward Euler steps after a change, in time steps.
-SHORT = 0.1
-#: Share of its step that a stage of the Runge-Kutta method covers.
-STAGE = 1 - math.sqrt(0.5)
+#: Each of the two backward Euler steps after a change covers one of this many parts of the time that is left.
+PARTS = 8
+ROOT = math.sqrt(3)
 #: If a change leaves less than this share of its step, the next step is damped as well.
-LATE = 0.3
+LATE = 0.5
 #: Share of the largest voltage and current, now or right after a change so far,
 #: that counts as zero when a diode is watched during a step, and when its state
 #: is chosen after a change.
@@ -115,9 +116,16 @@ class _Point:
         self.im, self.x, self.dx, self.mutual, self.waves, self.ends = im, x, dx, mutual, waves, ends
 
     def towards(self, other, part):
-        """Linear interpolation. Only quantities that do not jump are used afterwards."""
+        """Linear interpolation."""
         return _Point(*(getattr(self, name) + part * (getattr(other, name) - getattr(self, name))
                         for name in self.__slots__))
+
+    def start(self, other, part):
+        """What a backward Euler step takes from the point at this part of the line to another one, or beyond it."""
+        p = _Point.__new__(_Point)
+        p.vb, p.ib = self.vb + part * (other.vb - self.vb), self.ib + part * (other.ib - self.ib)
+        p.x = self.x + part * (other.x - self.x) if self.x.size else self.x
+        return p
 
 
 class _Matrix:
@@ -138,7 +146,6 @@ class Stepper:
         self.dt = dt
         self.given = given  # a linear solver that the caller chose, or None
         self.steady = steady  # whether the run begins in steady state
-        self.short = SHORT if given is None else 0.5
         self.prepare_time = self.solve_time = 0.0  # of a given solver
         net = self.net = _compile(circuit, dt, open_resistors=frozenset(), events=True, lines=True)
         self.branch = {name: j for j, name in enumerate(net.br_names)}
@@ -164,6 +171,7 @@ class Stepper:
         self.y_l = np.where(net.is_l, net.br_g, 0.0)
         self.y_c = np.where(net.is_c, net.br_g, 0.0)
         self.y_r = np.where(self.dynamic, 0.0, net.br_g)
+        self.per_y_c = np.divide(1.0, self.y_c, out=np.zeros(nb), where=net.is_c)
         self.coupled = None
         if net.br_matrix is not None:
             pick = on_diagonal(net.is_l.astype(float))
@@ -219,13 +227,14 @@ class Stepper:
         self.kept: OrderedDict = OrderedDict()
         self.kept_entries = 0
         self.ready: dict = {}  # matrices of the present states, by width
-        # Widths whose matrices are kept: a full step and the two parts of one after a change.
-        self.widths = (dt, 2 * SHORT * dt, 2 * STAGE * (dt - 2 * (SHORT * dt)))
+        # Widths whose matrices are kept: a full step, and one that begins with a change.
+        self.widths = (dt, 2 * (dt / PARTS))
         self.anchored: set[bytes] = set()
         self.factorizations = self.solves = 0
         self.log: list = []
         self.touched: dict = {}
         self.new = False  # whether a change happened since the last damped steps
+        self.switched = False  # whether a switch or resistor was among them
         self.changed = -math.inf  # time of the last change of a switch, resistor or diode
         self.queue: list = []
         self.count = 0
@@ -528,16 +537,21 @@ class Stepper:
 
     def settle(self, width, p, t):
         """Backward Euler step after a change, with diode states that agree with it."""
-        after, width = t + width, 2 * width
+        width *= 2  # of the trapezoidal step with this matrix
         if not self.diodes.size:
             matrix = self.matrix(width)
-            return matrix, self.euler(matrix, p, after)
+            return matrix, self.euler(matrix, p, t + width / 2)
         fewest, chances, share = self.diodes.size + 1, 3, CHOOSE
         patience = 20 + 5 * self.diodes.size
+        # When a switch turns, diodes often turn as well. Matrices that are kept find out which.
+        used = self.widths[-1] if self.switched else width
         for tries in range(1, 8 * patience):
-            matrix = self.matrix(width)
-            q = self.euler(matrix, p, after)
+            matrix = self.matrix(used)
+            q = self.euler(matrix, p, t + used / 2)
             wrong, _ = self.wrong(q, share)
+            if not wrong.size and used != width:
+                used = width
+                continue
             if not wrong.size:
                 for d in np.flatnonzero((self.settled != self.on) & ~self.silent):
                     self.log.append(SwitchEvent(float(t), self.diode_names[d], bool(self.on[d])))
@@ -605,6 +619,7 @@ class Stepper:
                 self.log.append(ResistanceEvent(float(t), name, self.ohms[name]))
         self.touched.clear()
         self.new |= changed
+        self.switched |= changed
         return changed
 
     def trip(self, name):
@@ -738,8 +753,8 @@ class Stepper:
             if fresh:
                 pieces = self.after_change(p, ta, stop, width)
             else:
-                pieces = [(p, self.trapezoidal(self.matrix(width), p, stop), ta, stop)]
-            for left, right, t1, t2 in pieces:
+                pieces = [(p, self.trapezoidal(self.matrix(width), p, stop), ta, stop, 0.0)]
+            for left, right, t1, t2, behind in pieces:
                 share, kind, item = self.crossing(left, right)
                 if kind:
                     break
@@ -753,32 +768,62 @@ class Stepper:
             if tb - at <= nearly:
                 self.turn(kind, item, tb)
                 return right, True
-            p, ta, fresh = left.towards(right, share), at, True
+            p, ta, fresh = self.between(left, right, share, t2 - t1, behind), at, True
             self.turn(kind, item, at)
         raise ArithmeticError(f"more than {most} changes in one step at t = {ta:.12g} s")
 
+    def between(self, left, right, share, width, behind):
+        """Point at this share of the way from left to right, to go on from after a change.
+
+        Only what does not jump is used afterwards: inductor currents, capacitor voltages and the states of the
+        models. Their slopes at both ends are known, so they follow a parabola. ``behind`` tells how far the left
+        point is behind it, see :meth:`after_change`. With None the slopes are not good enough for that.
+        """
+        p = left.start(right, share)
+        if self.lines is not None:
+            p.waves = left.waves + share * (right.waves - left.waves)
+        if behind is None:
+            return p
+        bend = (1 - share) * (share + behind) * width / self.dt
+        slopes = self.y_l * (right.vb - left.vb)
+        if self.coupled is not None:
+            slopes = slopes + (right.mutual - left.mutual)
+        p.ib -= bend * slopes
+        p.vb -= bend * self.per_y_c * (right.ib - left.ib)
+        if p.x.size:
+            p.x -= bend * self.dt / 2 * (right.dx - left.dx)
+        return p
+
     def after_change(self, p, ta, tb, width):
-        """Go from a change at ta to tb. Yield pairs of points with their times."""
-        short = min(self.short * self.dt, width / 2)
+        """Go from a change at ta to tb. Yield pairs of points, their times and what :meth:`between` needs.
+
+        Two backward Euler steps come first. Three more solutions make the way to tb second order, each with the
+        same matrix. The third and the fourth are second order too, and the last one is a trapezoidal step. See
+        docs/control.md.
+        """
+        part = width / (PARTS if self.given is None else 2)
         if self.coupling is not None:
             self.coupling.forget()
-        matrix, q = self.settle(short, p, ta)
+        matrix, q = self.settle(part, p, ta)
         if self.coupling is not None:
             self.coupling.forget()  # nothing continues through the jump
         if self.new:
             self.changed = ta
             if self.lines is not None:
                 self.jumps.append((ta, q.waves - p.waves))
-        self.new = False
-        yield p, q, ta, ta + short
-        r = self.euler(matrix, q, ta + 2 * short)
-        yield q, r, ta + short, ta + 2 * short
-        rest = width - 2 * short
-        if rest > SNAP * self.dt:
-            matrix, middle = self.matrix(2 * STAGE * rest), tb - (1 - STAGE) * rest
-            q = self.euler(matrix, r, middle)
-            yield r, q, tb - rest, middle
-            yield q, self.euler(matrix, r.towards(q, 1 / STAGE - 1), tb), middle, tb
+        self.new = self.switched = False
+        yield p, q, ta, ta + part, None
+        r = self.euler(matrix, q, ta + 2 * part)
+        yield q, r, ta + part, ta + 2 * part, None
+        if self.given is not None:  # its one matrix belongs to two half steps
+            return
+        third, fourth = ta + (3 + ROOT) * part, ta + 6 * part
+        s = self.euler(matrix, q.start(r, 1 + ROOT), third)
+        yield r, s, ta + 2 * part, third, 2 - ROOT
+        begin = r.start(s, 1.5 * (ROOT - 1))
+        u = self.euler(matrix, begin, fourth)
+        yield s, u, third, fourth, 0.0
+        yield u, self.euler(matrix, begin.start(u, 2), tb), fourth, tb, 0.0
 
     def turn(self, kind, item, t):
         """Open a tripped switch, or turn a diode. settle() confirms and logs the diode."""

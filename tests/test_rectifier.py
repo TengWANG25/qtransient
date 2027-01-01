@@ -126,12 +126,13 @@ def test_a_pole_on_ground(ground):
 
 
 def test_second_order_through_a_sag(study, monkeypatch):
+    """The limits fall with the square of the step. The line current is within 0.05 % and 0.007 % of its peak value."""
     monkeypatch.setattr(study, "STEPS", (50e-6, 10e-6))
-    rows = {(row["quantity"], round(row["dt_s"] * 1e6)): row for row in study.sag_cases()}
-    for quantity in ("line current", "DC voltage"):
-        coarse, fine = rows[quantity, 50], rows[quantity, 10]
-        assert fine["max_error"] < 1e-4 * fine["peak"]
-        assert fine["max_error"] < coarse["max_error"] / 12
+    rows = study.sag_cases()
+    assert len(rows) == 4
+    for row in rows:
+        share = {50: 5e-4, 10: 7e-5}[round(row["dt_s"] * 1e6)]
+        assert row["max_error"] < min(share, study.limit(row)) * row["peak"]
 
 
 @pytest.fixture(scope="module")

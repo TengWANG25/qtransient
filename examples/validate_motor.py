@@ -6,7 +6,10 @@ of each cage have inductances that change with the angle of the rotor. Together 
 the grid they form one system of differential equations, which SciPy solves with a
 tolerance of 1e-11 and without a fixed time step. The model of the package uses flux
 linkages as space vectors instead, and the two share no code.
-docs/induction_motor.md explains the cases.
+
+In two more cases the motor runs beside diode bridges, at a bus whose voltage nothing
+can change. So the bridges must not change its reactive power, which has to be that of
+the equivalent circuit. docs/induction_motor.md explains the cases.
 """
 from __future__ import annotations
 
@@ -87,6 +90,9 @@ class Plant:
             wave.before_start = qt.sine(self.volts * self.size[k](0.0), 60, 90 - degrees(AXES[k]))
             net.add_voltage_source(f"V{phase}", f"s{phase}", "0", wave, r_series=self.grid_r)
             net.add_inductor(f"L{phase}", f"s{phase}", phase, self.grid_l)
+        return self.add_motor(net)
+
+    def add_motor(self, net):
         first = self.load[0][1]
         return net.add_induction_motor(
             "M", list(PHASES), rated_va=self.va, rated_v=self.line_v, frequency_hz=60, poles=self.poles,
@@ -200,10 +206,31 @@ CASES = {
 }
 QUANTITIES = {"amps": ("phase current", "A"), "volts": ("voltage", "V"), "torque": ("torque", "N m"),
               "speed": ("speed", "rpm")}
+BRIDGES = {"beside a diode bridge": 1, "beside five diode bridges": 5}
+
+
+def beside_bridges(bridges, dt, end=0.4):
+    """Reactive power of a loaded 1000 hp motor beside diode bridges, all at ideal sources, and its exact value."""
+    plant = Plant(**LARGE, end=end, size=(ON,) * 3, load=[(0.0, 0.8)], grid_va=1e9, x_over_r=5.0, speed=True)
+    ohm, net = plant.line_v ** 2 / plant.va, qt.Circuit("motor beside diode bridges")
+    for k, phase in enumerate(PHASES):
+        net.add_voltage_source(f"V{phase}", phase, "0", qt.sine(plant.volts, 60, 90 - degrees(AXES[k])))
+    plant.add_motor(net)
+    for n in range(bridges):
+        ends = [f"{phase}{n}" for phase in PHASES]
+        for phase, node in zip(PHASES, ends):
+            net.add_inductor(f"X{node}", phase, node, 0.05 * ohm / W)
+        net.add_rectifier(f"D{n}", ends, f"plus{n}", f"minus{n}")
+        net.add_capacitor(f"C{n}", f"plus{n}", f"minus{n}", 3 / ohm / W)
+        net.add_resistor(f"R{n}", f"plus{n}", f"minus{n}", (2 + 0.13 * n) * ohm)
+        net.add_resistor(f"G{n}", f"minus{n}", "0", 1e5 * ohm)
+    run = qt.simulate(net, dt, end, start="steady")
+    six_cycles = round(0.1 / dt)
+    return run, run.signals["M.q"][-six_cycles:].mean(), plant.phasors(plant.speed)["power"].imag * plant.va
 
 
 def rows(steps=STEPS):
-    """Largest errors of the package against the differential equations."""
+    """Largest errors of the package against the differential equations and the equivalent circuit."""
     out = []
     for name, case in CASES.items():
         times = GRID * np.arange(1, round(case.end / GRID) + 1)
@@ -214,6 +241,11 @@ def rows(steps=STEPS):
             out += [dict(case=name, reference="differential equations", quantity=quantity, unit=unit, dt_s=dt,
                          max_error=float(np.abs(ours[key] - exact[key]).max()), peak=float(np.abs(exact[key]).max()),
                          solves=run.solver["solves"]) for key, (quantity, unit) in QUANTITIES.items()]
+    for name, bridges in BRIDGES.items():
+        for dt in steps:
+            run, power, exact = beside_bridges(bridges, dt)
+            out.append(dict(case=name, reference="equivalent circuit", quantity="reactive power", unit="var", dt_s=dt,
+                            max_error=float(abs(power - exact)), peak=float(exact), solves=run.solver["solves"]))
     return out
 
 

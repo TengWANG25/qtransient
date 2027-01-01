@@ -356,15 +356,20 @@ def row(case, reference, quantity, unit, run, error, peak):
                 factorizations=run.solver["factorizations"])
 
 
+def limit(r):
+    """Largest error that a row may have, as a share of the peak value. It falls with the square of the time step."""
+    factor = {("constant DC current", "line current"): 0.1, ("constant DC current", "overlap"): 2,
+              ("sag", "line current"): 5, ("sag", "DC voltage"): 1}[r["case"], r["quantity"]]
+    return factor * (W * r["dt_s"]) ** 2
+
+
 def study():
     """One row per case, quantity and time step."""
     rows = [r for dt in STEPS for r in constant_current_case(dt)] + sag_cases()
-    for key in dict.fromkeys((r["case"], r["quantity"]) for r in rows):
-        first, *_, last = (r for r in rows if (r["case"], r["quantity"]) == key)
-        # Second order would divide the error by the square of this ratio.
-        if last["max_error"] > first["max_error"] / (first["dt_s"] / last["dt_s"]) ** 1.5:
-            raise ArithmeticError(f"{', '.join(key)}: error {first['max_error']:.3g} at {first['dt_s']:g} s, "
-                                  f"but still {last['max_error']:.3g} at {last['dt_s']:g} s")
+    for r in rows:
+        if r["max_error"] > limit(r) * r["peak"]:
+            raise ArithmeticError(f"{r['case']}, {r['quantity']}: error {r['max_error']:.3g} at {r['dt_s']:g} s is "
+                                  f"above {limit(r) * r['peak']:.3g}")
     return rows
 
 
