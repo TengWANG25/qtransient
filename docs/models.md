@@ -211,7 +211,7 @@ The iteration starts from values that are extrapolated from the last four sample
 
 The currents $i_0$ are extrapolated from the last samples. So $i - i_0$ is small, and $Z$ does not amplify the error of a quantum solver.
 
-**Discrete changes.** If `update` or a control changes a model, its currents are discontinuous. The next step then starts with the same [short backward Euler steps](control.md#how-a-change-is-computed) as after a switching operation. Solvers other than the default one take two half steps instead, which need no new matrix.
+**Discrete changes.** If `update` or a control changes a model, its currents are discontinuous. The next step then begins [like one after a switching operation](control.md#how-a-change-is-computed). Solvers other than the default one take two half steps instead, which need no new matrix.
 
 **Discontinuous equations.** Do not write a current that is discontinuous in the voltage, such as `10 if v > 300 else 0`. At the threshold the equations may have no solution. The run then continues with the values of one side and ends with a warning. Use `update` for such logic.
 
@@ -227,15 +227,15 @@ These are the largest errors:
 
 | Time step | Motor, current | Motor, torque | Servers, voltage | Arrester, voltage | Arrester, energy |
 | --- | --- | --- | --- | --- | --- |
-| 50 µs | 0.12 A | 0.10 N m | 0.36 V | 16 kV | 422 J |
-| 20 µs | 0.020 A | 0.016 N m | 0.058 V | 2.7 kV | 68 J |
-| 10 µs | 0.0049 A | 0.0041 N m | 0.014 V | 0.65 kV | 17 J |
-| 5 µs | 0.0013 A | 0.0010 N m | 0.0037 V | 0.16 kV | 4.3 J |
+| 50 µs | 0.035 A | 0.11 N m | 0.36 V | 16 kV | 438 J |
+| 20 µs | 0.016 A | 0.017 N m | 0.058 V | 2.7 kV | 71 J |
+| 10 µs | 0.0054 A | 0.0042 N m | 0.015 V | 0.66 kV | 18 J |
+| 5 µs | 0.0014 A | 0.0011 N m | 0.0038 V | 0.16 kV | 4.4 J |
 | Largest value | 559 A | 1,068 N m | 485 V | 321 kV | 27.6 kJ |
 
-The method is second order: half the time step reduces the errors by about a factor of four. The [recorded results](../benchmarks/models.csv) also hold the other quantities and the runs with HHL.
+The method is second order: half the time step reduces the errors by about a factor of four, as soon as it resolves the fastest transients of the circuit. The [recorded results](../benchmarks/models.csv) also hold the other quantities and the runs with HHL.
 
-A control that reads the voltage and sets a current source acts one time step late. At 20 µs the current of the servers is then off by 4.6 A instead of 0.024 A, and the error shrinks only in proportion to the time step.
+A control that reads the voltage and sets a current source acts one time step late. At 20 µs the current of the servers is then off by 4.6 A instead of 0.026 A, and the error shrinks only in proportion to the time step.
 
 The [tests](../tests/test_models.py) also compare
 

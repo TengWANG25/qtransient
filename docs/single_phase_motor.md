@@ -174,9 +174,9 @@ The [validation script](../examples/validate_single_phase_motor.py) solves the m
 
 | Time step | Current, start | Speed, start | Current, sag | Torque, sag | Current, hundred | Voltage, hundred |
 | --- | --- | --- | --- | --- | --- | --- |
-| 50 µs | 0.032 A | 0.47 rpm | 0.23 A | 0.20 N m | 1.9 A | 0.056 V |
-| 20 µs | 0.0052 A | 0.076 rpm | 0.036 A | 0.032 N m | 0.30 A | 0.0090 V |
-| 10 µs | 0.0013 A | 0.019 rpm | 0.0091 A | 0.0079 N m | 0.075 A | 0.0023 V |
+| 50 µs | 0.032 A | 0.47 rpm | 0.23 A | 0.20 N m | 1.9 A | 0.055 V |
+| 20 µs | 0.0052 A | 0.076 rpm | 0.036 A | 0.032 N m | 0.30 A | 0.0089 V |
+| 10 µs | 0.0013 A | 0.019 rpm | 0.0090 A | 0.0079 N m | 0.075 A | 0.0023 V |
 | 5 µs | 0.00034 A | 0.0051 rpm | 0.0023 A | 0.0020 N m | 0.019 A | 0.00061 V |
 | Largest value | 122 A | 3,744 rpm | 220 A | 87.5 N m | 6.95 kA | 317 V |
 

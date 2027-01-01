@@ -6,7 +6,7 @@
 <tr><td><a href="repo:docs/pscad.md">Line with two sections and an RLC circuit</a>, nine runs</td><td>10 to 50 µs</td><td>under 1e-12 V</td></tr>
 <tr><td><a href="repo:docs/transformer.md#against-pscad">Three-phase transformer</a> in seven vector groups, eight runs</td><td>50 µs</td><td>2.3 µV of 187 kV</td></tr>
 <tr><td><a href="repo:docs/line.md#against-pscad">Transmission line</a>, six runs</td><td>50 µs</td><td>1.2 µV of 420 kV</td></tr>
-<tr><td><a href="repo:docs/rectifier.md#against-pscad">Diode rectifiers</a>, six circuits</td><td>20 µs</td><td>0.38 A of 1.24 kA</td></tr>
+<tr><td><a href="repo:docs/rectifier.md#against-pscad">Diode rectifiers</a>, six circuits</td><td>20 µs</td><td>0.45 A of 1.24 kA</td></tr>
 <tr><td><a href="repo:docs/grid_following.md#against-pscad">Grid-following inverter</a> during a voltage sag</td><td>20 µs</td><td>29 A of 1.90 kA</td></tr>
 <tr><td><a href="repo:docs/grid_forming.md#against-pscad">Grid-forming inverter</a> during a voltage sag</td><td>20 µs</td><td>194 A of 2.08 kA</td></tr>
 <tr><td><a href="repo:docs/battery.md#against-pscad">Battery storage</a> at the limit of its DC voltage</td><td>20 µs</td><td>34 A of 1.39 kA</td></tr>
@@ -19,21 +19,21 @@
 <p>The state equations of each circuit are solved independently, with matrix exponentials or with the adaptive solver DOP853 of SciPy.</p>
 <div class="table" tabindex="0"><table>
 <thead><tr><th>Case</th><th>Time step</th><th>Largest difference</th></tr></thead><tbody>
-<tr><td><a href="repo:docs/control.md#checks">DC converter in closed loop</a></td><td>0.5 µs</td><td>0.16 mV of 12 V</td></tr>
-<tr><td><a href="repo:docs/transformer.md#checks">Ground fault behind a transformer</a> 13.8 kV/480 V</td><td>20 µs</td><td>0.42 A of 89.6 kA</td></tr>
+<tr><td><a href="repo:docs/control.md#checks">DC converter in closed loop</a></td><td>0.5 µs</td><td>7 µV of 12 V</td></tr>
+<tr><td><a href="repo:docs/transformer.md#checks">Ground fault behind a transformer</a> 13.8 kV/480 V</td><td>20 µs</td><td>0.44 A of 89.6 kA</td></tr>
 <tr><td><a href="repo:docs/line.md#choose-the-time-step">230 kV line</a> that trips and recloses</td><td>10 µs</td><td>3.2 A of 1.94 kA</td></tr>
-<tr><td><a href="repo:docs/steady_start.md#checks">Such a line from its steady state</a></td><td>10 µs</td><td>2.8 A of 1.92 kA</td></tr>
-<tr><td><a href="repo:docs/rectifier.md#choose-the-time-step">Diode rectifier</a> during a voltage sag</td><td>10 µs</td><td>0.13 A of 2.40 kA</td></tr>
+<tr><td><a href="repo:docs/steady_start.md#checks">Such a line from its steady state</a></td><td>10 µs</td><td>2.7 A of 1.92 kA</td></tr>
+<tr><td><a href="repo:docs/rectifier.md#choose-the-time-step">Diode rectifier</a> during a voltage sag</td><td>20 µs</td><td>0.17 A of 2.40 kA</td></tr>
 <tr><td><a href="repo:docs/grid_following.md#choose-the-time-step">Grid-following inverter</a> during a voltage sag</td><td>20 µs</td><td>0.21 A of 1.90 kA</td></tr>
 <tr><td><a href="repo:docs/grid_forming.md#choose-the-time-step">Grid-forming inverter</a> during a voltage sag</td><td>20 µs</td><td>0.045 A of 2.08 kA</td></tr>
 <tr><td><a href="repo:docs/battery.md#choose-the-time-step">Battery storage</a> at the limit of its DC voltage</td><td>20 µs</td><td>0.054 A of 1.39 kA</td></tr>
 <tr><td><a href="repo:docs/induction_motor.md#choose-the-time-step">Induction motor</a>, start</td><td>20 µs</td><td>0.013 A of 449 A</td></tr>
 <tr><td><a href="repo:docs/single_phase_motor.md#choose-the-time-step">Single-phase motor</a> during a voltage sag</td><td>20 µs</td><td>0.036 A of 220 A</td></tr>
 <tr><td><a href="repo:docs/composite_load.md#choose-the-time-step">Composite load</a> whose air conditioners stall during a voltage sag</td><td>20 µs</td><td>0.074 A of 558 A</td></tr>
-<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a> that changes to its batteries in a voltage dip</td><td>20 µs</td><td>0.31 A of 888 A</td></tr>
+<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a> that changes to its batteries in a voltage dip</td><td>20 µs</td><td>0.30 A of 888 A</td></tr>
 <tr><td><a href="repo:docs/synchronous_generator.md#choose-the-time-step">Synchronous generator</a> that picks up a load</td><td>20 µs</td><td>0.099 A of 4.30 kA</td></tr>
 <tr><td><a href="repo:docs/generator_controls.md#checks">Five generators</a> with saturation, detailed controls and stabilizers</td><td>50 µs</td><td>2.0 A of 152 kA</td></tr>
-<tr><td><a href="repo:docs/models.md#checks">User-defined model</a> of an induction motor</td><td>20 µs</td><td>0.020 A of 559 A</td></tr>
+<tr><td><a href="repo:docs/models.md#checks">User-defined model</a> of an induction motor</td><td>20 µs</td><td>0.016 A of 559 A</td></tr>
 </tbody></table></div>
 <h2 id="psse">PSS/E</h2>
 <div class="table" tabindex="0"><table>
@@ -47,7 +47,7 @@
 <thead><tr><th>Case</th><th>Time step</th><th>Largest difference</th></tr></thead><tbody>
 <tr><td><a href="repo:docs/spice.md">Line with two sections</a>, energized with 1 V</td><td>5 µs</td><td>5.4 mV</td></tr>
 <tr><td><a href="repo:docs/inverter_spice.md">PWM inverter</a></td><td>5 µs</td><td>27 mA</td></tr>
-<tr><td><a href="repo:docs/control.md#checks">Three-phase diode rectifier</a></td><td>20 µs</td><td>9 mV of 670 V</td></tr>
+<tr><td><a href="repo:docs/control.md#checks">Three-phase diode rectifier</a></td><td>20 µs</td><td>10 mV of 670 V</td></tr>
 </tbody></table></div>
 <h2 id="power-flow">Power flow and phasor programs</h2>
 <div class="table" tabindex="0"><table>

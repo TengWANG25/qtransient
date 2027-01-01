@@ -230,13 +230,13 @@ The [validation script](../examples/validate_grid_forming.py) solves the same in
 
 | Time step | Current, short circuit | Voltage, short circuit | Current, sag | Voltage, sag | Current, one phase | Current, empty battery |
 | --- | --- | --- | --- | --- | --- | --- |
-| 50 µs | 19 A | 2.1 V | 0.29 A | 0.15 V | 0.80 A | 0.17 A |
-| 20 µs | 4.5 A | 0.21 V | 0.045 A | 0.025 V | 0.13 A | 0.028 A |
-| 10 µs | 1.1 A | 0.063 V | 0.011 A | 0.0062 V | 0.030 A | 0.0071 A |
-| 5 µs | 0.30 A | 0.017 V | 0.0033 A | 0.0016 V | 0.0078 A | 0.0018 A |
+| 50 µs | 22 A | 1.9 V | 0.29 A | 0.15 V | 0.80 A | 0.17 A |
+| 20 µs | 4.0 A | 0.25 V | 0.045 A | 0.025 V | 0.13 A | 0.028 A |
+| 10 µs | 1.3 A | 0.069 V | 0.011 A | 0.0062 V | 0.030 A | 0.0070 A |
+| 5 µs | 0.34 A | 0.018 V | 0.0033 A | 0.0016 V | 0.0078 A | 0.0018 A |
 | Largest value | 2.29 kA | 419 V | 2.08 kA | 407 V | 2.03 kA | 1.46 kA |
 
-The method is second order, and a step of 50 µs is enough for most runs. The error in the short circuit comes from the discharge of the filter capacitors, whose time constant is only 78 µs. Before and after the fault the current in this run is at most 0.22 A off at 50 µs.
+The method is second order, and a step of 50 µs is enough for most runs. The error in the short circuit comes from the discharge of the filter capacitors, whose time constant is only 78 µs. Before the fault and from 5 ms after its end on the current in this run is at most 0.17 A off at 50 µs.
 
 ## The model
 

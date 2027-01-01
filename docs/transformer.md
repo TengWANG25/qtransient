@@ -139,8 +139,8 @@ The [validation script](../examples/validate_transformer.py) energizes two trans
 
 | Case, at a 20 µs step | Fault current | Line current, high side | Phase voltage, low side |
 | --- | --- | --- | --- |
-| 230/33 kV, `YNd1`, all losses, unbalanced load | 0.07 A of 4.15 kA | 0.07 A of 572 A | 11 V of 46 kV |
-| 13.8 kV/480 V, `Dyn1`, fault through 1 mΩ | 0.42 A of 89.6 kA | 0.009 A of 1.86 kA | 0.03 V of 402 V |
+| 230/33 kV, `YNd1`, all losses, unbalanced load | 0.08 A of 4.15 kA | 0.08 A of 572 A | 13 V of 46 kV |
+| 13.8 kV/480 V, `Dyn1`, fault through 1 mΩ | 0.44 A of 89.6 kA | 0.009 A of 1.86 kA | 0.03 V of 402 V |
 
 Half the step makes these differences three to four times smaller.
 

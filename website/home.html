@@ -72,15 +72,15 @@
 <thead><tr><th>Element</th><th>Exact solution</th><th>PSCAD/EMTDC 5.0.2</th></tr></thead>
 <tbody>
 <tr><td><a href="repo:docs/line.md#choose-the-time-step">Transmission line</a></td><td>3.2 A of 1.94 kA at 10 µs</td><td>1.2 µV of 420 kV at 50 µs</td></tr>
-<tr><td><a href="repo:docs/transformer.md#checks">Transformer</a></td><td>0.42 A of 89.6 kA</td><td>2.3 µV of 187 kV at 50 µs</td></tr>
-<tr><td><a href="repo:docs/rectifier.md#choose-the-time-step">Diode rectifier</a></td><td>0.13 A of 2.40 kA at 10 µs</td><td>0.38 A of 1.24 kA</td></tr>
+<tr><td><a href="repo:docs/transformer.md#checks">Transformer</a></td><td>0.44 A of 89.6 kA</td><td>2.3 µV of 187 kV at 50 µs</td></tr>
+<tr><td><a href="repo:docs/rectifier.md#choose-the-time-step">Diode rectifier</a></td><td>0.17 A of 2.40 kA</td><td>0.45 A of 1.24 kA</td></tr>
 <tr><td><a href="repo:docs/grid_following.md#choose-the-time-step">Grid-following inverter</a></td><td>0.21 A of 1.90 kA</td><td>29 A of 1.90 kA</td></tr>
 <tr><td><a href="repo:docs/grid_forming.md#choose-the-time-step">Grid-forming inverter</a></td><td>0.045 A of 2.08 kA</td><td>194 A of 2.08 kA</td></tr>
 <tr><td><a href="repo:docs/battery.md#choose-the-time-step">Battery storage</a></td><td>0.054 A of 1.39 kA</td><td>34 A of 1.39 kA</td></tr>
 <tr><td><a href="repo:docs/induction_motor.md#choose-the-time-step">Induction motor</a></td><td>0.013 A of 449 A</td><td>2.4 A of 445 A</td></tr>
 <tr><td><a href="repo:docs/single_phase_motor.md#choose-the-time-step">Single-phase motor</a></td><td>0.036 A of 220 A</td><td>not compared</td></tr>
 <tr><td><a href="repo:docs/composite_load.md#choose-the-time-step">Composite load</a></td><td>0.074 A of 558 A</td><td>not compared</td></tr>
-<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a></td><td>0.31 A of 888 A</td><td>4.7 MW of 57 MW at 50 µs</td></tr>
+<tr><td><a href="repo:docs/data_center.md#choose-the-time-step">Data center</a></td><td>0.30 A of 888 A</td><td>4.7 MW of 57 MW at 50 µs</td></tr>
 <tr><td><a href="repo:docs/synchronous_generator.md#choose-the-time-step">Synchronous generator</a></td><td>0.099 A of 4.30 kA</td><td>59 A of 3.60 kA</td></tr>
 </tbody></table></div>
 <p>In PSCAD the control blocks act one step late, and the machines use the voltage of the step before. This causes the larger differences in the last column, which shrink with the step. The data center is compared with <a href="repo:docs/data_center.md#against-pscad">a model of 40 power supplies and 40 drives</a>. Networks and generators from grid files are compared with PSS/E, ANDES and PYPOWER. See <a href="validation.html">all comparisons</a>.</p>

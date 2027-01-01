@@ -183,10 +183,10 @@ The [validation script](../examples/validate_steady_start.py) compares four runs
 
 | Run at a 20 µs step | Largest error before the fault | Largest error in the whole run | From rest |
 | --- | --- | --- | --- |
-| 230 kV line without a load. It trips for a fault and recloses | 4 µA of 64.5 A | 7.8 A of 1.92 kA | 2.0 s |
-| 230/33 kV transformer with a ground fault | 9.4 mV of 30.2 kV | 0.73 V of 46.1 kV | 0.8 ms |
-| 13.8 kV/480 V transformer with a bolted fault | 0.07 mV of 390 V | 0.42 A of 89.6 kA | 0.5 ms |
-| 48 V feeder with a fault that clears | under 1e-12 V of 44.3 V | 33 mV of 79.1 V | 8.3 ms |
+| 230 kV line without a load. It trips for a fault and recloses | 4 µA of 64.5 A | 7.5 A of 1.92 kA | 2.0 s |
+| 230/33 kV transformer with a ground fault | 9.4 mV of 30.2 kV | 0.93 V of 46.1 kV | 0.8 ms |
+| 13.8 kV/480 V transformer with a bolted fault | 0.07 mV of 390 V | 0.44 A of 89.6 kA | 0.5 ms |
+| 48 V feeder with a fault that clears | under 1e-12 V of 44.3 V | 37 mV of 79.1 V | 8.3 ms |
 
 The [recorded results](../benchmarks/steady_start.csv) hold four time steps and more quantities. The errors shrink with the step. Without a fault each of these networks repeats its samples for one second within 2e-9 of the peak.
 

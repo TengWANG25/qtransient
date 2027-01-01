@@ -313,15 +313,15 @@ The [validation script](../examples/validate_data_center.py) solves the equation
 
 | Time step | Current, all phases to 35 % | Voltage, all phases | Current, one phase to ground | Voltage, one phase |
 | --- | --- | --- | --- | --- |
-| 100 µs | 27 A | 4.1 V | 27 A | 11 V |
-| 50 µs | 3.3 A | 0.74 V | 4.1 A | 1.6 V |
-| 20 µs | 0.31 A | 0.089 V | 0.38 A | 0.17 V |
-| 10 µs | 0.067 A | 0.02 V | 0.069 A | 0.031 V |
+| 100 µs | 27 A | 4.0 V | 28 A | 11 V |
+| 50 µs | 3.3 A | 0.74 V | 4.2 A | 1.7 V |
+| 20 µs | 0.30 A | 0.088 V | 0.35 A | 0.15 V |
+| 10 µs | 0.059 A | 0.019 V | 0.055 A | 0.023 V |
 | Largest value | 888 A | 479 V | 960 A | 499 V |
 
 The method is second order. 50 µs are enough for most runs. For long runs of whole grids 100 µs do, with errors up to 3 % in the first milliseconds after a fault.
 
-With `qt.VFD()` the errors are of the same size. At 50 µs they are 3.1 A and 1.4 V in the first fault, and 3.1 A and 1.9 V in the second one.
+With `qt.VFD()` the errors are of the same size. At 50 µs they are 2.7 A and 1.1 V in the first fault, and 3.8 A and 1.9 V in the second one.
 
 ## The model
 
@@ -438,7 +438,6 @@ These are medians of seven runs with 2,000 steps, for the grid of five runs with
 - **All power supplies act alike.** A real data center has many of them, which do not cease at the same instant. Several data centers with different data at one bus come closer.
 - **No DC links and batteries in detail.** The battery gives what the grid does not, for as long as it takes. For one converter with its DC link, use [`add_grid_following_inverter` and `add_battery`](battery.md).
 - **One bridge for all drives.** With `qt.VFD()` all drives act alike, and their harmonics add up. In a real data center drives with different loads and reactors, and transformers with different vector groups, cancel a part of them. The speed and the torque of the motors are not in the model. Their power stays constant as long as the inverters can carry the current.
-- **Motors beside a diode bridge.** Each change of a diode takes a little of the flux of an [induction motor](induction_motor.md) at the same bus. In our example the motor takes 1 % more reactive power than it should at a time step of 46 µs, 0.3 % at 23 µs and 0.1 % at 12 µs.
 - **No backup generators.** They need more than 5 s to start according to NERC's reference (page 10), and they do not feed the grid.
 - **No switching ripple.** The rectifiers of the power supplies draw sinusoidal currents. Harmonics come only from `qt.VFD()`.
 - **Motors directly at the grid** are missing. Add an [induction motor](induction_motor.md) or a [composite load](composite_load.md) at the same bus.
