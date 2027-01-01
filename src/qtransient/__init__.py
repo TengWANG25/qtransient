@@ -41,7 +41,7 @@ from .linsolve import (
     SeekingShots, TimeModel, refine, simulate_refinement, tomography,
 )
 
-__version__ = "1.0.0rc13"
+__version__ = "1.0.0rc14"
 
 __all__ = [
     "Circuit",
