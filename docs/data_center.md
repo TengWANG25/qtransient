@@ -180,7 +180,7 @@ Drives with `qt.VFD()` have these values instead of those for the cooling:
 | --- | --- | --- |
 | Line reactors | 3 % reactance | [ABB](https://library.e.abb.com/public/0ef4e62fd124463eafcf33d55b741b15/Harmonics_in_HVAC_applications_EN_REV%20A.pdf) names 3 to 5 % (page 8) |
 | DC capacitors | Energy for 30 ms at rated power, 143 µF per kilowatt at 480 V | 75 to 360 µF per kilowatt in [published drives](https://mdpi.com/1996-1073/14/24/8257) |
-| Inverters stop | Below 0.65 per unit of DC voltage | 430 V for 480 V drives of [Schneider](https://www.se.com/us/en/faqs/FA332668), which is 0.66, and 380 V for 480 V drives of [Yaskawa](https://www.manualslib.com/manual/2908851/Yaskawa-Ga800.html?page=494), which is 0.59 |
+| Inverters stop | Below 0.65 per unit of DC voltage | 430 V for drives of [Schneider](https://www.se.com/us/en/faqs/FA332668) at 480 V, which is 0.66, and 380 V for the 400 V class of [Yaskawa](https://www.manualslib.com/manual/2908851/Yaskawa-Ga800.html?page=494), which is 0.59 at 480 V |
 | Inverters start again | Above 0.9 per unit, after 60 s, ramp of 30 s | The standard tier in PERC Studio, as above |
 | Largest current | 1.1 per unit | [ABB](https://library.e.abb.com/public/02954f20cb09454ebf48714102f27d0b/Sizing_VFDs_for_HVAC_Applications_Based_on_the_NEC.pdf) allows 110 % for one minute for pumps and fans |
 
@@ -341,7 +341,7 @@ $$
 I_p = \frac{P}{V} \left( \frac{V}{V_0} \right)^{n_P}
 $$
 
-stays within its limits, and $I_q$ follows from the reactive power in the same way. Times the connected share it reaches the rectifiers with the time constant `tt_s`. So the power stays constant in a shallow dip, and below 0.8 per unit of voltage it falls with the voltage. If the bus has more reactive power at the start than the power factors explain, the rest is a constant reactive current that comes and goes with the load, as in PERC1.
+stays within its limits, and $I_q$ follows from the reactive power in the same way. Times the connected share it reaches the rectifiers with the time constant `tt_s`. So the power stays constant in a shallow dip, and below 0.8 per unit of voltage it falls with the voltage. If the bus has more reactive power at the start than the power factors explain, the rest is a constant reactive current that comes and goes with the load, as in PERC1. With `qt.VFD()` it belongs to the IT equipment alone, because the reactive power of a diode bridge follows from its voltage.
 
 ### Rectifiers
 
