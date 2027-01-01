@@ -2,7 +2,7 @@
 
 `qt.simulate` also runs circuits that change during the run. There are three ways to change one, and they work together.
 
-- **Events** happen at times known before the run: `events=[qt.SwitchEvent(8e-3, "fault", True)]`.
+- **Events** happen at times known before the run: `events=[qt.SwitchEvent(8e-3, "fault", True)]`. An opening can also [wait for a current zero](#plan-a-breaker-operation).
 - **Controls** are Python functions. The simulator calls them after every sample. They read voltages and currents and act on switches, resistors and sources.
 - **Diodes** turn on and off by themselves.
 
@@ -68,6 +68,42 @@ A control takes one argument. We call it `now`, because it stands for the circui
 **Sources.** A source that a control sets moves in a straight line and reaches the value at the next sample. It therefore follows the control one time step late. A [user-defined model](models.md) has no such delay.
 
 **Results.** `run.events` lists every change of a switch, resistor or diode with its exact time. `run.signals` holds the recorded values. Each one stays until the next. For long runs of large networks [choose which other results the run keeps](case_to_circuit.md#large-networks).
+
+## Plan a breaker operation
+
+An AC breaker interrupts a current at one of its zeros, some time after its contacts part. `at_current_zero=True` lets an event do the same: the switch waits from the time of the event until its current is zero. Here a breaker clears a fault after three cycles. The capacitor is the stray capacitance of the bus.
+
+```python
+import qtransient as qt
+
+net = qt.Circuit("13.8 kV bus")
+net.add_voltage_source("V", "source", "0", qt.sine(11.3e3, 60), r_series=0.05)
+net.add_inductor("L", "source", "bus", 1.7e-3)
+net.add_capacitor("C", "bus", "0", 0.1e-6)
+net.add_resistor("load", "bus", "0", 1000)
+net.add_switch("breaker", "bus", "feeder")
+net.add_switch("fault", "feeder", "0", on_ohm=0.01, closed=False)
+
+for wait in (True, False):
+    run = qt.simulate(net, dt=2e-6, t_end=0.1, start="steady", events=[
+        qt.SwitchEvent(20e-3, "fault", True),
+        qt.SwitchEvent(70e-3, "breaker", False, at_current_zero=wait)])
+    print(f"{wait}: opens at {1e3 * run.events[-1].time_s:.2f} ms, "
+          f"up to {abs(run.v('bus')).max() / 1e3:.0f} kV")
+```
+
+```text
+True: opens at 70.49 ms, up to 20 kV
+False: opens at 70.00 ms, up to 366 kV
+```
+
+Without the option the switch cuts off 3.2 kA at once. The inductance of the grid drives this current on into the small capacitor, and the voltage rises to 32 times the peak of the source. With the option there is no current left to drive, and the voltage of the bus swings to 1.8 times this peak. PSCAD's [breaker](https://www.pscad.com/webhelp-v502-ol/Master_Library_Models/Breakers_And_Faults/Breakers/1p_break.htm) waits as well if *Open Possible at any Current?* is set to *No*.
+
+- **Three phases.** Every pole is a switch of its own. Give each one an event, and each opens at the zero of its own current.
+- **While it waits.** A later event for the same switch counts. One that closes it cancels the opening, and one without the option opens it at once.
+- **No zero.** A DC current may have no zero, and neither may one that only dies out. Then the switch stays closed, and a warning at the end of the run names it.
+
+The option needs version 1.0.0rc16 or later. If the time of the opening depends on the run, use `now.trip` in a control.
 
 ## Trip a breaker
 
@@ -178,7 +214,7 @@ If a change leaves less than half of its step, the five solutions are too close 
 
 ## Checks
 
-The [validation script](../examples/validate_control.py) compares seven cases with solutions that do not use the package's equations. The [recorded results](../benchmarks/control.csv) hold every time step.
+The [validation script](../examples/validate_control.py) compares eight cases with solutions that do not use the package's equations. The [recorded results](../benchmarks/control.csv) hold every time step.
 
 | Case | Compared with | Step | Largest difference |
 | --- | --- | ---: | --- |
@@ -186,17 +222,18 @@ The [validation script](../examples/validate_control.py) compares seven cases wi
 | PWM inverter with a delta load | Closed form | 20 µs | 1.3 mA of 6.7 A |
 | Half-wave rectifier | Closed form | 20 µs | 30 µA of 7.2 A |
 | Breaker after a fault | Closed form | 20 µs | 30 mA of 6.9 kA, opening time within 6 ns |
+| Planned opening at a current zero, voltage of the bus | Matrix exponentials | 2 µs | 0.12 kV of 20 kV |
 | 48 V to 12 V converter in closed loop | Matrix exponentials | 0.5 µs | 41 µA of 67 A, 7 µV of 12 V |
 | The same converter at light load | Matrix exponentials | 0.5 µs | 0.24 mA of 67 A, 9 µV of 13 V |
 | Three-phase diode rectifier | ngspice 42 | 20 µs | 10 mV of 670 V, 10 mA of 217 A |
 
 Half the step makes each difference at least three times smaller. `simulate_switched`, which uses backward Euler, is off by 1.56 V in the first case and by 104 mA in the second at the same step.
 
-The feeder and the inverter are the circuits of the [switching guide](switching.md) and the [inverter guide](inverter.md). For the converter, matrix exponentials carry the state from one switching instant to the next, and a root search finds where the diode turns off. The same control law runs on both sides. At light load the inductor current is zero during part of each period until the second load connects.
+The feeder and the inverter are the circuits of the [switching guide](switching.md) and the [inverter guide](inverter.md). The planned opening is the [example above](#plan-a-breaker-operation) with an event between two samples. For the converter, matrix exponentials carry the state from one switching instant to the next, and a root search finds where the diode turns off. The same control law runs on both sides. At light load the inductor current is zero during part of each period until the second load connects.
 
 ngspice runs the rectifier as a separate deck with Gear integration and a largest step of 0.5 µs. Behavioural current sources stand for the diodes. The sources rise within 5 ms, so nothing jumps at the start. In our trials ngspice stopped before the end with the trapezoidal method and with tighter tolerances, because its time step became too small.
 
-The [tests](../tests/test_control.py) also solve random diode networks for every combination of diode states and compare a control that does nothing with the fixed loop on four circuits.
+The [tests](../tests/test_control.py) also solve random diode networks for every combination of diode states and compare a control that does nothing with the fixed loop on four circuits. An event with `at_current_zero=True` has to give the same results as `now.trip` at the same sample, bit by bit.
 
 To repeat the study, run
 
@@ -220,7 +257,7 @@ These are the shortest times of 28 runs on one thread of a cloud machine with an
 
 - **Solver.** Events, diodes and controls that change a switch or a resistor need the default sparse LU solver. A control that only sets sources and set-points runs with every solver, also with a simulated [quantum solver](quantum_solvers.md). None of these runs takes a voltage tolerance. [`simulate_switched`](switching.md) accepts the quantum solvers and a voltage tolerance for events, but no controls.
 - **Samples.** A control sees the samples only. It misses an overcurrent that comes and goes between two of them. A diode that would conduct for less than a step can be missed as well.
-- **Current chopping.** `now.switch` opens a switch even if it carries current. If this current flows through an inductor and has no other path, it is forced to zero at once. The voltage spike in the samples then depends on the time step. Give the current a path, such as a diode, or use `now.trip`.
+- **Current chopping.** `now.switch` and a `SwitchEvent` open a switch even if it carries current. If this current flows through an inductor and has no other path, it is forced to zero at once. The voltage spike in the samples then depends on the time step. Give the current a path, such as a diode, or let the switch wait for a current zero with `now.trip` or [`at_current_zero=True`](#plan-a-breaker-operation).
 - **Jumps of a source.** A step in a waveform, such as `qt.step`, is not treated as a change. It enters as a ramp over one time step, and so do all sources at t = 0 in a run from rest. Connect the source with a switch instead, which can also close at t = 0.
 - **Wave fronts.** A jump that travels along a [transmission line](line.md) reaches the other end as a ramp of one time step. It is not treated as a change there.
 - **Ideal devices.** Switches and diodes have no switching losses, reverse recovery or dead time. A control can add a dead time by setting the edges of two switches apart.

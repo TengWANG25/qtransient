@@ -1,3 +1,7 @@
+# Unreleased
+
+- Let planned openings wait for a current zero. `qt.SwitchEvent(0.1, "breaker", False, at_current_zero=True)` opens the switch at the next zero of its current after 0.1 s, like an AC breaker. So a fault can begin and end with events alone, without a control function. An opening without the option still cuts the current off at once, which can raise the voltage far too high: in the example of the [guide](docs/control.md#plan-a-breaker-operation) to 366 kV instead of 20 kV. At a 2 µs step the voltage after the opening is within 0.12 kV of the exact solution. If no zero comes before the end of the run, a warning names the switch.
+
 # 1.0.0rc15 (1 January 2027)
 
 - Follow the curve of every wave when a diode or switch turns between two samples. Inductor currents, capacitor voltages and the states of machines at this instant used to lie on a straight line, so each change took a little of every wave. An induction motor beside a diode bridge therefore took 2.3 % too much reactive power at a 50 µs step. Now its error is 0.017 %, as without the bridge. See the [guide](docs/control.md#how-a-change-is-computed).

@@ -77,7 +77,7 @@ After 150 ms the motor is too slow to carry its load, so it stalls. It then draw
 
 ## Trip the motor or change its load
 
-A [control](control.md) reads the speed with `now.signal("M1.rpm")` and changes the load with `now.set("M1.load_pu", 0.5)`. To trip the motor, connect it through three switches and open them with `now.trip`, at the next zero of each current. The motor then coasts down. The flux of its rotor still induces a voltage at the terminals. This flux decays with a time constant of 0.16 s in the 50 hp motor and 2.2 s in the 1000 hp motor [below](#find-the-data-of-a-motor).
+A [control](control.md) reads the speed with `now.signal("M1.rpm")` and changes the load with `now.set("M1.load_pu", 0.5)`. To trip the motor, connect it through three switches and open them with `now.trip`, at the next zero of each current. At a known time an [event](control.md#plan-a-breaker-operation) can do the same. The motor then coasts down. The flux of its rotor still induces a voltage at the terminals. This flux decays with a time constant of 0.16 s in the 50 hp motor and 2.2 s in the 1000 hp motor [below](#find-the-data-of-a-motor).
 
 ## The arguments
 

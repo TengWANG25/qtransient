@@ -58,6 +58,7 @@ excludes device noise and the sampling cost of reconstructing voltages.
 - Events may arrive in any order. Changes to different resistors at the same boundary are simultaneous. Two assignments to one resistor at a boundary are an error. An event must occur before the end time.
 - Times close to nominal grid points use a relative tolerance of `1e-12` and absolute tolerance of `dt * 1e-12`. Off-grid times within eight floating-point spacings of the first time in a group are combined. Avoid very short intervals that can produce poorly conditioned nodal matrices.
 - `SwitchEvent` sets a resistor's connection. An open resistor has zero conductance and carries exactly zero current. Reclosing restores the last finite value. `ResistanceEvent` can change that value even when the resistor is disconnected.
+- `SwitchEvent(..., at_current_zero=True)` needs `qt.simulate`, which [finds the zero of the current](control.md#plan-a-breaker-operation) during the run. `simulate_switched` has to know all switching times beforehand.
 - A topology that leaves nodes without a conductive path to a fixed voltage or ground raises an error with the failing boundary time. Ideal shorts, changes to L or C, arbitrary node creation and state-triggered switching are outside this model.
 
 ## Change a finite shunt resistance
