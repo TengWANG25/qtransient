@@ -41,7 +41,7 @@ for name, stabilizer in {"without": None, "with": damper}.items():
 ```
 
 ```text
-without a stabilizer the rotor swings by 28.9 degrees in the first second and by 56.0 in the last one
+without a stabilizer the rotor swings by 28.9 degrees in the first second and by 55.9 in the last one
 with a stabilizer the rotor swings by 12.5 degrees in the first second and by 0.5 in the last one
 ```
 
@@ -246,10 +246,10 @@ These are the largest errors at a 50 µs step, and the range that each quantity 
 
 | Generator and controls | Current | Speed | Field voltage | Power of the turbine |
 | --- | --- | --- | --- | --- |
-| GENROU, EXST1, IEEEG1, IEEEST | 2.0 A of 152 kA | 0.0035 of 77 rpm | 0.00045 of 2.66 per unit | 1.1 kW of 29 MW |
+| GENROU, EXST1, IEEEG1, IEEEST | 2.0 A of 152 kA | 0.0034 of 77 rpm | 0.00045 of 2.66 per unit | 1.0 kW of 29 MW |
 | GENROE, ESAC1A, TGOV1, IEEEST | 1.9 A of 151 kA | 0.0025 of 73 rpm | 0.00021 of 4.67 per unit | 3.1 kW of 47 MW |
-| GENSAL, ESDC2A, HYGOV | 0.23 A of 21 kA | 0.0011 of 36 rpm | 0.00004 of 1.88 per unit | 0.15 kW of 4.1 MW |
-| GENSAE, ESDC1A, GAST | 0.29 A of 26 kA | 0.0027 of 79 rpm | 0.00007 of 1.03 per unit | 0.59 kW of 18 MW |
+| GENSAL, ESDC2A, HYGOV | 0.25 A of 21 kA | 0.0011 of 36 rpm | 0.00004 of 1.88 per unit | 0.15 kW of 4.1 MW |
+| GENSAE, ESDC1A, GAST | 0.32 A of 26 kA | 0.0027 of 79 rpm | 0.00007 of 1.03 per unit | 0.59 kW of 18 MW |
 | GENROU, SEXS fed by the bus, IEEEST | 1.9 A of 133 kA | 0.0015 of 50 rpm | 0.00027 of 2.94 per unit | constant |
 
 With twice the step the errors are four times as large. The [recorded results](../benchmarks/generator_controls.csv) hold all steps and quantities. The [PSS/E guide](psse.md#dynamic-data-against-psse) compares runs with results of PSS/E itself.

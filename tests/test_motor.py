@@ -97,13 +97,24 @@ def test_recorded_results(study):
     """The table holds every case, step and quantity, and the errors shrink with the square of the step."""
     with (EXAMPLES.parent / "benchmarks" / "motor.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
-    assert len(rows) == len(study.CASES) * len(study.STEPS) * len(study.QUANTITIES)
+    assert len(rows) == (len(study.CASES) * len(study.QUANTITIES) + len(study.BRIDGES)) * len(study.STEPS)
+    for case in study.BRIDGES:
+        errors = [float(r["max_error"]) / float(r["peak"]) for r in rows if r["case"] == case]
+        assert errors == sorted(errors, reverse=True) and errors[0] < 2e-3 and errors[-1] < errors[0] / 90
     for k in range(len(study.QUANTITIES)):
         for case in study.CASES:
             table = [r for r in rows if r["case"] == case][k::len(study.QUANTITIES)]
             steps, errors = (np.array([float(r[key]) for r in table]) for key in ("dt_s", "max_error"))
             assert tuple(steps) == study.STEPS and errors[0] < 1e-3 * float(table[0]["peak"])
             np.testing.assert_allclose(errors / errors[0], (steps / steps[0]) ** 2, rtol=0.15)
+
+
+@pytest.mark.parametrize("bridges, share", [(1, 2e-4), (5, 2e-3)])
+def test_diode_bridges_do_not_change_a_motor_at_ideal_sources(study, bridges, share):
+    """Every change of a diode cuts a step. That must not take anything of the flux of the motor."""
+    run, power, exact = study.beside_bridges(bridges, 50e-6)
+    assert len(run.events) > 280 * bridges
+    assert power == pytest.approx(exact, rel=share)
 
 
 def test_the_same_motor_as_a_model_of_a_user():

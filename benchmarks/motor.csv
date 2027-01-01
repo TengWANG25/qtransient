@@ -4,46 +4,54 @@ case,reference,quantity,unit,dt_s,max_error,peak,solves
 "start, one cage",differential equations,torque,N m,5e-05,0.134975,553.998,20003
 "start, one cage",differential equations,speed,rpm,5e-05,0.125928,1729.06,20003
 "start, one cage",differential equations,phase current,A,2e-05,0.0130419,448.868,50003
-"start, one cage",differential equations,voltage,V,2e-05,0.00297977,366.174,50003
+"start, one cage",differential equations,voltage,V,2e-05,0.00297976,366.174,50003
 "start, one cage",differential equations,torque,N m,2e-05,0.0216124,553.998,50003
 "start, one cage",differential equations,speed,rpm,2e-05,0.0201705,1729.06,50003
-"start, one cage",differential equations,phase current,A,1e-05,0.00327131,448.868,100003
-"start, one cage",differential equations,voltage,V,1e-05,0.000753593,366.174,100003
-"start, one cage",differential equations,torque,N m,1e-05,0.00541779,553.998,100003
-"start, one cage",differential equations,speed,rpm,1e-05,0.00506296,1729.06,100003
-"start, one cage",differential equations,phase current,A,5e-06,0.000828668,448.868,200003
+"start, one cage",differential equations,phase current,A,1e-05,0.0032713,448.868,100003
+"start, one cage",differential equations,voltage,V,1e-05,0.000753594,366.174,100003
+"start, one cage",differential equations,torque,N m,1e-05,0.00541778,553.998,100003
+"start, one cage",differential equations,speed,rpm,1e-05,0.00506295,1729.06,100003
+"start, one cage",differential equations,phase current,A,5e-06,0.000828667,448.868,200003
 "start, one cage",differential equations,voltage,V,5e-06,0.000197608,366.174,200003
 "start, one cage",differential equations,torque,N m,5e-06,0.00136912,553.998,200003
 "start, one cage",differential equations,speed,rpm,5e-06,0.0012861,1729.06,200003
-"sag of two phases, two cages",differential equations,phase current,A,5e-05,0.119147,263.329,16012
-"sag of two phases, two cages",differential equations,voltage,V,5e-05,0.208846,3387.22,16012
-"sag of two phases, two cages",differential equations,torque,N m,5e-05,2.55572,2623.95,16012
-"sag of two phases, two cages",differential equations,speed,rpm,5e-05,0.0893386,1771.24,16012
-"sag of two phases, two cages",differential equations,phase current,A,2e-05,0.019061,263.329,40012
-"sag of two phases, two cages",differential equations,voltage,V,2e-05,0.0335425,3387.22,40012
-"sag of two phases, two cages",differential equations,torque,N m,2e-05,0.409066,2623.95,40012
-"sag of two phases, two cages",differential equations,speed,rpm,2e-05,0.014302,1771.24,40012
-"sag of two phases, two cages",differential equations,phase current,A,1e-05,0.00476434,263.329,80012
-"sag of two phases, two cages",differential equations,voltage,V,1e-05,0.00849096,3387.22,80012
-"sag of two phases, two cages",differential equations,torque,N m,1e-05,0.102258,2623.95,80012
-"sag of two phases, two cages",differential equations,speed,rpm,1e-05,0.00357548,1771.24,80012
-"sag of two phases, two cages",differential equations,phase current,A,5e-06,0.00119039,263.329,160012
-"sag of two phases, two cages",differential equations,voltage,V,5e-06,0.00222671,3387.22,160012
-"sag of two phases, two cages",differential equations,torque,N m,5e-06,0.0255505,2623.95,160012
-"sag of two phases, two cages",differential equations,speed,rpm,5e-06,0.000893369,1771.24,160012
-"generator, two cages",differential equations,phase current,A,5e-05,0.334973,762.62,20015
-"generator, two cages",differential equations,voltage,V,5e-05,0.383868,3349.51,20015
-"generator, two cages",differential equations,torque,N m,5e-05,8.8981,10203.4,20015
-"generator, two cages",differential equations,speed,rpm,5e-05,0.136569,1879.59,20015
-"generator, two cages",differential equations,phase current,A,2e-05,0.0536208,762.62,50015
-"generator, two cages",differential equations,voltage,V,2e-05,0.0615899,3349.51,50015
-"generator, two cages",differential equations,torque,N m,2e-05,1.42427,10203.4,50015
-"generator, two cages",differential equations,speed,rpm,2e-05,0.0218525,1879.59,50015
-"generator, two cages",differential equations,phase current,A,1e-05,0.0134032,762.62,100015
-"generator, two cages",differential equations,voltage,V,1e-05,0.0155353,3349.51,100015
-"generator, two cages",differential equations,torque,N m,1e-05,0.356119,10203.4,100015
-"generator, two cages",differential equations,speed,rpm,1e-05,0.00546347,1879.59,100015
-"generator, two cages",differential equations,phase current,A,5e-06,0.00334661,762.62,200015
-"generator, two cages",differential equations,voltage,V,5e-06,0.00402029,3349.51,200015
-"generator, two cages",differential equations,torque,N m,5e-06,0.0890351,10203.4,200015
-"generator, two cages",differential equations,speed,rpm,5e-06,0.00136599,1879.59,200015
+"sag of two phases, two cages",differential equations,phase current,A,5e-05,0.11896,263.329,16010
+"sag of two phases, two cages",differential equations,voltage,V,5e-05,0.208846,3387.22,16010
+"sag of two phases, two cages",differential equations,torque,N m,5e-05,2.55572,2623.95,16010
+"sag of two phases, two cages",differential equations,speed,rpm,5e-05,0.089493,1771.24,16010
+"sag of two phases, two cages",differential equations,phase current,A,2e-05,0.0190322,263.329,40010
+"sag of two phases, two cages",differential equations,voltage,V,2e-05,0.0335288,3387.22,40010
+"sag of two phases, two cages",differential equations,torque,N m,2e-05,0.409066,2623.95,40010
+"sag of two phases, two cages",differential equations,speed,rpm,2e-05,0.0143276,1771.24,40010
+"sag of two phases, two cages",differential equations,phase current,A,1e-05,0.00475724,263.329,80010
+"sag of two phases, two cages",differential equations,voltage,V,1e-05,0.00849095,3387.22,80010
+"sag of two phases, two cages",differential equations,torque,N m,1e-05,0.102258,2623.95,80010
+"sag of two phases, two cages",differential equations,speed,rpm,1e-05,0.00358195,1771.24,80010
+"sag of two phases, two cages",differential equations,phase current,A,5e-06,0.00118862,263.329,160010
+"sag of two phases, two cages",differential equations,voltage,V,5e-06,0.0022267,3387.22,160010
+"sag of two phases, two cages",differential equations,torque,N m,5e-06,0.0255505,2623.95,160010
+"sag of two phases, two cages",differential equations,speed,rpm,5e-06,0.000894996,1771.24,160010
+"generator, two cages",differential equations,phase current,A,5e-05,0.333534,762.62,20014
+"generator, two cages",differential equations,voltage,V,5e-05,0.38398,3349.51,20014
+"generator, two cages",differential equations,torque,N m,5e-05,8.85705,10203.4,20014
+"generator, two cages",differential equations,speed,rpm,5e-05,0.13643,1879.59,20014
+"generator, two cages",differential equations,phase current,A,2e-05,0.0533941,762.62,50014
+"generator, two cages",differential equations,voltage,V,2e-05,0.061611,3349.51,50014
+"generator, two cages",differential equations,torque,N m,2e-05,1.41794,10203.4,50014
+"generator, two cages",differential equations,speed,rpm,2e-05,0.021831,1879.59,50014
+"generator, two cages",differential equations,phase current,A,1e-05,0.0133468,762.62,100014
+"generator, two cages",differential equations,voltage,V,1e-05,0.0155408,3349.51,100014
+"generator, two cages",differential equations,torque,N m,1e-05,0.354559,10203.4,100014
+"generator, two cages",differential equations,speed,rpm,1e-05,0.00545814,1879.59,100014
+"generator, two cages",differential equations,phase current,A,5e-06,0.00333255,762.62,200014
+"generator, two cages",differential equations,voltage,V,5e-06,0.00402171,3349.51,200014
+"generator, two cages",differential equations,torque,N m,5e-06,0.0886481,10203.4,200014
+"generator, two cages",differential equations,speed,rpm,5e-06,0.00136467,1879.59,200014
+beside a diode bridge,equivalent circuit,reactive power,var,5e-05,52.1538,310343,9919
+beside a diode bridge,equivalent circuit,reactive power,var,2e-05,8.34716,310343,21999
+beside a diode bridge,equivalent circuit,reactive power,var,1e-05,2.0862,310343,42047
+beside a diode bridge,equivalent circuit,reactive power,var,5e-06,0.52148,310343,82059
+beside five diode bridges,equivalent circuit,reactive power,var,5e-05,495.289,310343,13794
+beside five diode bridges,equivalent circuit,reactive power,var,2e-05,90.8962,310343,27327
+beside five diode bridges,equivalent circuit,reactive power,var,1e-05,10.731,310343,48218
+beside five diode bridges,equivalent circuit,reactive power,var,5e-06,3.07965,310343,88727

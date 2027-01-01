@@ -470,7 +470,7 @@ class Coupling:
             u, y = (self.ahead * (path[3][k] + path[1][k]) - self.across * path[2][k] - path[0][k] for k in (1, 2))
         elif full and self.even == 2:
             u, y = ((self.ahead - 1) * (path[-1][k] - path[-2][k]) + path[-3][k] for k in (1, 2))
-        elif len(path) > 1 and t - at <= 2 * (at - path[-2][0]):
+        elif len(path) > 1 and t - at <= 3 * (at - path[-2][0]):
             share = (t - at) / (at - path[-2][0])
             u, y = u + share * (u - path[-2][1]), y + share * (y - path[-2][2])
         self.guess = u, y

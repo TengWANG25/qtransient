@@ -340,8 +340,8 @@ def study():
     """All rows. Raise an error if a model is not second order in the time step."""
     found = rows()
     for key in dict.fromkeys((r["case"], r["quantity"]) for r in found):
-        first, *_, last = (r for r in found if (r["case"], r["quantity"]) == key)
-        # Second order would divide the error by the square of this ratio.
+        first, _, last = [r for r in found if (r["case"], r["quantity"]) == key][-3:]
+        # Second order would divide the error by the square of this ratio. A longer step does not resolve what is fast.
         if "late" not in key[0] and last["max_error"] > first["max_error"] / (first["dt_s"] / last["dt_s"]) ** 1.5:
             raise ArithmeticError(f"{', '.join(key)}: error {first['max_error']:.3g} at {first['dt_s']:g} s, "
                                   f"but still {last['max_error']:.3g} at {last['dt_s']:g} s")

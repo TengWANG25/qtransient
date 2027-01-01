@@ -162,6 +162,19 @@ The [validation script](../examples/validate_motor.py) solves the motor and its 
 
 The method is second order, and a step of 50 µs is enough for most runs.
 
+### Beside diode bridges
+
+Each change of a diode [cuts a time step](control.md#how-a-change-is-computed). This must not take anything of the flux of a motor at the same bus. At a bus with a fixed voltage nothing can influence the motor, so its reactive power has to be that of its equivalent circuit. The script puts one or five diode bridges beside the 1000 hp motor, which carries 0.8 per unit of torque. These are the errors of its reactive power, 310 kvar:
+
+| Time step | One bridge | Five bridges |
+| --- | --- | --- |
+| 50 µs | 0.017 % | 0.16 % |
+| 20 µs | 0.003 % | 0.03 % |
+| 10 µs | 0.0007 % | 0.003 % |
+| 5 µs | 0.0002 % | 0.001 % |
+
+Without a bridge the error at 50 µs is 0.017 % as well. Version 1.0.0rc14 was off by 2.3 % with one bridge and by 4.0 % with five.
+
 ## The model
 
 With the flux linkages $\psi$ and currents $i$ of the stator (s) and of each cage (k) as space vectors in per unit, the rated angular frequency $\omega_0$ and the speed $\omega$ in per unit

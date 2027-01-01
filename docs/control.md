@@ -140,23 +140,41 @@ Between changes the loop takes the trapezoidal steps of the fixed simulation. A 
 
 **When.** The loop cuts a step at every switching time that it knows beforehand. A diode turns when its voltage crosses $V_f$. A tripped switch opens when its current crosses zero. Linear interpolation between the ends of a step finds these crossings, as Kuffel et al. (1997) do for network and controls.
 
-**Which diodes.** Inductor currents and capacitor voltages carry over. After a change the state of every diode has to agree with its voltage. This is a linear complementarity problem. The diode current above rises steadily with the voltage, so the problem has one solution. The loop finds it with the block pivoting of Júdice and Pires (1994), which turns all diodes with a wrong state at once and falls back to one at a time. It does this in a short backward Euler step right after the change. Such a step should ideally be small (Lei, 2022).
-
-**After the change.** The trapezoidal rule answers a jump with a voltage that alternates in sign from sample to sample. Martí and Lin (1989) stop this with two backward Euler steps, each half a time step wide. Backward Euler is first order, so these steps cost accuracy (Tant and Driesen, 2018). The loop therefore makes them short, a tenth of the time step $\Delta t$ each. A backward Euler step of width $w$ is off by about $w^2 x''/2$, where $x''$ is the second derivative of the current or voltage. Two short steps leave $0.01 \Delta t^2 x''$, two half steps $0.25 \Delta t^2 x''$.
-
-The time $r$ that remains until the next sample or known change is covered by one step of the two-stage diagonally implicit Runge-Kutta method (Alexander, 1977), which Noda et al. (2009) proposed for transient simulation. For $\dot x = f(x)$ it reads
+**What carries over.** Inductor currents, capacitor voltages and the states of machines and other models do not jump. Their values at the change come from the step that it cuts. This step goes from $x_0$ to $x_1$ in the time $h$, with the slopes $\dot x_0$ and $\dot x_1$ at its ends. At the share $s$ of the way
 
 $$
-x_1 = x_0 + \gamma r f(x_1),\qquad
-x_2 = x_0 + (1-\gamma) r f(x_1) + \gamma r f(x_2),\qquad
-\gamma = 1 - \tfrac{1}{\sqrt 2}.
+x = x_0 + s (x_1 - x_0) - \frac{s (1-s)}{2} h (\dot x_1 - \dot x_0) .
 $$
 
-It is second order and damps fast modes. Both parts are needed. If a switch cuts off an inductor current $i_0$, the Runge-Kutta step alone ends with the voltage $\sqrt 2 L i_0/(\gamma r)$ instead of zero, and the trapezoidal rule would carry it on as an oscillation. The short steps come first and remove the jump.
+This parabola belongs to the trapezoidal rule. On the straight line, without the last term, each change would make every wave of the angular frequency $\omega$ smaller, on average by the share $(\omega h)^2/12$. That is little, but it adds up. A diode bridge has twelve changes per cycle, and a motor beside it would [take about 2 % too much reactive power](induction_motor.md#beside-diode-bridges) at a step of 50 µs.
 
-If a change leaves less than $0.3 \Delta t$ of its step, all three parts are too short to damp a fast mode. The next step then begins with the short steps as well. In one of the [tests](../tests/test_control.py) a diode turns off just before a sample. The coil in front of it should have no voltage from then on. Without this rule its voltage would alternate between 2.6 V and −2.6 V in a 100 V circuit.
+**Which diodes.** After a change the state of every diode has to agree with its voltage. This is a linear complementarity problem. The diode current above rises steadily with the voltage, so the problem has one solution. The loop finds it with the block pivoting of Júdice and Pires (1994), which turns all diodes with a wrong state at once and falls back to one at a time. It does this in a short backward Euler step right after the change. Such a step should ideally be small (Lei, 2022).
 
-**Matrices.** A backward Euler step of width $w$ has the conductances $w/L$ and $C/w$. These are the trapezoidal values $h/(2L)$ and $2C/h$ for $h = 2w$, so all parts share one assembly. The loop keeps the factors for up to 256 combinations of switch state and width. A change that falls between two samples needs new factors for the shortened steps around it. Networks with up to 100 unknown nodes use dense Cholesky factors, larger ones sparse LU.
+**After the change.** The trapezoidal rule answers a jump with a voltage that alternates in sign from sample to sample. Martí and Lin (1989) stop this with two backward Euler steps, each half a time step wide. Backward Euler is first order, so these steps cost accuracy (Tant and Driesen, 2018). The loop therefore makes them short, and three more solutions cancel their error. The time $r$ that remains until the next sample or known change has eight parts $\delta = r/8$. With the slope $f_k$ at $x_k$ the five solutions are
+
+$$
+\begin{aligned}
+x_1 &= x_0 + \delta f_1 \cr
+x_2 &= x_1 + \delta f_2 \cr
+x_3 &= x_2 + \sqrt 3 (x_2 - x_1) + \delta f_3 \cr
+x_4 &= x_3 + \tfrac{1}{2} (3 \sqrt 3 - 5) (x_3 - x_2) + \delta f_4 \cr
+x_5 &= x_4 + \delta (f_4 + f_5) .
+\end{aligned}
+$$
+
+They belong to the times $\delta$, $2\delta$, $(3 + \sqrt 3)\delta$, $6\delta$ and $8\delta$ after the change. The last three are second order. For $\dot x = \lambda x$ and $z = \lambda r$ the whole way gives
+
+$$
+x_5 = \frac{1 + \tfrac{3}{8} z + \tfrac{1}{32} z^2}{(1 - \tfrac{1}{8} z)^5}\ x_0 .
+$$
+
+This differs from $e^z x_0$ by about $0.009 z^3$, a ninth of the error of a trapezoidal step, and it vanishes for a fast mode. Together the five solutions are a diagonally implicit Runge-Kutta method (Alexander, 1977). Noda et al. (2009) proposed such a method for transient simulation. Here the two backward Euler steps come first for a reason. If a switch cuts off an inductor current, $x_1$ is the current that the network still allows. Nothing after $x_2$ uses $x_0$, so the old current does not come back.
+
+Another change can cut this way short. Within its first quarter the loop then takes the straight line, because the slopes right after a jump can be very large, and after that a parabola as above.
+
+If a change leaves less than half of its step, the five solutions are too close to each other to damp a fast mode. The next step then begins in the same way. In one of the [tests](../tests/test_control.py) a diode turns off just before a sample. The coil in front of it should have no voltage from then on. Without this rule its voltage would alternate between 0.3 V and −0.3 V in a 100 V circuit.
+
+**Matrices.** A backward Euler step of width $w$ has the conductances $w/L$ and $C/w$. These are the trapezoidal values $h/(2L)$ and $2C/h$ for $h = 2w$, so all parts share one assembly. The five solutions after a change need one matrix. The loop keeps the factors for up to 256 combinations of switch state and width. A change that falls between two samples needs new factors for the shortened steps around it. Networks with up to 100 unknown nodes use dense Cholesky factors, larger ones sparse LU.
 
 ## Checks
 
@@ -164,13 +182,13 @@ The [validation script](../examples/validate_control.py) compares seven cases wi
 
 | Case | Compared with | Step | Largest difference |
 | --- | --- | ---: | --- |
-| 48 V feeder, fault between two samples | Matrix exponential | 20 µs | 33 mV of 79 V |
-| PWM inverter with a delta load | Closed form | 20 µs | 1.4 mA of 6.7 A |
-| Half-wave rectifier | Closed form | 20 µs | 29 µA of 7.2 A |
-| Breaker after a fault | Closed form | 20 µs | 28 mA of 6.9 kA, opening time within 6 ns |
-| 48 V to 12 V converter in closed loop | Matrix exponentials | 0.5 µs | 1.4 mA of 67 A, 0.16 mV of 12 V |
-| The same converter at light load | Matrix exponentials | 0.5 µs | 5.0 mA of 67 A, 1.1 mV of 13 V |
-| Three-phase diode rectifier | ngspice 42 | 20 µs | 9 mV of 670 V, 11 mA of 217 A |
+| 48 V feeder, fault between two samples | Matrix exponential | 20 µs | 37 mV of 79 V |
+| PWM inverter with a delta load | Closed form | 20 µs | 1.3 mA of 6.7 A |
+| Half-wave rectifier | Closed form | 20 µs | 30 µA of 7.2 A |
+| Breaker after a fault | Closed form | 20 µs | 30 mA of 6.9 kA, opening time within 6 ns |
+| 48 V to 12 V converter in closed loop | Matrix exponentials | 0.5 µs | 41 µA of 67 A, 7 µV of 12 V |
+| The same converter at light load | Matrix exponentials | 0.5 µs | 0.24 mA of 67 A, 9 µV of 13 V |
+| Three-phase diode rectifier | ngspice 42 | 20 µs | 10 mV of 670 V, 10 mA of 217 A |
 
 Half the step makes each difference at least three times smaller. `simulate_switched`, which uses backward Euler, is off by 1.56 V in the first case and by 104 mA in the second at the same step.
 
@@ -191,12 +209,12 @@ python examples/validate_control.py --out benchmark-run
 
 | Run | Steps | Changes | Time |
 | --- | ---: | ---: | ---: |
-| Converter in closed loop, 4 ms at 0.5 µs | 8,000 | 1,600 | 166 ms |
-| PWM inverter, 40 ms at 20 µs | 2,000 | 483 | 42 ms |
-| Three-phase diode rectifier, 100 ms at 20 µs | 5,000 | 64 | 56 ms |
-| Feeder with relay and breaker, 120 ms at 20 µs | 6,000 | 2 | 49 ms |
+| Converter in closed loop, 4 ms at 0.5 µs | 8,000 | 1,600 | 348 ms |
+| PWM inverter, 40 ms at 20 µs | 2,000 | 483 | 78 ms |
+| Three-phase diode rectifier, 100 ms at 20 µs | 5,000 | 64 | 104 ms |
+| Feeder with relay and breaker, 120 ms at 20 µs | 6,000 | 2 | 75 ms |
 
-These are medians of seven runs on one thread, in a virtual machine on a desktop computer with an Intel Core Ultra 7 265K, Python 3.10, NumPy 2.2.6 and SciPy 1.15.3. `simulate_switched` takes 574 ms for the inverter. For a line with 1,926 nodes and no changes, a control that does nothing raises the time for 2,000 steps from 213 ms to 311 ms. Large networks also need new factors after each change between two samples.
+These are the shortest times of 28 runs on one thread of a cloud machine with an Intel Xeon processor at 2.1 GHz, with Python 3.13, NumPy 2.5 and SciPy 1.18. `simulate_switched` takes 890 ms for the inverter. A line with 1,927 nodes, a control and no changes takes 0.13 ms per step. Large networks also need new factors after each change between two samples.
 
 ## Limits
 

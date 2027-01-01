@@ -246,10 +246,10 @@ The [validation script](../examples/validate_generator.py) solves the generator,
 
 | Time step | Current, short circuit | Torque, short circuit | Current, load | Torque, load | Current, sag | Torque, sag |
 | --- | --- | --- | --- | --- | --- | --- |
-| 50 µs | 2.5 A | 8.1 N m | 0.67 A | 0.19 N m | 1.1 A | 78 N m |
-| 20 µs | 0.40 A | 1.3 N m | 0.099 A | 0.030 N m | 0.17 A | 13 N m |
-| 10 µs | 0.10 A | 0.32 N m | 0.018 A | 0.0067 N m | 0.043 A | 3.2 N m |
-| 5 µs | 0.025 A | 0.074 N m | 0.0038 A | 0.0025 N m | 0.011 A | 0.83 N m |
+| 50 µs | 2.5 A | 8.3 N m | 0.67 A | 0.20 N m | 1.1 A | 75 N m |
+| 20 µs | 0.40 A | 1.3 N m | 0.099 A | 0.031 N m | 0.17 A | 12 N m |
+| 10 µs | 0.10 A | 0.32 N m | 0.018 A | 0.0084 N m | 0.043 A | 3.1 N m |
+| 5 µs | 0.026 A | 0.076 N m | 0.0038 A | 0.0030 N m | 0.011 A | 0.81 N m |
 | Largest value | 37.7 kA | 115 kN m | 4.30 kA | 12.4 kN m | 39.8 kA | 2.53 MN m |
 
 The method is second order, and a step of 50 to 100 µs is enough for most runs.

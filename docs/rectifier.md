@@ -26,7 +26,7 @@ print(round((amps**2).mean()**0.5), "A RMS in phase a, peak", round(abs(amps).ma
 
 ```text
 628.9 V on the DC side, ripple 28.5 V
-333 A RMS in phase a, peak 542 A
+333 A RMS in phase a, peak 541 A
 ```
 
 Include the source inductance of each phase. It determines how fast the current commutates from one phase to the next. The DC side needs no ground, because the leakage resistances of the diodes define its voltage to ground.
@@ -104,13 +104,13 @@ The [validation script](../examples/validate_rectifier.py) compares two circuits
 
 | Time step | Line current at a constant DC current | Overlap angle | Line current through a sag | DC voltage through a sag |
 | --- | --- | --- | --- | --- |
-| 50 µs | 0.064 A | 0.0075° | 2.1 A | 0.27 V |
-| 20 µs | 0.010 A | 0.0015° | 0.87 A | 0.090 V |
-| 10 µs | 0.0026 A | 0.0003° | 0.13 A | 0.012 V |
-| 5 µs | 0.0007 A | 0.00005° | 0.035 A | 0.0036 V |
+| 50 µs | 0.012 A | 0.0068° | 0.44 A | 0.057 V |
+| 20 µs | 0.0018 A | 0.0013° | 0.17 A | 0.013 V |
+| 10 µs | 0.0004 A | 0.0003° | 0.11 A | 0.0083 V |
+| 5 µs | 0.00007 A | 0.00004° | 0.034 A | 0.0028 V |
 | Largest value | 400 A | 17.1° | 2.40 kA | 875 V |
 
-A tenth of the step makes every error at least 60 times smaller.
+At 50 µs every error is below 0.05 % of the largest value. The method is second order. When the fault ends, the voltage returns with a time constant of 35 µs, so the errors through the sag fall at this rate only when the step is much shorter than that.
 
 ## The model
 
@@ -152,14 +152,14 @@ The two programs do not give the same samples here. Both find the instants betwe
 
 | Circuit | Line current, PSCAD | Line current, qtransient | DC voltage, PSCAD | DC voltage, qtransient |
 | --- | --- | --- | --- | --- |
-| Resistor on the DC side | 0.28 A | 0.042 A of 421 A | 0.45 V | 0.067 V of 673 V |
-| Capacitor and resistor | 0.44 A | 0.084 A of 1.24 kA | 0.063 V | 0.017 V of 676 V |
-| The same behind a choke, diodes with 1 V | 0.27 A | 0.064 A of 1.36 kA | 0.050 V | 0.019 V of 824 V |
-| Capacitor, with PSCAD's default snubbers | 0.44 A | 0.084 A of 1.24 kA | 0.063 V | 0.017 V of 676 V |
-| Single phase with a capacitor | 0.062 A | 0.062 A of 1.54 kA | 0.013 V | 0.013 V of 474 V |
-| Behind a 13.8 kV/480 V transformer | 0.074 A | 0.024 A of 204 A | 0.075 V | 0.026 V of 686 V |
+| Resistor on the DC side | 0.28 A | 0.037 A of 421 A | 0.45 V | 0.059 V of 673 V |
+| Capacitor and resistor | 0.44 A | 0.072 A of 1.24 kA | 0.063 V | 0.014 V of 676 V |
+| The same behind a choke, diodes with 1 V | 0.27 A | 0.042 A of 1.36 kA | 0.050 V | 0.013 V of 824 V |
+| Capacitor, with PSCAD's default snubbers | 0.44 A | 0.072 A of 1.24 kA | 0.063 V | 0.014 V of 676 V |
+| Single phase with a capacitor | 0.062 A | 0.062 A of 1.54 kA | 0.013 V | 0.0086 V of 474 V |
+| Behind a 13.8 kV/480 V transformer | 0.074 A | 0.017 A of 204 A | 0.075 V | 0.017 V of 686 V |
 
-At this step the two programs are at most 0.38 A and 0.45 V apart. The picture is the same from 10 ms on, when all sources have reached their full voltage. Both programs approach the exact solution. At 5 µs the largest errors of all six circuits are 0.027 A and 0.024 V in PSCAD, and 0.0053 A and 0.0045 V in qtransient.
+At this step the two programs are at most 0.45 A and 0.45 V apart. The picture is the same from 10 ms on, when all sources have reached their full voltage. Both programs approach the exact solution. At 5 µs the largest errors of all six circuits are 0.027 A and 0.024 V in PSCAD, and 0.0045 A and 0.0039 V in qtransient.
 
 The data of PSCAD's diode convert as follows.
 

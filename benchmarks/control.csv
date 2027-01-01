@@ -1,41 +1,41 @@
 case,reference,quantity,unit,dt_s,max_error,peak,changes,solves,factorizations,backward_euler
-fault,matrix exponential,load voltage,V,4e-05,0.116203,79.0927,3,511,9,2.96141
-fault,matrix exponential,load voltage,V,2e-05,0.0331729,79.123,3,1011,9,1.55955
-fault,matrix exponential,load voltage,V,1e-05,0.00841417,79.123,3,2009,6,0.802578
-fault,matrix exponential,load voltage,V,5e-06,0.00216684,79.123,3,4009,6,0.406649
-inverter,closed form,winding current,A,4e-05,0.00522607,6.63836,483,2083,488,0.192218
-inverter,closed form,winding current,A,2e-05,0.00135258,6.65076,483,3083,488,0.1043
-inverter,closed form,winding current,A,1e-05,0.000348016,6.67622,483,5083,504,0.0533017
-inverter,closed form,winding current,A,5e-06,9.67994e-05,6.67622,483,9075,504,0.0271205
-half wave,closed form,load current,A,4e-05,0.00011671,7.23053,10,2042,15,
-half wave,closed form,load current,A,2e-05,2.91992e-05,7.23053,10,4042,15,
-half wave,closed form,load current,A,1e-05,7.30243e-06,7.23053,10,8040,14,
-half wave,closed form,load current,A,5e-06,1.82594e-06,7.23053,10,16040,14,
-breaker,closed form,breaker current,A,4e-05,0.113323,6897.06,2,3008,8,
-breaker,closed form,opening time,s,4e-05,2.20014e-08,0.0860761,2,3008,8,
-breaker,closed form,breaker current,A,2e-05,0.0283692,6897.06,2,6008,8,
-breaker,closed form,opening time,s,2e-05,5.50725e-09,0.0860761,2,6008,8,
-breaker,closed form,breaker current,A,1e-05,0.00709702,6897.06,2,12007,7,
-breaker,closed form,opening time,s,1e-05,1.37962e-09,0.0860761,2,12007,7,
-breaker,closed form,breaker current,A,5e-06,0.00177485,6897.06,2,24007,7,
-breaker,closed form,opening time,s,5e-06,3.45611e-10,0.0860761,2,24007,7,
-converter,matrix exponential,inductor current,A,1e-06,0.00727519,66.6569,1600,9059,1649,
-converter,matrix exponential,output voltage,V,1e-06,0.00060312,11.998,1600,9059,1649,
-converter,matrix exponential,inductor current,A,5e-07,0.0013821,66.7305,1600,12071,1645,
-converter,matrix exponential,output voltage,V,5e-07,0.000163483,11.998,1600,12071,1645,
-converter,matrix exponential,inductor current,A,2.5e-07,0.000337167,66.7305,1600,20402,1979,
-converter,matrix exponential,output voltage,V,2.5e-07,4.48123e-05,11.998,1600,20402,1979,
-"converter, light load",matrix exponential,inductor current,A,1e-06,0.0337929,66.651,1600,9465,1859,
-"converter, light load",matrix exponential,output voltage,V,1e-06,0.00379544,13.0823,1600,9465,1859,
-"converter, light load",matrix exponential,inductor current,A,5e-07,0.00498633,66.7251,1600,12671,1813,
-"converter, light load",matrix exponential,output voltage,V,5e-07,0.00110252,13.0824,1600,12671,1813,
-"converter, light load",matrix exponential,inductor current,A,2.5e-07,0.00121175,66.7251,1600,20984,1988,
-"converter, light load",matrix exponential,output voltage,V,2.5e-07,0.00025587,13.0824,1600,20984,1988,
-rectifier,ngspice 42,dc voltage,V,4e-05,0.0399956,669.637,64,2779,99,
-rectifier,ngspice 42,line current,A,4e-05,0.0466802,216.789,64,2779,99,
-rectifier,ngspice 42,dc voltage,V,2e-05,0.00899449,669.637,64,5272,100,
-rectifier,ngspice 42,line current,A,2e-05,0.0106658,216.789,64,5272,100,
-rectifier,ngspice 42,dc voltage,V,1e-05,0.00257655,669.637,64,10277,97,
-rectifier,ngspice 42,line current,A,1e-05,0.00275225,216.789,64,10277,97,
-rectifier,ngspice 42,dc voltage,V,5e-06,0.000850759,669.637,64,20261,97,
-rectifier,ngspice 42,line current,A,5e-06,0.000773082,216.789,64,20261,97,
+fault,matrix exponential,load voltage,V,4e-05,0.129238,79.0927,3,514,7,2.96141
+fault,matrix exponential,load voltage,V,2e-05,0.0371615,79.123,3,1014,7,1.55955
+fault,matrix exponential,load voltage,V,1e-05,0.00933398,79.123,3,2012,4,0.802578
+fault,matrix exponential,load voltage,V,5e-06,0.0024179,79.123,3,4012,4,0.406649
+inverter,closed form,winding current,A,4e-05,0.00498554,6.63836,483,2652,480,0.192218
+inverter,closed form,winding current,A,2e-05,0.00127969,6.65076,483,3684,480,0.1043
+inverter,closed form,winding current,A,1e-05,0.000339283,6.67622,483,5684,496,0.0533017
+inverter,closed form,winding current,A,5e-06,8.70667e-05,6.67622,483,9684,496,0.0271205
+half wave,closed form,load current,A,4e-05,0.000121339,7.23053,10,2074,13,
+half wave,closed form,load current,A,2e-05,3.03784e-05,7.23053,10,4066,13,
+half wave,closed form,load current,A,1e-05,7.60002e-06,7.23053,10,8066,13,
+half wave,closed form,load current,A,5e-06,1.90068e-06,7.23053,10,16062,13,
+breaker,closed form,breaker current,A,4e-05,0.117932,6897.06,2,3013,6,
+breaker,closed form,opening time,s,4e-05,2.20035e-08,0.0860761,2,3013,6,
+breaker,closed form,breaker current,A,2e-05,0.0295289,6897.06,2,6013,6,
+breaker,closed form,opening time,s,2e-05,5.50778e-09,0.0860761,2,6013,6,
+breaker,closed form,breaker current,A,1e-05,0.00738786,6897.06,2,12013,6,
+breaker,closed form,opening time,s,1e-05,1.37976e-09,0.0860761,2,12013,6,
+breaker,closed form,breaker current,A,5e-06,0.00184767,6897.06,2,24009,5,
+breaker,closed form,opening time,s,5e-06,3.45644e-10,0.0860761,2,24009,5,
+converter,matrix exponential,inductor current,A,1e-06,0.000141313,66.6569,1600,11205,1614,
+converter,matrix exponential,output voltage,V,1e-06,2.27887e-05,11.998,1600,11205,1614,
+converter,matrix exponential,inductor current,A,5e-07,4.06542e-05,66.7305,1600,15209,1615,
+converter,matrix exponential,output voltage,V,5e-07,6.93354e-06,11.998,1600,15209,1615,
+converter,matrix exponential,inductor current,A,2.5e-07,1.05675e-05,66.7305,1600,23205,1615,
+converter,matrix exponential,output voltage,V,2.5e-07,1.92829e-06,11.998,1600,23205,1615,
+"converter, light load",matrix exponential,inductor current,A,1e-06,0.00085434,66.651,1600,12109,1771,
+"converter, light load",matrix exponential,output voltage,V,1e-06,3.01067e-05,13.0823,1600,12109,1771,
+"converter, light load",matrix exponential,inductor current,A,5e-07,0.000243707,66.7251,1600,16157,1771,
+"converter, light load",matrix exponential,output voltage,V,5e-07,8.55251e-06,13.0824,1600,16157,1771,
+"converter, light load",matrix exponential,inductor current,A,2.5e-07,6.54199e-05,66.7251,1600,24165,1771,
+"converter, light load",matrix exponential,output voltage,V,2.5e-07,2.29685e-06,13.0824,1600,24165,1771,
+rectifier,ngspice 42,dc voltage,V,4e-05,0.0379322,669.637,64,2929,87,
+rectifier,ngspice 42,line current,A,4e-05,0.0403288,216.789,64,2929,87,
+rectifier,ngspice 42,dc voltage,V,2e-05,0.00954893,669.637,64,5427,88,
+rectifier,ngspice 42,line current,A,2e-05,0.0101279,216.789,64,5427,88,
+rectifier,ngspice 42,dc voltage,V,1e-05,0.00237984,669.637,64,10427,89,
+rectifier,ngspice 42,line current,A,1e-05,0.00252649,216.789,64,10427,89,
+rectifier,ngspice 42,dc voltage,V,5e-06,0.000584066,669.637,64,20423,87,
+rectifier,ngspice 42,line current,A,5e-06,0.000614687,216.789,64,20423,87,

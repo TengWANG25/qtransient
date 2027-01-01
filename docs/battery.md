@@ -141,10 +141,10 @@ The [validation script](../examples/validate_battery.py) solves the same plant a
 
 | Time step | Current, almost empty | DC voltage, almost empty | Current, short circuit | DC voltage, short circuit |
 | --- | --- | --- | --- | --- |
-| 50 µs | 0.71 A | 0.37 V | 43 A | 5.8 V |
-| 20 µs | 0.054 A | 0.060 V | 8.8 A | 0.66 V |
-| 10 µs | 0.015 A | 0.015 V | 2.5 A | 0.13 V |
-| 5 µs | 0.012 A | 0.0037 V | 0.71 A | 0.045 V |
+| 50 µs | 0.71 A | 0.37 V | 41 A | 5.8 V |
+| 20 µs | 0.054 A | 0.060 V | 9.3 A | 0.66 V |
+| 10 µs | 0.015 A | 0.015 V | 2.6 A | 0.13 V |
+| 5 µs | 0.012 A | 0.0037 V | 0.72 A | 0.045 V |
 | Largest value | 1.39 kA | 840 V | 7.12 kA | 925 V |
 
 A step of 50 µs is enough for most runs. While the DC voltage limits the bridge, the inductor of the filter and the capacitors at the terminals act on each other from one sample to the next. So do not use steps above 100 µs there. At 400 µs both runs above become unstable.

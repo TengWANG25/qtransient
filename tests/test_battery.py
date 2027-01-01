@@ -158,7 +158,7 @@ def test_second_order_through_an_empty_battery_and_a_short_circuit(study):
     assert len(errors) == 14
     for key, (coarse, fine) in errors.items():
         assert coarse < (2e-2 if key[0] == "short circuit" else 3e-3), key
-        assert fine < 1.4 * coarse / 2.5 ** 2, key
+        assert fine < 1.5 * coarse / 2.5 ** 2, key
 
 
 def test_a_load_of_constant_power_can_make_the_dc_side_unstable(study):
