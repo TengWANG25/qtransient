@@ -303,7 +303,7 @@ With `start="steady"` the data center takes its power from the first sample on. 
 
 In a run from zero the voltages have to build up first, and until `hold_s` nothing ceases. The DC capacitors of `qt.VFD()` are charged then.
 
-Faults can have any number of phases. Let them end at a zero of their current, as `now.trip` does in the first example. A `SwitchEvent` that opens a switch cuts its current off at once. In the first example the voltage behind the transformer would then jump to 3.1 per unit instead of 1.25. A breaker can cut the data center off and connect it again. Behind an open breaker the power falls to zero within a few milliseconds, and the voltage dies out within about a second.
+Faults can have any number of phases. Let them end at a zero of their current, as `now.trip` does in the first example. A `SwitchEvent` does the same with [`at_current_zero=True`](control.md#plan-a-breaker-operation) and otherwise cuts the current off at once. In the first example the voltage behind the transformer would then jump to 3.1 per unit instead of 1.25. A breaker can cut the data center off and connect it again. Behind an open breaker the power falls to zero within a few milliseconds, and the voltage dies out within about a second.
 
 IT equipment for artificial intelligence computes in pulses. `it_load=lambda t: 0.75 + 0.25 * math.sin(2 * math.pi * 0.5 * t)` lets the power move between 50 % and 100 % every two seconds. The power from the grid follows at once. In a [detailed model](#against-pscad) the power supplies follow a step some hundredths of a second later, and `tbp_s` can stand for that.
 

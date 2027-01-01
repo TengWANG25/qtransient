@@ -200,7 +200,7 @@ class Stepper:
         # Switches are resistors that can be disconnected. Keep the resistance meanwhile.
         self.ohms = {el.name: el.value for el in circuit.elements if el.kind == "R"}
         self.closed = {name: name not in circuit._open for name in self.ohms}
-        self.tripping: dict[str, int] = {}
+        self.tripping: dict = {}  # switches that wait for a current zero: branch, and time if an event said so
         self.sources = {}
         self.orders: dict = {}  # set-points of controlled models, as functions of time
         self.ideal = [wf for _, _, wf in net.ideal_v]
@@ -594,6 +594,8 @@ class Stepper:
     def change(self, event):
         """Give a switch or resistor its new state. :meth:`commit` puts it into the network."""
         name = event.resistor
+        if isinstance(event, SwitchEvent) and event.at_current_zero:
+            return self.trip(name, event.time_s)
         self.touched.setdefault(name, (self.closed[name], self.ohms[name]))
         if isinstance(event, ResistanceEvent):
             self.ohms[name] = float(event.ohms)
@@ -622,13 +624,13 @@ class Stepper:
         self.switched |= changed
         return changed
 
-    def trip(self, name):
-        """Open a switch at the next zero of its current."""
+    def trip(self, name, planned=None):
+        """Open a switch at the next zero of its current. ``planned`` is the time of the event that asks for it."""
         if name not in self.ohms:
             raise ValueError(f"{name!r} must name an existing switch or resistor")
         self._keep(name)
-        if self.closed[name]:
-            self.tripping[name] = self.branch[name]
+        if self.closed[name] and name not in self.tripping:
+            self.tripping[name] = self.branch[name], planned
 
     def cancel(self, name):
         """Forget every change of a switch or resistor that is still ahead."""
@@ -721,7 +723,7 @@ class Stepper:
                 share = np.where(crossed, before / np.where(crossed, before - after, 1.0), 0.0)
                 i = int(np.argmin(share))
                 best = (float(share[i]), "diode", int(wrong[i]))
-        for name, j in self.tripping.items():
+        for name, (j, _) in self.tripping.items():
             a, b = p.ib[j], q.ib[j]
             if a == 0 or a * b <= 0:
                 share = float(a / (a - b)) if a != b else 0.0
@@ -867,6 +869,14 @@ def _solver_info(m):
     return info
 
 
+def _still_waiting(m):
+    """Warn about switches that an event should have opened at a current zero that never came."""
+    late = [f"{name!r} (event at {at:.12g} s)" for name, (_, at) in m.tripping.items() if at is not None]
+    if late:
+        warnings.warn("still closed at the end of the run, because the current did not cross zero: "
+                      + ", ".join(late), RuntimeWarning, stacklevel=5)
+
+
 class _Samples(Record):
     """The samples of a run, and how well the currents at every free node add up to zero."""
 
@@ -995,6 +1005,7 @@ def _run(circuit, m, Now, controls, steps, start, started, keep):
             raise ArithmeticError(f"nonfinite voltage or current at t = {there:.12g} s")
         m.remember(k + 1, p)
 
+    _still_waiting(m)
     found = samples.results()
     found["signals"] = {**now._recorded(), **found["signals"]}
     return SimulationResult(t=t, residual=samples.residual, residual_inf_a=samples.largest, solver=_solver_info(m),

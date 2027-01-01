@@ -89,7 +89,7 @@ After 150 ms the rotor swings back. After 200 ms it has gained so much speed tha
 
 ## Change the set-points or write your own control
 
-A [control](control.md) changes the load reference with `now.set("G1.p_w", watts)` and the voltage with `now.set("G1.v_pu", value)`. To trip the generator, connect it through three switches and open them with `now.trip`.
+A [control](control.md) changes the load reference with `now.set("G1.p_w", watts)` and the voltage with `now.set("G1.v_pu", value)`. To trip the generator, connect it through three switches and open them with `now.trip`, or at a known time with [events](control.md#plan-a-breaker-operation).
 
 Without a governor `p_w` is the power of the turbine itself, and without an exciter `now.set("G1.efd_pu", value)` sets the field voltage. So a function can replace either of them. This digital governor has integral control, so the frequency returns to 60 Hz after a load of 1,200 kW is connected.
 

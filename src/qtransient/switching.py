@@ -10,7 +10,7 @@ import copy
 import math
 import time
 import warnings
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from numbers import Integral
 from typing import Iterable
 
@@ -51,19 +51,28 @@ class SwitchEvent:
 
     False removes the conductance entirely. True restores the last finite
     resistance, including any change made while the switch was open.
+
+    A switch opens at once, even if it carries current. With at_current_zero
+    it waits for the next zero of its current from time_s on, like an AC
+    breaker. Only :func:`qtransient.simulate` can find this zero. It warns
+    if none comes before the end of the run.
     """
 
     time_s: float
     resistor: str
     closed: bool
+    at_current_zero: bool = field(default=False, kw_only=True)
 
     def __post_init__(self):
         if not isinstance(self.resistor, str) or not self.resistor:
             raise ValueError("resistor must be a nonempty element name")
         if not math.isfinite(self.time_s) or self.time_s < 0:
             raise ValueError("event time must be finite and nonnegative")
-        if not isinstance(self.closed, bool):
-            raise TypeError("closed must be a bool")
+        for name in ("closed", "at_current_zero"):
+            if not isinstance(getattr(self, name), bool):
+                raise TypeError(f"{name} must be a bool")
+        if self.closed and self.at_current_zero:
+            raise ValueError("only a switch that opens can wait for a current zero")
 
 
 def _grid_time(t, dt):
@@ -96,6 +105,9 @@ def _schedule(circuit, events, dt, t_end, align_events):
             raise TypeError("expected a ResistanceEvent or SwitchEvent")
         if e.resistor not in resistors:
             raise ValueError(f"{e.resistor!r} must name an existing resistor")
+        if isinstance(e, SwitchEvent) and e.at_current_zero:
+            raise ValueError("at_current_zero needs qtransient.simulate, because simulate_switched has to know every "
+                             "switching time beforehand")
         at = _grid_time(e.time_s, dt)
         if at is None:
             if not align_events:
