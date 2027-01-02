@@ -4,7 +4,7 @@
 
 ## A fault in the IEEE 39-bus system
 
-The case comes from PYPOWER (`python -m pip install pypower`). At 20 ms phase a of the line from bus 16 to bus 17 touches ground, right behind the breaker at bus 16. The breakers at both ends get the command to open 80 ms later, and each pole waits for a current zero.
+The case comes from PYPOWER (`python -m pip install pypower`). At 20 ms phase a of the line from bus 16 to bus 17 touches ground, right behind the breaker at bus 16. The breakers at both ends get the command to open 80 ms later, and each pole waits for a current zero. The option [`at_current_zero`](control.md#plan-a-breaker-operation) needs version 1.0.0rc16 or later.
 
 ```python
 from pypower.api import case39
@@ -16,13 +16,11 @@ case = pf.from_ppc(case39(), "IEEE 39-bus")
 net = pf.to_circuit(case, frequency_hz=60, breakers=["line 16-17"])
 net.add_switch("fault", "line 16-17.start.a", "0", on_ohm=0.1, closed=False)
 
-def relay(now):
-    if now.t >= 0.1:
-        for pole in ("start.a", "start.b", "start.c", "end.a", "end.b", "end.c"):
-            now.trip(f"breaker line 16-17.{pole}")
+events = [qt.SwitchEvent(0.02, "fault", True)]
+for pole in ("start.a", "start.b", "start.c", "end.a", "end.b", "end.c"):
+    events.append(qt.SwitchEvent(0.1, f"breaker line 16-17.{pole}", False, at_current_zero=True))
 
-fault = qt.SwitchEvent(0.02, "fault", True)
-run = qt.simulate(net, dt=50e-6, t_end=0.15, start="steady", events=[fault], control=relay)
+run = qt.simulate(net, dt=50e-6, t_end=0.15, start="steady", events=events)
 amps = abs(run.i("breaker line 16-17.start.a")) / 1e3
 print(f"phase a: up to {amps[run.t < 0.02].max():.2f} kA before the fault and {amps.max():.1f} kA after it")
 print(f"the last pole opens at {1e3 * run.events[-1].time_s:.1f} ms")

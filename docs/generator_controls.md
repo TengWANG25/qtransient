@@ -4,7 +4,7 @@
 
 ## Damp a swing with a stabilizer
 
-A fast exciter with a high gain holds the voltage well, but behind a weak connection it can make the rotor swing. A stabilizer listens to the speed and adds a signal to the set-point of the voltage. Here one of two lines between a generator and the grid trips.
+A fast exciter with a high gain holds the voltage well, but behind a weak connection it can make the rotor swing. A stabilizer listens to the speed and adds a signal to the set-point of the voltage. Here one of two lines between a generator and the grid trips. The option [`at_current_zero`](control.md#plan-a-breaker-operation) needs version 1.0.0rc16 or later.
 
 ```python
 import qtransient as qt
@@ -24,12 +24,8 @@ def simulate(stabilizer):
                                   s10=0.1, s12=0.4, inertia_s=3.5, p_w=480e6,
                                   exciter=qt.EXST1(ka=200, tb_s=0, tc_s=0, tr_s=0.02), stabilizer=stabilizer)
 
-    def relay(now):
-        if now.t >= 0.1:
-            for phase in "abc":
-                now.trip(f"breaker {phase}")
-
-    return qt.simulate(net, dt=250e-6, t_end=2.6, start="steady", control=relay)
+    trip = [qt.SwitchEvent(0.1, f"breaker {phase}", False, at_current_zero=True) for phase in "abc"]
+    return qt.simulate(net, dt=250e-6, t_end=2.6, start="steady", events=trip)
 
 damper = qt.IEEEST("speed", a1=0, a2=0, t1_s=0.15, t2_s=0.03, t3_s=0, t4_s=0, ks=20)
 for name, stabilizer in {"without": None, "with": damper}.items():

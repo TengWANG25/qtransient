@@ -18,7 +18,7 @@ Use Python 3.10 or later in a virtual environment.
 python -m pip install qtransient
 ```
 
-The package needs only NumPy and SciPy. Version 1.0 is a release candidate for now. The [changelog](CHANGELOG.md) says what is new, and the [migration guide](docs/api_compatibility.md) lists what changed since 0.3.0.
+The package needs only NumPy and SciPy. The examples below need version 1.0.0rc16 or later, and `python -m pip install --upgrade qtransient` updates an older one. Version 1.0 is a release candidate for now. The [changelog](CHANGELOG.md) says what is new, and the [migration guide](docs/api_compatibility.md) lists what changed since 0.3.0.
 
 ## First simulation
 
@@ -135,7 +135,7 @@ print(round(run.v("out")[cleared].max(), 1), "V after clearing")
 79.1 V after clearing
 ```
 
-The exact solution of this circuit gives 79.1 V as well. An AC breaker interrupts a current only at one of its zeros. With `qt.SwitchEvent(0.1, "breaker", False, at_current_zero=True)` the switch waits for the next one after 0.1 s ([guide](docs/control.md#plan-a-breaker-operation)). This option needs version 1.0.0rc16 or later. [Tutorial 5](notebooks/05_fault_clearing.ipynb) runs the circuit with `simulate_switched`, the older first-order loop, and compares linear solvers.
+The exact solution of this circuit gives 79.1 V as well. An AC breaker interrupts a current only at one of its zeros. With `qt.SwitchEvent(0.1, "breaker", False, at_current_zero=True)` the switch waits for the next one after 0.1 s ([guide](docs/control.md#plan-a-breaker-operation)). [Tutorial 5](notebooks/05_fault_clearing.ipynb) runs the circuit with `simulate_switched`, the older first-order loop, and compares linear solvers.
 
 ## Start in steady state
 
@@ -151,12 +151,9 @@ net.add_switch("breaker", "bus", "near")
 net.add_inductor("reactor", "near", "coil", 1.03).add_resistor("loss", "coil", "0", 0.98)
 net.add_line("cable", "near", "far", length_km=50, r_ohm_per_km=0.03, l_h_per_km=0.4e-3, c_f_per_km=0.17e-6)
 
-def trip(now):
-    if now.t > 50e-3:
-        now.trip("breaker")  # it opens at the next current zero
-
+trip = qt.SwitchEvent(50e-3, "breaker", False, at_current_zero=True)
 for start in ("rest", "steady"):
-    run = qt.simulate(net, dt=20e-6, t_end=1.5, start=start, control=trip)
+    run = qt.simulate(net, dt=20e-6, t_end=1.5, start=start, events=[trip])
     print(f"start={start!r}: open {1e3 * (run.events[0].time_s - 50e-3):.0f} ms after the command")
 ```
 
@@ -187,13 +184,11 @@ case = pf.from_ppc(case39(), "IEEE 39-bus")
 net = pf.to_circuit(case, frequency_hz=60, breakers=["line 16-17"])
 net.add_switch("fault", "line 16-17.start.a", "0", on_ohm=0.1, closed=False)
 
-def relay(now):
-    if now.t >= 0.1:
-        for pole in ("start.a", "start.b", "start.c", "end.a", "end.b", "end.c"):
-            now.trip(f"breaker line 16-17.{pole}")
+events = [qt.SwitchEvent(0.02, "fault", True)]
+for pole in ("start.a", "start.b", "start.c", "end.a", "end.b", "end.c"):
+    events.append(qt.SwitchEvent(0.1, f"breaker line 16-17.{pole}", False, at_current_zero=True))
 
-fault = qt.SwitchEvent(0.02, "fault", True)
-run = qt.simulate(net, dt=50e-6, t_end=0.15, start="steady", events=[fault], control=relay)
+run = qt.simulate(net, dt=50e-6, t_end=0.15, start="steady", events=events)
 amps = abs(run.i("breaker line 16-17.start.a")) / 1e3
 print(f"phase a: up to {amps[run.t < 0.02].max():.2f} kA before the fault and {amps.max():.1f} kA after it")
 print(f"the last pole opens at {1e3 * run.events[-1].time_s:.1f} ms")
@@ -413,11 +408,8 @@ net.add_switch("fault", "homes", "0", on_ohm=5e-3, closed=False)
 net.add_single_phase_motor("AC", ["homes", "0"], rated_va=3500, rated_v=240, frequency_hz=60,
                            load_pu=1.0448, units=100, running=True)
 
-def clear(now):
-    if now.t > 0.2 + 5 / 60:
-        now.trip("fault")
-
-run = qt.simulate(net, dt=100e-6, t_end=1, control=clear, events=[qt.SwitchEvent(0.2, "fault", True)])
+fault = [qt.SwitchEvent(0.2, "fault", True), qt.SwitchEvent(0.2 + 5 / 60, "fault", False, at_current_zero=True)]
+run = qt.simulate(net, dt=100e-6, t_end=1, events=fault)
 for t in (0.19, 0.99):
     speed, volts = (run.signals[name][round(t / 100e-6)] for name in ("AC.rpm", "AC.v"))
     print(f"{t} s: {speed:.0f} rpm at {volts:.0f} V")
@@ -441,21 +433,17 @@ Behind a substation run motors, air conditioners, electronics and simple loads a
 ```python
 import qtransient as qt
 
-def clear(now):
-    if now.t >= 0.1 + 5 / 60:
-        for phase in "abc":
-            now.trip(f"fault {phase}")  # it ends at the next current zero
-
 for share in (0, 0.35):
-    net, faults = qt.Circuit("substation"), []
+    net, events = qt.Circuit("substation"), []
     for k, phase in enumerate("abc"):
         net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(100e3, 60, -120 * k), r_series=1.0)
         net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 80e-3)
         net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
-        faults.append(qt.SwitchEvent(0.1, f"fault {phase}", True))
+        events += [qt.SwitchEvent(0.1, f"fault {phase}", True),
+                   qt.SwitchEvent(0.1 + 5 / 60, f"fault {phase}", False, at_current_zero=True)]
     net.add_composite_load("LOAD", ["a", "b", "c"], p_w=50e6, q_var=10e6, rated_v=115e3, frequency_hz=60,
                            model=qt.CMLD(fmd=share))
-    run = qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=faults, control=clear)
+    run = qt.simulate(net, dt=100e-6, t_end=1.2, start="steady", events=events)
     volts = run.signals["LOAD.v"]
     print(f"{100 * share:.0f} % air conditioners: {100 * volts[-1] / volts[0]:.0f} % of the voltage after one second")
 ```
@@ -478,19 +466,15 @@ The power supplies of a data center change to their batteries when the voltage f
 ```python
 import qtransient as qt
 
-def clear(now):
-    if now.t >= 0.1 + 5 / 60:
-        for phase in "abc":
-            now.trip(f"fault {phase}")  # it ends at the next current zero
-
-net, faults = qt.Circuit("campus"), []
+net, events = qt.Circuit("campus"), []
 for k, phase in enumerate("abc"):
     net.add_voltage_source(f"V{phase}", f"grid.{phase}", "0", qt.sine(188e3, 60, -120 * k), r_series=1.0)
     net.add_inductor(f"L{phase}", f"grid.{phase}", phase, 40e-3)
     net.add_switch(f"fault {phase}", phase, "0", on_ohm=5, closed=False)
-    faults.append(qt.SwitchEvent(0.1, f"fault {phase}", True))
+    events += [qt.SwitchEvent(0.1, f"fault {phase}", True),
+               qt.SwitchEvent(0.1 + 5 / 60, f"fault {phase}", False, at_current_zero=True)]
 net.add_data_center("DC", ["a", "b", "c"], p_w=100e6, rated_v=230e3, frequency_hz=60)
-run = qt.simulate(net, dt=100e-6, t_end=17, start="steady", events=faults, control=clear)
+run = qt.simulate(net, dt=100e-6, t_end=17, start="steady", events=events)
 for t in (0, 1, 10, 17):
     grid, batteries = (run.signals[f"DC.{name}"][round(t / 100e-6)] / 1e6 for name in ("p", "it.backup"))
     print(f"{t:2d} s: {grid:.0f} MW from the grid, {batteries:.0f} MW from batteries")
